@@ -1,56 +1,55 @@
-BIFROST
-=======
++=========+
+| BIFROST |
++=========+
 
-bifrost is a collection of functions, macros and types used across several projects. This library is
-the "bridge" connecting them together.
+bifrost is a collection of functions, macros and types used across several projects. This library is the "bridge"
+connecting them together.
 
-See src/bifrost.h for a quick overview of how to use this library. You can also check out artemis at:
-`https://codeberg.org/lanre/artemis' for an example of a real world program built using this library.
+See src/bifrost.h for a quick overview of how to use this library. You can also check out the artemis repo for an
+example of a real world program built using this library. `https://codeberg.org/lanre/artemis' 
 
-BUILD INSTRUCTIONS
-==================
++====================+
+| BUILD INSTRUCTIONS |
++====================+
 
 To build bifrost, you need to have git and gcc installed.
 
-First, clone this repo with git.
+Clone this repo and change the current working directory to that of the cloned repo.
 
-	git clone https://codeberg.org/lanre/bifrost.git --depth 1
+	git clone https://codeberg.org/lanre/bifrost.git --depth 1 && cd bifrost
 
-Change the current working directory to that of the cloned repo.
-
-	cd bifrost
-
-To build bifrost in release mode i.e., with -DNDEBUG declared. The resulting libbifrost.a and
-*.o files will be stored in the build/ directory.
+To build bifrost in release mode i.e., with -DNDEBUG declared. The resulting libbifrost.a and *.o files will be
+stored in the build directory.
 
 	TOOLCHAIN="/path/to/c/compiler <extra compiler options>" ./build.sh --release
 		Example: "TOOLCHAIN="cc -O3 -march=native" ./build.sh --release"
 
-To build bifrost in debug mode. Same as above, the resulting libbifrost.a and *.o files will be
-stored in the build/ directory.
+To build bifrost in debug mode. Same as above, the resulting libbifrost.a and *.o files will be stored in the build
+directory.
 
 	TOOLCHAIN="/path/to/c/compiler <extra compiler options>" ./build.sh --debug
 
-REPORTING BUGS
-==============
++================+
+| REPORTING BUGS |
++================+
 
-To report bugs, file a new issue, describe the reproduction steps clearly and attach the relevant
-error logs / messages.
+To report bugs, file a new issue, describe the reproduction steps clearly and attach the relevant error messages.
 
-CONTRIBUTING
-============
++==============+
+| CONTRIBUTING |
++==============+
 
-To contribute to bifrost, create a pull request. Ensure you follow the existing code style / format.
-Use <TAB> characters for indenting instead of spaces and be sure to include a detailed description
-the change(s) made, annotating git commit messages with:
+To contribute to bifrost, create a pull request. Ensure you follow the existing code style / format. Use <TAB>
+characters for indenting instead of spaces and be sure to include a detailed description the change(s) made,
+annotating git commit messages with:
 
-	PROGRAM NAME: CHANGE CATEGORY: DESCRIPTION
-		Example: "bifrost: feat: Added support for config file parsing."
+PROGRAM NAME: CHANGE CATEGORY: DESCRIPTION
+	Example: "bifrost: feat: Added support for config file parsing."
 
-LICENSE
-=======
++=========+
+| LICENSE |
++=========+
 
-bifrost and all its components are licensed under GPL-3.0-or-later. See the LICENSE file for more
-information.
+bifrost and all its components are licensed under GPL-3.0-or-later. See the LICENSE file for more information.
 
 Copyright (C) 2025 Kolade Ayomide.
