@@ -35,12 +35,30 @@ int main(void) {
 	//+-----------------------------------------------------------------------------------------------------+
 	//| where cmd.exe.                                                                                      |
 	//+-----------------------------------------------------------------------------------------------------+
-	(void)bifrost_runtest(&outstr, &errstr, &exitcode, "where cmd.exe", NULL, "C:\\windows\\system32\\cmd.exe\r\n", NULL, 0);
+	(void)bifrost_runtest(
+		&outstr,
+		&errstr,
+		&exitcode,
+		"where cmd.exe",
+		NULL,
+		"C:\\windows\\system32\\cmd.exe\r\n",
+		NULL,
+		0
+	);
 
 	//+-----------------------------------------------------------------------------------------------------+
 	//| where does\not\exist.                                                                               |
 	//+-----------------------------------------------------------------------------------------------------+
-	(void)bifrost_runtest(&outstr, &errstr, &exitcode, "where does\\not\\exist", NULL, NULL, "File not found\r\n", 1);
+	(void)bifrost_runtest(
+		&outstr,
+		&errstr,
+		&exitcode,
+		"where does\\not\\exist",
+		NULL,
+		NULL,
+		"File not found\r\n",
+		1
+	);
 
 	free(errstr.strbuf);
 	free(outstr.strbuf);
@@ -58,26 +76,47 @@ int main(void) {
 	struct bifrost_string errstr = { .strbuf = NULL, .strlen = 0, .strcap = 0 };
 	int exitcode = -1;
 
-	const char *error[] = {
-		"/bin/rm: cannot remove '/does/not/exist': No such file or directory\n",
-		"/bin/rm: remove write-protected regular file '/bin/rm'? ",
-		"/bin/cat: /root/.bashrc: Permission denied\n",
-	};
-
 	//+-----------------------------------------------------------------------------------------------------+
 	//| rm /does/not/exist.                                                                                 |
 	//+-----------------------------------------------------------------------------------------------------+
-	(void)bifrost_runtest(&outstr, &errstr, &exitcode, "/bin/rm /does/not/exist", NULL, NULL, error[0], 1);
+	(void)bifrost_runtest(
+		&outstr,
+		&errstr,
+		&exitcode,
+		"/bin/rm /does/not/exist",
+		NULL,
+		NULL,
+		"/bin/rm: cannot remove '/does/not/exist': No such file or directory\n",
+		1
+	);
 
 	//+-----------------------------------------------------------------------------------------------------+
 	//| rm -i /bin/rm.                                                                                      |
 	//+-----------------------------------------------------------------------------------------------------+
-	(void)bifrost_runtest(&outstr, &errstr, &exitcode, "/bin/rm -i /bin/rm", "n", NULL, error[1], 0);
+	(void)bifrost_runtest(
+		&outstr,
+		&errstr,
+		&exitcode,
+		"/bin/rm -i /bin/rm",
+		"n",
+		NULL,
+		"/bin/rm: remove write-protected regular file '/bin/rm'? ",
+		0
+	);
 
 	//+-----------------------------------------------------------------------------------------------------+
 	//| cat /root/.bashrc.                                                                                  |
 	//+-----------------------------------------------------------------------------------------------------+
-	(void)bifrost_runtest(&outstr, &errstr, &exitcode, "/bin/cat /root/.bashrc", NULL, NULL, error[2], 1);
+	(void)bifrost_runtest(
+		&outstr,
+		&errstr,
+		&exitcode,
+		"/bin/cat /root/.bashrc",
+		NULL,
+		NULL,
+		"/bin/cat: /root/.bashrc: Permission denied\n",
+		1
+	);
 
 	//+-----------------------------------------------------------------------------------------------------+
 	//| ls test/src/main.c.                                                                                 |
@@ -124,12 +163,30 @@ int main(void) {
 		//+---------------------------------------------------------------------------------------------+
 		//| cat test/src/main.c.                                                                        |
 		//+---------------------------------------------------------------------------------------------+
-		(void)bifrost_runtest(&outstr, &errstr, &exitcode, "/bin/cat test/src/main.c", NULL, expected.strbuf, NULL, 0);
+		(void)bifrost_runtest(
+			&outstr,
+			&errstr,
+			&exitcode,
+			"/bin/cat test/src/main.c",
+			NULL,
+			expected.strbuf,
+			NULL,
+			0
+		);
 
 		//+---------------------------------------------------------------------------------------------+
 		//| cat test/test-main.c.                                                                       |
 		//+---------------------------------------------------------------------------------------------+
-		(void)bifrost_runtest(&outstr, &errstr, &exitcode, "/bin/cat test/test-main.c", NULL, expected.strbuf, NULL, 0);
+		(void)bifrost_runtest(
+			&outstr,
+			&errstr,
+			&exitcode,
+			"/bin/cat test/test-main.c",
+			NULL,
+			expected.strbuf,
+			NULL,
+			0
+		);
 
 		free(expected.strbuf);
 	}
