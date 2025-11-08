@@ -47,17 +47,15 @@ static int bifrost_fwrite_escaped_(const char *strbuf, size_t buflen, FILE *file
 	char escbuf[5] = { '\\', '\0', '\0', '\0', '\0' };
 
 	const char *hexdigits = "0123456789ABCDEF";
-	size_t cursor = 0;
+	size_t tmplen = 0;
 
-	size_t originallen = buflen;
-
-	while (cursor != originallen && cursor != buflen) {
+	for (size_t cursor = 0; cursor != buflen; cursor += 1) {
 		if (strbuf[cursor] >= 32 && strbuf[cursor] <= 126) {
-			cursor += 1;
+			tmplen += 1;
 			continue;
 		}
 
-		if (bifrost_fwriteall(strbuf, cursor, fileptr, 0) == -1) {
+		if (bifrost_fwriteall(strbuf + cursor, tmplen, fileptr, 0) == -1) {
 			return -1;
 		}
 
@@ -111,12 +109,10 @@ static int bifrost_fwrite_escaped_(const char *strbuf, size_t buflen, FILE *file
 			return -1;
 		}
 
-		strbuf += (cursor + 1);
-		buflen -= (cursor + 1);
-		cursor = 0;
+		tmplen = 0;
 	}
 
-	return (cursor == originallen) ? bifrost_fwriteall(strbuf, buflen, fileptr, 0) : 0;
+	return (tmplen == buflen) ? bifrost_fwriteall(strbuf, buflen, fileptr, 0) : 0;
 }
 
 //+-------------------------------------------------------------------------------------------------------------+
