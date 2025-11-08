@@ -40,6 +40,10 @@
 //| This function will return 0 on success. On detected errors, errno is set accordingly and -1 is returned.    |
 //+-------------------------------------------------------------------------------------------------------------+
 static int bifrost_fwrite_escaped_(const char *strbuf, size_t buflen, FILE *fileptr) {
+	if (buflen == 0) {
+		return 0;
+	}
+
 	char escbuf[5] = { '\\', '\0', '\0', '\0', '\0' };
 
 	const char *hexdigits = "0123456789ABCDEF";
@@ -112,7 +116,7 @@ static int bifrost_fwrite_escaped_(const char *strbuf, size_t buflen, FILE *file
 		cursor = 0;
 	}
 
-	return (cursor == originallen && originallen != 0) ? bifrost_fwriteall(strbuf, buflen, fileptr, 0) : 0;
+	return (cursor == originallen) ? bifrost_fwriteall(strbuf, buflen, fileptr, 0) : 0;
 }
 
 //+-------------------------------------------------------------------------------------------------------------+
