@@ -53,6 +53,10 @@
 //| This function will return 0 on success. On detected errors, errno is set accordingly and -1 is returned.    |
 //+-------------------------------------------------------------------------------------------------------------+
 int bifrost_fwriteall(const char *buffer, size_t buflen, FILE *fileptr, int flag) {
+	if (buflen == 0) {
+		return 0;
+	}
+
 	if ((flag & BIFROST_IO_NOBUFFER) == BIFROST_IO_NOBUFFER) {
 		(void)setvbuf(fileptr, NULL, _IONBF, 0);
 	}
@@ -96,6 +100,10 @@ int bifrost_fwriteall(const char *buffer, size_t buflen, FILE *fileptr, int flag
 //| This function will return 0 on success. On detected errors, errno is set accordingly and -1 is returned.    |
 //+-------------------------------------------------------------------------------------------------------------+
 int bifrost_writeall(const char *buffer, size_t buflen, int fileno) {
+	if (buflen == 0) {
+		return 0;
+	}
+
 	while (1) {
 		ssize_t writelen = write(fileno, buffer, (BIFROST_CAST_TYPE)buflen);
 
