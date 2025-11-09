@@ -1,11 +1,10 @@
-█████╗ ██████╗█████╗█████╗ █████╗ ████╗██████╗
-██╔═██╗╚═██╔═╝██╔══╝██╔██║ ██╔██║██╔══╝╚═██╔═╝
-█████╔╝  ██║  █████╗██████╗██║██║█████╗  ██║
-██╔═██╗  ██║  ██╔══╝██║ ██║██║██║   ██║  ██║
-█████╔╝██████╗██║   ██║ ██║█████║█████║  ██║
-╚════╝ ╚═════╝╚═╝   ╚═╝ ╚═╝╚════╝╚════╝  ╚═╝
-                                        v1.0.0
-
+█████╗ ██████╗██████╗█████╗ ██████╗ █████╗██████╗
+██╔═██╗╚═██╔═╝██╔═══╝██╔═██╗██╔═██║██╔═══╝╚═██╔═╝
+█████╔╝  ██║  ██████╗█████╔╝██║ ██║██████╗  ██║
+██╔═██╗  ██║  ██╔═══╝██╔═██╗██║ ██║╚═══██║  ██║
+█████╔╝██████╗██║    ██║ ██║██████║█████╔╝  ██║
+╚════╝ ╚═════╝╚═╝    ╚═╝ ╚═╝╚═════╝╚════╝   ╚═╝
+                                           v1.0.1
 +=========+
 | BIFROST |
 +=========+
@@ -33,7 +32,7 @@ To build bifrost in release mode i.e., with -DNDEBUG declared. The resulting lib
 stored in the build directory.
 
 	TOOLCHAIN="/path/to/c/compiler <extra compiler options>" ./build.sh --release
-		Example: "TOOLCHAIN="cc -O3 -march=native" ./build.sh --release"
+		Example: TOOLCHAIN="cc -O3 -march=native" ./build.sh --release
 
 To build bifrost in debug mode. Same as above, the resulting libbifrost.a and *.o files will be stored in the build
 directory.
@@ -44,7 +43,7 @@ directory.
 | REPORTING BUGS |
 +================+
 
-To report bugs, file a new issue, describe the reproduction steps clearly and attach the relevant error messages.
+To report bugs, file a new issue, describe the reproduction steps clearly and attach the relevant error message(s).
 
 +==============+
 | CONTRIBUTING |
@@ -54,8 +53,8 @@ To contribute to bifrost, create a pull request. Ensure you follow the existing 
 characters for indenting instead of spaces and be sure to include a detailed description the change(s) made,
 annotating git commit messages with:
 
-PROGRAM NAME: CHANGE CATEGORY: DESCRIPTION
-	Example: "bifrost: feat: Added support for config file parsing."
+	PROGRAM NAME: CHANGE CATEGORY: DESCRIPTION
+		Example: "bifrost: feat: Added support for parsing configuration files"
 
 +=========+
 | LICENSE |
