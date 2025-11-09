@@ -112,6 +112,16 @@ int bifrost_runcommand(struct bifrost_string *outstr, struct bifrost_string *err
 int bifrost_runtest(struct bifrost_string *outstr, struct bifrost_string *errstr, int *exitcode, const char *command, const char *input, const char *output, const char *error, int retval);
 
 //+-------------------------------------------------------------------------------------------------------------+
+//| Reads the contents of an open file / stream into the provided buffer until an EOF is detected or until      |
+//| an error that is not EINTR is detected, updating the number of bytes read, and allocating more memory       |
+//| for the buffer as needed.                                                                                   |
+//+-------------------------------------------------------------------------------------------------------------+
+//| DOCUMENTATION:                                                                                              |
+//| Refer to src/readall.c for complete documentation.                                                          |
+//+-------------------------------------------------------------------------------------------------------------+
+int bifrost_freadall(char **buffer, size_t *buflen, size_t *bufcap, FILE *fileptr, int flag);
+
+//+-------------------------------------------------------------------------------------------------------------+
 //| Reads the contents of an open file descriptor into the provided buffer until an EOF is detected or until    |
 //| an error that is not EINTR is detected, updating the number of bytes read, and allocating more memory       |
 //| for the buffer as needed.                                                                                   |
@@ -128,26 +138,16 @@ int bifrost_readall(char **buffer, size_t *buflen, size_t *bufcap, int fileno, i
 //| DOCUMENTATION:                                                                                              |
 //| Refer to src/writeall.c for complete documentation.                                                         |
 //+-------------------------------------------------------------------------------------------------------------+
-int bifrost_writeall(const char *buffer, size_t buflen, int fileno);
-
-//+-------------------------------------------------------------------------------------------------------------+
-//| Reads the contents of an open file / stream into the provided buffer until an EOF is detected or until      |
-//| an error that is not EINTR is detected, updating the number of bytes read, and allocating more memory       |
-//| for the buffer as needed.                                                                                   |
-//+-------------------------------------------------------------------------------------------------------------+
-//| DOCUMENTATION:                                                                                              |
-//| Refer to src/freadall.c for complete documentation.                                                         |
-//+-------------------------------------------------------------------------------------------------------------+
-int bifrost_freadall(char **buffer, size_t *buflen, size_t *bufcap, FILE *fileptr, int flag);
+int bifrost_fwriteall(const char *buffer, size_t buflen, FILE *fileptr, int flag);
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| Writes the contents of the provided buffer into the open file / stream until completion or until an error   |
 //| that is not EINTR is detected.                                                                              |
 //+-------------------------------------------------------------------------------------------------------------+
 //| DOCUMENTATION:                                                                                              |
-//| Refer to src/fwriteall.c for complete documentation.                                                        |
+//| Refer to src/writeall.c for complete documentation.                                                         |
 //+-------------------------------------------------------------------------------------------------------------+
-int bifrost_fwriteall(const char *buffer, size_t buflen, FILE *fileptr, int flag);
+int bifrost_writeall(const char *buffer, size_t buflen, int fileno);
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| BIFROST_H.                                                                                                  |
