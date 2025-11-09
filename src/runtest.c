@@ -55,11 +55,16 @@ static int bifrost_fwrite_escaped_(const char *strbuf, size_t buflen, FILE *file
 			continue;
 		}
 
-		if (bifrost_fwriteall(strbuf + cursor, tmplen, fileptr, 0) == -1) {
+		if (bifrost_fwriteall(strbuf + (cursor - tmplen), tmplen, fileptr, 0) == -1) {
 			return -1;
 		}
 
 		switch (strbuf[cursor]) {
+			case '\0': {
+				escbuf[1] = '0';
+				escbuf[2] = '\0';
+				break;
+			};
 			case '\a': {
 				escbuf[1] = 'a';
 				escbuf[2] = '\0';
