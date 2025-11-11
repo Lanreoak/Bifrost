@@ -21,10 +21,10 @@
 //+-------------------------------------------------------------------------------------------------------------+
 //| libbifrost version information.                                                                             |
 //+-------------------------------------------------------------------------------------------------------------+
-#define BIFROST_VERSION "1.0.0"
+#define BIFROST_VERSION "1.0.1"
 #define BIFROST_VERSION_MAJOR 1
 #define BIFROST_VERSION_MINOR 0
-#define BIFROST_VERSION_PATCH 0
+#define BIFROST_VERSION_PATCH 1
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| Initial buffer size to default to if file size estimation fails.                                            |
