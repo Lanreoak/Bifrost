@@ -21,133 +21,155 @@
 //+-------------------------------------------------------------------------------------------------------------+
 //| libbifrost version information.                                                                             |
 //+-------------------------------------------------------------------------------------------------------------+
-#define BIFROST_VERSION "1.0.1"
-#define BIFROST_VERSION_MAJOR 1
+#define BIFROST_VERSION "2.0.0"
+#define BIFROST_VERSION_MAJOR 2
 #define BIFROST_VERSION_MINOR 0
-#define BIFROST_VERSION_PATCH 1
+#define BIFROST_VERSION_PATCH 0
 
+//+-------------------------------------------------------------------------------------------------------------+
+//| CONSTANTS.                                                                                                  |
 //+-------------------------------------------------------------------------------------------------------------+
 //| Initial buffer size to default to if file size estimation fails.                                            |
 //+-------------------------------------------------------------------------------------------------------------+
 #define BIFROST_IO_DEFAULT_SIZE 4096
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| bifrost_(f)readall() flag to estimate file size before performing initial memory allocation.                |
+//| FLAGS.                                                                                                      |
+//+-------------------------------------------------------------------------------------------------------------+
+//| IO operations flag to estimate the size of a provided file before performing initial memory allocation.     |
 //+-------------------------------------------------------------------------------------------------------------+
 #define BIFROST_IO_SIZEHINT 0x100
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| bifrost_freadall() / bifrost_fwriteall() flag to disable stream buffering before reading / writing.         |
+//| IO operations flag to disable file / stream buffering before reading / writing.                             |
 //+-------------------------------------------------------------------------------------------------------------+
 #define BIFROST_IO_NOBUFFER 0x200
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| (Re)allocates more memory for the specified buffer, using the specified capacity, newcap_.                  |
-//+-------------------------------------------------------------------------------------------------------------+
-//| PARAMETERS:                                                                                                 |
-//| * buffer_ is a pointer to the user provided buffer to (re)allocate / expand.                                |
-//| * bufcap_ is the total amount of memory currently allocated to the specified buffer_.                       |
-//| * newcap_ is the amount of memory to expand the specified buffer_ to.                                       |
-//+-------------------------------------------------------------------------------------------------------------+
-//| INVARIANTS:                                                                                                 |
-//| * buffer_ must be a valid pointer.                                                                          |
-//| * bufcap_ must be < newcap_.                                                                                |
-//+-------------------------------------------------------------------------------------------------------------+
-//| RETURN VALUE:                                                                                               |
+//| (Re)allocates more memory for the specified buffer.                                                         |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|  PARAMETERS  |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > Buffer__ is a pointer to the user provided buffer to (re)allocate.                                        |
+//| > BufCap__ is the total amount of memory currently allocated to Buffer__.                                   |
+//| > NewCap__ is the amount of memory to (re)allocate to Buffer__.                                             |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|  INVARIANTS  |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > BufCap__ must be < NewCap__.                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| RETURN VALUE |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
 //| On detected errors, errno is set to indicate the detected error and should be checked accordingly.          |
 //+-------------------------------------------------------------------------------------------------------------+
-#define BIFROST_EXPAND_BUFFER(buffer_, bufcap_, newcap_) do {							\
-	if (newcap_ <= bufcap_) {										\
+#define BIFROST_EXPAND_BUFFER(Buffer__, BufCap__, NewCap__) do {						\
+	if (NewCap__ <= BufCap__) {										\
 		errno = EINVAL;											\
 	}													\
-	else if ((newcap_ * sizeof(*buffer_)) <= bufcap_) {							\
+	else if ((NewCap__ * sizeof(*Buffer__)) <= BufCap__) {							\
 		errno = EOVERFLOW;										\
 	}													\
 	else {													\
-		void *tmpbuf_ = realloc(buffer_, newcap_ * sizeof(*buffer_));					\
+		void *TmpBuf__ = realloc(Buffer__, NewCap__ * sizeof(*Buffer__));				\
 														\
-		if (tmpbuf_ != NULL) {										\
-			buffer_ = tmpbuf_;									\
-			bufcap_ = newcap_;									\
+		if (TmpBuf__ != NULL) {										\
+			Buffer__ = TmpBuf__;									\
+			BufCap__ = NewCap__;									\
 		}												\
 	}													\
 } while (0)
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| Structure for creating and managing writable, growable C strings.                                           |
+//| Structure for creating and managing writable, dynamic C strings.                                            |
 //+-------------------------------------------------------------------------------------------------------------+
-struct bifrost_string {
+struct BifrostString {
 	//+-----------------------------------------------------------------------------------------------------+
-	//| The string pointer.                                                                                 |
+	//| The string.                                                                                         |
 	//+-----------------------------------------------------------------------------------------------------+
-	char *strbuf;
+	char *StrBuf;
 
 	//+-----------------------------------------------------------------------------------------------------+
-	//| The total number of bytes stored in the string.                                                     |
+	//| The total number of bytes / characters stored in the string.                                        |
 	//+-----------------------------------------------------------------------------------------------------+
-	size_t strlen;
+	size_t StrLen;
 
 	//+-----------------------------------------------------------------------------------------------------+
 	//| The total amount of memory allocated for the string.                                                |
 	//+-----------------------------------------------------------------------------------------------------+
-	size_t strcap;
+	size_t StrCap;
 };
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| Executes the provided command as a child process, waits for it to finish and collects the results of its    |
-//| standard output stream, standard error stream and exitcode.                                                 |
-//+-------------------------------------------------------------------------------------------------------------+
-//| DOCUMENTATION:                                                                                              |
+//| standard output stream, standard error stream and exit code.                                                |
+//+---------------+---------------------------------------------------------------------------------------------+
+//| DOCUMENTATION |                                                                                             |
+//+---------------+---------------------------------------------------------------------------------------------+
 //| Refer to src/runcommand.c for complete documentation.                                                       |
 //+-------------------------------------------------------------------------------------------------------------+
-int bifrost_runcommand(struct bifrost_string *outstr, struct bifrost_string *errstr, int *exitcode, const char *command, const char *input);
+int BifrostRunCommand(struct BifrostString *StdOut, struct BifrostString *StdErr, int *ExitCode, const char *Command, const char *InpStr);
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| Executes the provided command as a child process, waits for it to finish then captures and compares the     |
 //| contents of its standard streams and exit code with the provided values.                                    |
-//+-------------------------------------------------------------------------------------------------------------+
-//| DOCUMENTATION:                                                                                              |
+//+---------------+---------------------------------------------------------------------------------------------+
+//| DOCUMENTATION |                                                                                             |
+//+---------------+---------------------------------------------------------------------------------------------+
 //| Refer to src/runtest.c for complete documentation.                                                          |
 //+-------------------------------------------------------------------------------------------------------------+
-int bifrost_runtest(struct bifrost_string *outstr, struct bifrost_string *errstr, int *exitcode, const char *command, const char *input, const char *output, const char *error, int retval);
+int BifrostRunTest(struct BifrostString *StdOut, struct BifrostString *StdErr, int *ExitCode, const char *Command, const char *InpStr, const char *OutStr, const char *ErrStr, int RetVal);
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| Reads the contents of an open file / stream into the provided buffer until an EOF is detected or until      |
 //| an error that is not EINTR is detected, updating the number of bytes read, and allocating more memory       |
 //| for the buffer as needed.                                                                                   |
-//+-------------------------------------------------------------------------------------------------------------+
-//| DOCUMENTATION:                                                                                              |
+//+---------------+---------------------------------------------------------------------------------------------+
+//| DOCUMENTATION |                                                                                             |
+//+---------------+---------------------------------------------------------------------------------------------+
 //| Refer to src/readall.c for complete documentation.                                                          |
 //+-------------------------------------------------------------------------------------------------------------+
-int bifrost_freadall(char **buffer, size_t *buflen, size_t *bufcap, FILE *fileptr, int flag);
+int BifrostFreadAll(char **Buffer, size_t *BufLen, size_t *BufCap, FILE *FilePtr, int Flag);
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| Reads the contents of an open file descriptor into the provided buffer until an EOF is detected or until    |
 //| an error that is not EINTR is detected, updating the number of bytes read, and allocating more memory       |
 //| for the buffer as needed.                                                                                   |
-//+-------------------------------------------------------------------------------------------------------------+
-//| DOCUMENTATION:                                                                                              |
+//+---------------+---------------------------------------------------------------------------------------------+
+//| DOCUMENTATION |                                                                                             |
+//+---------------+---------------------------------------------------------------------------------------------+
 //| Refer to src/readall.c for complete documentation.                                                          |
 //+-------------------------------------------------------------------------------------------------------------+
-int bifrost_readall(char **buffer, size_t *buflen, size_t *bufcap, int fileno, int flag);
+int BifrostReadAll(char **Buffer, size_t *Buflen, size_t *BufCap, int FileNo, int Flag);
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| Writes the contents of the provided buffer into the open file / stream until completion or until an error   |
 //| that is not EINTR is detected.                                                                              |
-//+-------------------------------------------------------------------------------------------------------------+
-//| DOCUMENTATION:                                                                                              |
+//+---------------+---------------------------------------------------------------------------------------------+
+//| DOCUMENTATION |                                                                                             |
+//+---------------+---------------------------------------------------------------------------------------------+
 //| Refer to src/writeall.c for complete documentation.                                                         |
 //+-------------------------------------------------------------------------------------------------------------+
-int bifrost_fwriteall(const char *buffer, size_t buflen, FILE *fileptr, int flag);
+int BifrostFwriteAll(const char *Buffer, size_t BufLen, FILE *FilePtr, int Flag);
+
+//+-------------------------------------------------------------------------------------------------------------+
+//| Writes the contents of the provided buffer into the open file / stream until completion or until an error   |
+//| that is not EINTR is detected, escaping every control character encountered.                                |
+//+---------------+---------------------------------------------------------------------------------------------+
+//| DOCUMENTATION |                                                                                             |
+//+---------------+---------------------------------------------------------------------------------------------+
+//| Refer to src/writeall.c for complete documentation.                                                         |
+//+-------------------------------------------------------------------------------------------------------------+
+int BifrostFwriteAllEscaped(const char *Buffer, size_t BufLen, FILE *FilePtr, int Flag);
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| Writes the contents of the provided buffer into the open file / stream until completion or until an error   |
 //| that is not EINTR is detected.                                                                              |
-//+-------------------------------------------------------------------------------------------------------------+
-//| DOCUMENTATION:                                                                                              |
+//+---------------+---------------------------------------------------------------------------------------------+
+//| DOCUMENTATION |                                                                                             |
+//+---------------+---------------------------------------------------------------------------------------------+
 //| Refer to src/writeall.c for complete documentation.                                                         |
 //+-------------------------------------------------------------------------------------------------------------+
-int bifrost_writeall(const char *buffer, size_t buflen, int fileno);
+int BifrostWriteAll(const char *Buffer, size_t BufLen, int FileNo, int Flag);
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| BIFROST_H.                                                                                                  |

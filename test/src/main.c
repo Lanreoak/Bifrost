@@ -28,17 +28,17 @@
 #ifdef _WIN32
 
 int main(void) {
-	struct bifrost_string outstr = { .strbuf = NULL, .strlen = 0, .strcap = 0 };
-	struct bifrost_string errstr = { .strbuf = NULL, .strlen = 0, .strcap = 0 };
-	int exitcode = -1;
+	struct BifrostString StdOut = { .StrBuf = NULL, .StrLen = 0, .StrCap = 0 };
+	struct BifrostString StdErr = { .StrBuf = NULL, .StrLen = 0, .StrCap = 0 };
+	int ExitCode = -1;
 
 	//+-----------------------------------------------------------------------------------------------------+
 	//| where cmd.exe.                                                                                      |
 	//+-----------------------------------------------------------------------------------------------------+
-	(void)bifrost_runtest(
-		&outstr,
-		&errstr,
-		&exitcode,
+	(void)BifrostRunTest(
+		&StdOut,
+		&StdErr,
+		&ExitCode,
 		"where cmd.exe",
 		NULL,
 		"C:\\windows\\system32\\cmd.exe\r\n",
@@ -49,10 +49,10 @@ int main(void) {
 	//+-----------------------------------------------------------------------------------------------------+
 	//| where does\not\exist.                                                                               |
 	//+-----------------------------------------------------------------------------------------------------+
-	(void)bifrost_runtest(
-		&outstr,
-		&errstr,
-		&exitcode,
+	(void)BifrostRunTest(
+		&StdOut,
+		&StdErr,
+		&ExitCode,
 		"where does\\not\\exist",
 		NULL,
 		NULL,
@@ -60,29 +60,29 @@ int main(void) {
 		1
 	);
 
-	free(errstr.strbuf);
-	free(outstr.strbuf);
+	free(StdErr.StrBuf);
+	free(StdOut.StrBuf);
 
 	return EXIT_SUCCESS;
 }
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| _WIN32.                                                                                                     |
+//| ! _WIN32.                                                                                                   |
 //+-------------------------------------------------------------------------------------------------------------+
 #else
 
 int main(void) {
-	struct bifrost_string outstr = { .strbuf = NULL, .strlen = 0, .strcap = 0 };
-	struct bifrost_string errstr = { .strbuf = NULL, .strlen = 0, .strcap = 0 };
-	int exitcode = -1;
+	struct BifrostString StdOut = { .StrBuf = NULL, .StrLen = 0, .StrCap = 0 };
+	struct BifrostString StdErr = { .StrBuf = NULL, .StrLen = 0, .StrCap = 0 };
+	int ExitCode = -1;
 
 	//+-----------------------------------------------------------------------------------------------------+
 	//| rm /does/not/exist.                                                                                 |
 	//+-----------------------------------------------------------------------------------------------------+
-	(void)bifrost_runtest(
-		&outstr,
-		&errstr,
-		&exitcode,
+	(void)BifrostRunTest(
+		&StdOut,
+		&StdErr,
+		&ExitCode,
 		"/bin/rm /does/not/exist",
 		NULL,
 		NULL,
@@ -93,10 +93,10 @@ int main(void) {
 	//+-----------------------------------------------------------------------------------------------------+
 	//| rm -i /bin/rm.                                                                                      |
 	//+-----------------------------------------------------------------------------------------------------+
-	(void)bifrost_runtest(
-		&outstr,
-		&errstr,
-		&exitcode,
+	(void)BifrostRunTest(
+		&StdOut,
+		&StdErr,
+		&ExitCode,
 		"/bin/rm -i /bin/rm",
 		"n",
 		NULL,
@@ -105,12 +105,12 @@ int main(void) {
 	);
 
 	//+-----------------------------------------------------------------------------------------------------+
-	//| rm -i\xFF\n                                                                                          |
+	//| rm -i\xFF.                                                                                          |
 	//+-----------------------------------------------------------------------------------------------------+
-	(void)bifrost_runtest(
-		&outstr,
-		&errstr,
-		&exitcode,
+	(void)BifrostRunTest(
+		&StdOut,
+		&StdErr,
+		&ExitCode,
 		"rm -i\xFF",
 		"n",
 		NULL,
@@ -122,10 +122,10 @@ int main(void) {
 	//+-----------------------------------------------------------------------------------------------------+
 	//| cat /root/.bashrc.                                                                                  |
 	//+-----------------------------------------------------------------------------------------------------+
-	(void)bifrost_runtest(
-		&outstr,
-		&errstr,
-		&exitcode,
+	(void)BifrostRunTest(
+		&StdOut,
+		&StdErr,
+		&ExitCode,
 		"/bin/cat /root/.bashrc",
 		NULL,
 		NULL,
@@ -136,55 +136,50 @@ int main(void) {
 	//+-----------------------------------------------------------------------------------------------------+
 	//| ls test/src/main.c.                                                                                 |
 	//+-----------------------------------------------------------------------------------------------------+
-	(void)bifrost_runtest(&outstr, &errstr, &exitcode, "/bin/ls test/src/main.c", NULL, "test/src/main.c\n", NULL, 0);
+	(void)BifrostRunTest(&StdOut, &StdErr, &ExitCode, "/bin/ls test/src/main.c", NULL, "test/src/main.c\n", NULL, 0);
 
 	{
-		struct bifrost_string expected = { 0 };
-		FILE *fileptr = NULL;
+		struct BifrostString Expected = { 0 };
+		FILE *FilePtr = NULL;
 
-		const char *inputfile = "test/src/main.c";
-		const char *outputfile = "test/test-main.c";
+		const char *InputFile = "test/src/main.c";
+		const char *OutputFile = "test/test-main.c";
 
-		if ((fileptr = fopen(inputfile, "r")) == NULL) {
-			(void)fprintf(stderr, "\nfailed to open '%s': %s\n", inputfile, strerror(errno));
-			return EXIT_FAILURE;
+		if ((FilePtr = fopen(InputFile, "r")) == NULL) {
+			(void)fprintf(stderr, "\nfailed to open '%s': %s\n", InputFile, strerror(errno));
+			abort();
 		}
 
-		if (bifrost_freadall(&expected.strbuf, &expected.strlen, &expected.strcap, fileptr, BIFROST_IO_SIZEHINT | BIFROST_IO_NOBUFFER) == -1) {
-			(void)fprintf(stderr, "\nfailed to read from '%s': %s\n", inputfile, strerror(errno));
-			(void)fclose(fileptr);
-			free(expected.strbuf);
-			return EXIT_FAILURE;
+		if (BifrostFreadAll(&Expected.StrBuf, &Expected.StrLen, &Expected.StrCap, FilePtr, BIFROST_IO_SIZEHINT | BIFROST_IO_NOBUFFER) == -1) {
+			(void)fprintf(stderr, "\nfailed to read from '%s': %s\n", InputFile, strerror(errno));
+			abort();
 		}
 
-		(void)fclose(fileptr);
-		expected.strbuf[expected.strlen] = '\0';
+		(void)fclose(FilePtr);
+		Expected.StrBuf[Expected.StrLen] = '\0';
 
-		if ((fileptr = fopen(outputfile, "w")) == NULL) {
-			(void)fprintf(stderr, "\nfailed to open '%s': %s\n", outputfile, strerror(errno));
-			free(expected.strbuf);
-			return EXIT_FAILURE;
+		if ((FilePtr = fopen(OutputFile, "w")) == NULL) {
+			(void)fprintf(stderr, "\nfailed to open '%s': %s\n", OutputFile, strerror(errno));
+			abort();
 		}
 
-		if (bifrost_fwriteall(expected.strbuf, expected.strlen, fileptr, BIFROST_IO_NOBUFFER) == -1) {
-			(void)fprintf(stderr, "\nfailed to write into '%s': %s\n", outputfile, strerror(errno));
-			(void)fclose(fileptr);
-			free(expected.strbuf);
-			return EXIT_FAILURE;
+		if (BifrostFwriteAll(Expected.StrBuf, Expected.StrLen, FilePtr, BIFROST_IO_NOBUFFER) == -1) {
+			(void)fprintf(stderr, "\nfailed to write into '%s': %s\n", OutputFile, strerror(errno));
+			abort();
 		}
 
-		(void)fclose(fileptr);
+		(void)fclose(FilePtr);
 
 		//+---------------------------------------------------------------------------------------------+
 		//| cat test/src/main.c.                                                                        |
 		//+---------------------------------------------------------------------------------------------+
-		(void)bifrost_runtest(
-			&outstr,
-			&errstr,
-			&exitcode,
+		(void)BifrostRunTest(
+			&StdOut,
+			&StdErr,
+			&ExitCode,
 			"/bin/cat test/src/main.c",
 			NULL,
-			expected.strbuf,
+			Expected.StrBuf,
 			NULL,
 			0
 		);
@@ -192,22 +187,22 @@ int main(void) {
 		//+---------------------------------------------------------------------------------------------+
 		//| cat test/test-main.c.                                                                       |
 		//+---------------------------------------------------------------------------------------------+
-		(void)bifrost_runtest(
-			&outstr,
-			&errstr,
-			&exitcode,
+		(void)BifrostRunTest(
+			&StdOut,
+			&StdErr,
+			&ExitCode,
 			"/bin/cat test/test-main.c",
 			NULL,
-			expected.strbuf,
+			Expected.StrBuf,
 			NULL,
 			0
 		);
 
-		free(expected.strbuf);
+		free(Expected.StrBuf);
 	}
 
-	free(errstr.strbuf);
-	free(outstr.strbuf);
+	free(StdErr.StrBuf);
+	free(StdOut.StrBuf);
 
 	return EXIT_SUCCESS;
 }

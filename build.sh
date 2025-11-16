@@ -54,7 +54,7 @@ You can report bugs by opening a new issue at <https://codeberg.org/lanre/bifros
 #+--------------------------------------------------------------------------------------------------------------+
 #| Print formatted error messages.                                                                              |
 #+--------------------------------------------------------------------------------------------------------------+
-print_error() {
+PrintError() {
 	if [ -t 2 ]; then
 		printf "\033[1;31merror:\033[00m %s \n" "$@" >&2
 		exit 1
@@ -94,16 +94,16 @@ CFLAGS="-std=c99
 	-Wwrite-strings"
 
 if [ -z "$TOOLCHAIN" ]; then
-	print_error "missing TOOLCHAIN environment variable"
+	PrintError "missing TOOLCHAIN environment variable"
 fi
 
 #+--------------------------------------------------------------------------------------------------------------+
 #| Check for missing dependencies.                                                                              |
 #+--------------------------------------------------------------------------------------------------------------+
-check_dependencies() {
-	for deps in "mkdir" "ar"; do
-		if [ ! "$(which "$deps")" ]; then
-			print_error "Missing dependency '$deps'"
+CheckDeps() {
+	for Dep in "mkdir" "ar"; do
+		if [ ! "$(which "$Dep")" ]; then
+			PrintError "Missing dependency '$Dep'"
 		fi
 	done
 }
@@ -111,16 +111,16 @@ check_dependencies() {
 #+--------------------------------------------------------------------------------------------------------------+
 #| Build bifrost as a static library.                                                                           |
 #+--------------------------------------------------------------------------------------------------------------+
-build_lib() {
-	mkdir -p "build" 2>/dev/null || print_error "failed to create directory 'build'";
+BuildLib() {
+	mkdir -p "build" 2>/dev/null || PrintError "failed to create directory 'build'";
 
 	if [ "$DEBUG" -eq 0 ]; then
 		CFLAGS="$CFLAGS -DNDEBUG"
 	fi
 
-	for file in src/*.c; do
-		object="${file##*/}"
-		$TOOLCHAIN $CFLAGS -I include -c "$file" -o "build/${object%.c}.o" || exit 1
+	for File in src/*.c; do
+		Object="${File##*/}"
+		$TOOLCHAIN $CFLAGS -I include -c "$File" -o "build/${Object%.c}.o" || exit 1
 	done
 
 	$AR $ARFLAGS build/libbifrost.a build/*.o || exit 1
@@ -129,9 +129,9 @@ build_lib() {
 #+--------------------------------------------------------------------------------------------------------------+
 #| Build and run tests.                                                                                         |
 #+--------------------------------------------------------------------------------------------------------------+
-build_test() {
-	mkdir -p "bin" 2>/dev/null || print_error "failed to create directory 'bin'";
-	build_lib;
+BuildTest() {
+	mkdir -p "bin" 2>/dev/null || PrintError "failed to create directory 'bin'";
+	BuildLib;
 
 	# Build test / testrunner binary.
 	$TOOLCHAIN $CFLAGS -I include test/src/main.c -o bin/bifrost_testrunner build/libbifrost.a || exit 1
@@ -141,14 +141,14 @@ build_test() {
 #+--------------------------------------------------------------------------------------------------------------+
 #| Parse command line arguments.                                                                                |
 #+--------------------------------------------------------------------------------------------------------------+
-check_input_option() {
-	for primary_options in "$@"; do
-		case "$primary_options" in
+CheckInput() {
+	for Option in "$@"; do
+		case "$Option" in
 			--debug)
-				check_dependencies
+				CheckDeps
 
 				cd "$SCRIPT_DIRECTORY" || exit 1
-				DEBUG=1; build_lib;
+				DEBUG=1; BuildLib;
 
 				cd "$CURRENT" || exit 1
 				exit 0
@@ -158,37 +158,37 @@ check_input_option() {
 			;;
 			--lint)
 				if [ ! "$(which "cppcheck")" ]; then
-					print_error "Missing dependency 'cppcheck'"
+					PrintError "Missing dependency 'cppcheck'"
 				fi
 
 				cppcheck --std=c99 --check-level=exhaustive include/* src/* test/*
 				exit 0
 			;;
 			--release)
-				check_dependencies
+				CheckDeps
 
 				cd "$SCRIPT_DIRECTORY" || exit 1
-				DEBUG=0; build_lib;
+				DEBUG=0; BuildLib;
 
 				cd "$CURRENT" || exit 1
 				exit 0
 			;;
 			--test)
-				check_dependencies
+				CheckDeps
 
 				cd "$SCRIPT_DIRECTORY" || exit 1
-				DEBUG=1; build_test; ./bin/bifrost_testrunner; rm -r test/test-main.c 2>/dev/null;
+				DEBUG=1; BuildTest; ./bin/bifrost_testrunner; rm -r test/test-main.c 2>/dev/null;
 
 				cd "$CURRENT" || exit 1
 				exit 0
 			;;
 			--valgrind-test)
 				if [ ! "$(which "valgrind")" ]; then
-					print_error "Missing dependency 'valgrind'"
+					PrintError "Missing dependency 'valgrind'"
 				fi
 
 				cd "$SCRIPT_DIRECTORY" || exit 1
-				DEBUG=1; build_test;
+				DEBUG=1; BuildTest;
 
 				valgrind --show-leak-kinds=all --track-origins=yes --leak-check=full ./bin/bifrost_testrunner
 				rm -r test/test-main.c 2>/dev/null;
@@ -197,11 +197,11 @@ check_input_option() {
 				exit 0
 			;;
 			*)
-				if [ "$primary_options" = "$0" ]; then
+				if [ "$Option" = "$0" ]; then
 					shift
 				fi
 
-				print_error "Unrecognized option \`${primary_options}'"
+				PrintError "Unrecognized option \`${Option}'"
 			;;
 		esac
 	done
@@ -211,7 +211,7 @@ check_input_option() {
 #| Main.                                                                                                        |
 #+--------------------------------------------------------------------------------------------------------------+
 if [ $# -eq 0 ]; then
-	print_error "Missing command line options"
+	PrintError "Missing command line options"
 fi
 
-check_input_option "$@"
+CheckInput "$@"

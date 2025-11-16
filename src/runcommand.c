@@ -15,6 +15,23 @@
 //| <https://www.gnu.org/licenses/>.                                                                            |
 //+-------------------------------------------------------------------------------------------------------------+
 
+#include <errno.h>
+#include <stdio.h>
+
+#ifdef _WIN32
+	#include <fcntl.h>
+
+	#define WIN32_LEAN_AND_MEAN
+	#include <windows.h>
+#else
+	#include <stdlib.h>
+	#include <string.h>
+	#include <sys/wait.h>
+	#include <unistd.h>
+#endif
+
+#include "bifrost.h"
+
 //+-------------------------------------------------------------------------------------------------------------+
 //| The read end of the pipe.                                                                                   |
 //+-------------------------------------------------------------------------------------------------------------+
@@ -30,343 +47,361 @@
 //+-------------------------------------------------------------------------------------------------------------+
 #ifdef _WIN32
 
-#include <errno.h>
-#include <fcntl.h>
-#include <stdio.h>
-
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-
-#include "bifrost.h"
-
 //+-------------------------------------------------------------------------------------------------------------+
 //| Closes all open handles.                                                                                    |
-//+-------------------------------------------------------------------------------------------------------------+
-//| PARAMETERS:                                                                                                 |
-//| * stdin__pipe, stdout_pipe, stderr_pipe are arrays containing open handles.                                 |
-//+-------------------------------------------------------------------------------------------------------------+
-//| INVARIANTS:                                                                                                 |
-//| * stdin__pipe, stdout_pipe, stderr_pipe must either contain valid open handles or NULL.                     |
-//+-------------------------------------------------------------------------------------------------------------+
-//| RETURN VALUE:                                                                                               |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|  PARAMETERS  |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > StdInpPipe, StdOutPipe, StdErrPipe are arrays containing open handles.                                    |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|  INVARIANTS  |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > StdInpPipe, StdOutPipe, StdErrPipe must either contain valid open handles or NULL.                        |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| RETURN VALUE |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
 //| This function has no return value and errors detected on CloseHandle() are ignored.                         |
 //+-------------------------------------------------------------------------------------------------------------+
-static void bifrost_closeall_(HANDLE stdin__pipe[2], HANDLE stdout_pipe[2], HANDLE stderr_pipe[2]) {
-	int tmperrno = errno;
+static void BifrostCloseAll__(HANDLE StdInpPipe[2], HANDLE StdOutPipe[2], HANDLE StdErrPipe[2]) {
+	int TmpErrno = errno;
 
-	for (int index = 0; index < 2; index += 1) {
-		if (stdin__pipe[index] != NULL) {
-			(void)CloseHandle(stdin__pipe[index]);
+	for (int Index = 0; Index < 2; Index += 1) {
+		if (StdInpPipe[Index] != NULL) {
+			(void)CloseHandle(StdInpPipe[Index]);
 		}
 
-		if (stdout_pipe[index] != NULL) {
-			(void)CloseHandle(stdout_pipe[index]);
+		if (StdOutPipe[Index] != NULL) {
+			(void)CloseHandle(StdOutPipe[Index]);
 		}
 
-		if (stderr_pipe[index] != NULL) {
-			(void)CloseHandle(stderr_pipe[index]);
+		if (StdErrPipe[Index] != NULL) {
+			(void)CloseHandle(StdErrPipe[Index]);
 		}
 	}
 
-	errno = tmperrno;
+	errno = TmpErrno;
 }
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| Executes the provided command as a child process, waits for it to finish and collects the results of its    |
-//| standard output stream, standard error stream and exitcode.                                                 |
+//| Executes the provided Command as a child process, waits for it to finish and collects the results of its    |
+//| standard output stream, standard error stream and exit code.                                                |
+//|                                                                                                             |
+//| Note that in the output structures, StdOut and StdErr, the StrBuf field is NUL terminated after reading     |
+//| into it.                                                                                                    |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|  PARAMETERS  |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > StdOut is the BifrostString structure to collect the standard output stream of the child process into.    |
+//| > StdErr is the BifrostString structure to collect the standard error stream of the child process into.     |
+//| > ExitCode is a pointer to the int to store the exit code of the child process.                             |
+//| > Command is the program / argument to run / execute in the child process.                                  |
+//| > InpStr is the command / argument to pass to the standard input of the child process.                      |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|  INVARIANTS  |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > ExitCode, Command must be non-NULL pointers. Additionally, Command must be a non-empty string.            |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| RETURN VALUE |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| This function will return 0 on success, and on detected errors, errno is set accordingly and -1 is          |
+//| returned instead.                                                                                           |
 //+-------------------------------------------------------------------------------------------------------------+
-//| PARAMETERS:                                                                                                 |
-//| * outstr is the structure to collect the standard output stream of the child process into.                  |
-//| * errstr is the structure to collect the standard error stream of the child process into.                   |
-//| * exitcode is the pointer to store the exit code of the child process.                                      |
-//| * command is the program / argument to run / execute in the child process.                                  |
-//| * input is the command / argument to pass to the standard input of the child process.                       |
-//+-------------------------------------------------------------------------------------------------------------+
-//| INVARIANTS:                                                                                                 |
-//| * outstr, errstr must be valid pointers. Additionally, either or both must be non-NULL.                     |
-//| * exitcode, command must be non-NULL pointers. Additionally, command must be a non-empty string.            |
-//| * input must be a valid string pointer.                                                                     |
-//+-------------------------------------------------------------------------------------------------------------+
-//| RETURN VALUE:                                                                                               |
-//| This function will return 0 on success. On detected errors, errno is set accordingly and -1 is returned.    |
-//+-------------------------------------------------------------------------------------------------------------+
-int bifrost_runcommand(struct bifrost_string *outstr, struct bifrost_string *errstr, int *exitcode, const char *command, const char *input) {
-	HANDLE stdin__pipe[2] = { NULL, NULL };
-	HANDLE stdout_pipe[2] = { NULL, NULL };
-	HANDLE stderr_pipe[2] = { NULL, NULL };
+int BifrostRunCommand(struct BifrostString *StdOut, struct BifrostString *StdErr, int *ExitCode, const char *Command, const char *InpStr) {
+	HANDLE StdInpPipe[2] = { NULL, NULL };
+	HANDLE StdOutPipe[2] = { NULL, NULL };
+	HANDLE StdErrPipe[2] = { NULL, NULL };
+	HANDLE ProcessHandle = NULL;
+	*ExitCode = -1;
 
-	*exitcode = -1;
-
-	SECURITY_ATTRIBUTES securityattrib = {
+	SECURITY_ATTRIBUTES SecAttrib = {
 		.nLength = sizeof(SECURITY_ATTRIBUTES),
 		.bInheritHandle = TRUE,
 	};
 
-	if (input != NULL && CreatePipe(&stdin__pipe[READ_END], &stdin__pipe[WRITE_END], &securityattrib, 0) == 0) {
+	if (InpStr != NULL && CreatePipe(&StdInpPipe[READ_END], &StdInpPipe[WRITE_END], &SecAttrib, 0) == 0) {
 		errno = EIO;
 		return -1;
 	}
 
-	if (outstr != NULL && CreatePipe(&stdout_pipe[READ_END], &stdout_pipe[WRITE_END], &securityattrib, 0) == 0) {
+	if (StdOut != NULL && CreatePipe(&StdOutPipe[READ_END], &StdOutPipe[WRITE_END], &SecAttrib, 0) == 0) {
 		errno = EIO;
-		bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
-		return -1;
+		goto CloseOpenPipes;
 	}
 
-	if (errstr != NULL && CreatePipe(&stderr_pipe[READ_END], &stderr_pipe[WRITE_END], &securityattrib, 0) == 0) {
+	if (StdErr != NULL && CreatePipe(&StdErrPipe[READ_END], &StdErrPipe[WRITE_END], &SecAttrib, 0) == 0) {
 		errno = EIO;
-		bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
-		return -1;
+		goto CloseOpenPipes;
 	}
 
-	STARTUPINFO startinfo = {
+	STARTUPINFO StartInfo = {
 		.cb = sizeof(STARTUPINFO),
 		.dwFlags = STARTF_USESTDHANDLES,
-		.hStdInput = stdin__pipe[READ_END],
-		.hStdError = stderr_pipe[WRITE_END],
-		.hStdOutput = stdout_pipe[WRITE_END],
+		.hStdInput = StdInpPipe[READ_END],
+		.hStdError = StdErrPipe[WRITE_END],
+		.hStdOutput = StdOutPipe[WRITE_END],
 	};
 
-	PROCESS_INFORMATION processinfo = { 0 };
+	PROCESS_INFORMATION ProcessInfo = { 0 };
 
-	if (CreateProcess(NULL, (LPSTR)command, NULL, NULL, TRUE, 0, NULL, NULL, &startinfo, &processinfo) == FALSE) {
+	if (CreateProcess(NULL, (LPSTR)Command, NULL, NULL, TRUE, 0, NULL, NULL, &StartInfo, &ProcessInfo) == FALSE) {
 		errno = ENOENT;
-		bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
-		return -1;
+		goto CloseOpenPipes;
 	}
 
-	(void)CloseHandle(processinfo.hThread);
-	int fileno = -1;
+	(void)CloseHandle(ProcessInfo.hThread);
+	int FileNo = -1;
 
-	if (WaitForSingleObject(processinfo.hProcess, INFINITE) == WAIT_FAILED) {
-		(void)CloseHandle(processinfo.hProcess);
+	ProcessHandle = ProcessInfo.hProcess;
+
+	if (WaitForSingleObject(ProcessHandle, INFINITE) == WAIT_FAILED) {
 		errno = ECHILD;
-		bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
-		return -1;
+		goto CloseOpenPipes;
 	}
 
-	if (input != NULL) {
-		(void)CloseHandle(stdin__pipe[READ_END]); stdin__pipe[READ_END] = NULL;
+	if (InpStr != NULL) {
+		(void)CloseHandle(StdInpPipe[READ_END]);
+		StdInpPipe[READ_END] = NULL;
 
-		if ((fileno = _open_osfhandle((intptr_t)stdin__pipe[WRITE_END], _O_WRONLY)) == -1) {
-			(void)CloseHandle(processinfo.hProcess);
-			bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
-			return -1;
+		if ((FileNo = _open_osfhandle((intptr_t)StdInpPipe[WRITE_END], _O_WRONLY)) == -1) {
+			goto CloseOpenPipes;
 		}
 
-		if (bifrost_writeall(input, strlen(input), fileno) == -1) {
-			int tmperr = errno;
-			(void)_close(fileno); stdin__pipe[WRITE_END] = NULL;
+		if (BifrostWriteAll(InpStr, strlen(InpStr), FileNo, 0) == -1) {
+			int TmpErr = errno;
 
-			(void)CloseHandle(processinfo.hProcess);
-			errno = tmperr;
-			bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
-			return -1;
+			(void)_close(FileNo);
+			StdInpPipe[WRITE_END] = NULL;
+
+			errno = TmpErr;
+			goto CloseOpenPipes;
 		}
 
-		(void)_close(fileno); stdin__pipe[WRITE_END] = NULL;
+		(void)_close(FileNo);
+		StdInpPipe[WRITE_END] = NULL;
 	}
 
-	if (outstr != NULL) {
-		(void)CloseHandle(stdout_pipe[WRITE_END]); stdout_pipe[WRITE_END] = NULL;
+	if (StdOut != NULL) {
+		(void)CloseHandle(StdOutPipe[WRITE_END]);
+		StdOutPipe[WRITE_END] = NULL;
 
-		if ((fileno = _open_osfhandle((intptr_t)stdout_pipe[READ_END], _O_RDONLY)) == -1) {
-			(void)CloseHandle(processinfo.hProcess);
-			bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
-			return -1;
+		if ((FileNo = _open_osfhandle((intptr_t)StdOutPipe[READ_END], _O_RDONLY)) == -1) {
+			goto CloseOpenPipes;
 		}
 
-		if (bifrost_readall(&outstr->strbuf, &outstr->strlen, &outstr->strcap, fileno, 0) == -1) {
-			int tmperr = errno;
-			(void)_close(fileno); stdout_pipe[READ_END] = NULL;
+		if (BifrostReadAll(&StdOut->StrBuf, &StdOut->StrLen, &StdOut->StrCap, FileNo, 0) == -1) {
+			int TmpErr = errno;
 
-			(void)CloseHandle(processinfo.hProcess);
-			errno = tmperr;
-			bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
-			return -1;
+			(void)_close(FileNo);
+			StdOutPipe[READ_END] = NULL;
+
+			errno = TmpErr;
+			goto CloseOpenPipes;
 		}
 
-		outstr->strbuf[outstr->strlen] = '\0';
-		(void)_close(fileno); stdout_pipe[READ_END] = NULL;
+		StdOut->StrBuf[StdOut->StrLen] = '\0';
+
+		(void)_close(FileNo);
+		StdOutPipe[READ_END] = NULL;
 	}
 
-	if (errstr != NULL) {
-		(void)CloseHandle(stderr_pipe[WRITE_END]); stderr_pipe[WRITE_END] = NULL;
+	if (StdErr != NULL) {
+		(void)CloseHandle(StdErrPipe[WRITE_END]);
+		StdErrPipe[WRITE_END] = NULL;
 
-		if ((fileno = _open_osfhandle((intptr_t)stderr_pipe[READ_END], _O_RDONLY)) == -1) {
-			(void)CloseHandle(processinfo.hProcess);
-			bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
-			return -1;
+		if ((FileNo = _open_osfhandle((intptr_t)StdErrPipe[READ_END], _O_RDONLY)) == -1) {
+			goto CloseOpenPipes;
 		}
 
-		if (bifrost_readall(&errstr->strbuf, &errstr->strlen, &errstr->strcap, fileno, 0) == -1) {
-			int tmperr = errno;
-			(void)_close(fileno); stderr_pipe[READ_END] = NULL;
+		if (BifrostReadAll(&StdErr->StrBuf, &StdErr->StrLen, &StdErr->StrCap, FileNo, 0) == -1) {
+			int TmpErr = errno;
 
-			(void)CloseHandle(processinfo.hProcess);
-			errno = tmperr;
-			bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
-			return -1;
+			(void)_close(FileNo);
+			StdErrPipe[READ_END] = NULL;
+
+			errno = TmpErr;
+			goto CloseOpenPipes;
 		}
 
-		errstr->strbuf[errstr->strlen] = '\0';
-		(void)_close(fileno); stderr_pipe[READ_END] = NULL;
+		StdErr->StrBuf[StdErr->StrLen] = '\0';
+
+		(void)_close(FileNo);
+		StdErrPipe[READ_END] = NULL;
 	}
 
-	if (GetExitCodeProcess(processinfo.hProcess, (void *)exitcode) == 0) {
-		(void)CloseHandle(processinfo.hProcess);
+	if (GetExitCodeProcess(ProcessHandle, (void *)ExitCode) == 0) {
+		(void)CloseHandle(ProcessHandle);
 		errno = ESRCH;
 		return -1;
 	}
 
-	(void)CloseHandle(processinfo.hProcess);
+	(void)CloseHandle(ProcessHandle);
 	return 0;
+
+CloseOpenPipes:
+	{
+		int TmpErrno = errno;
+
+		if (ProcessHandle != NULL) {
+			(void)CloseHandle(ProcessHandle);
+		}
+
+		errno = TmpErrno;
+		BifrostCloseAll__(StdInpPipe, StdOutPipe, StdErrPipe);
+		return -1;
+	}
 }
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| _WIN32.                                                                                                     |
+//| ! _WIN32.                                                                                                   |
 //+-------------------------------------------------------------------------------------------------------------+
 #else
 
-#include <errno.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
-
-#include "bifrost.h"
-
 //+-------------------------------------------------------------------------------------------------------------+
 //| Closes all open file descriptors using the specified file numbers.                                          |
-//+-------------------------------------------------------------------------------------------------------------+
-//| PARAMETERS:                                                                                                 |
-//| * stdin__pipe, stdout_pipe, stderr_pipe are arrays containing open file descriptors.                        |
-//+-------------------------------------------------------------------------------------------------------------+
-//| INVARIANTS:                                                                                                 |
-//| * stdin__pipe, stdout_pipe, stderr_pipe must either contain valid open file descriptors or -1.              |
-//+-------------------------------------------------------------------------------------------------------------+
-//| RETURN VALUE:                                                                                               |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|  PARAMETERS  |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > StdInpPipe, StdOutPipe, StdErrPipe are arrays containing open file descriptors.                           |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|  INVARIANTS  |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > StdInpPipe, StdOutPipe, StdErrPipe must either contain valid open file descriptors or -1.                 |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| RETURN VALUE |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
 //| This function has no return value and errors detected on close() are ignored.                               |
 //+-------------------------------------------------------------------------------------------------------------+
-static void bifrost_closeall_(int stdin__pipe[2], int stdout_pipe[2], int stderr_pipe[2]) {
-	int tmperrno = errno;
+static void BifrostCloseAll__(int StdInpPipe[2], int StdOutPipe[2], int StdErrPipe[2]) {
+	int TmpErrno = errno;
 
-	for (int index = 0; index < 2; index += 1) {
-		if (stdin__pipe[index] != -1) {
-			(void)close(stdin__pipe[index]);
+	for (int Index = 0; Index < 2; Index += 1) {
+		if (StdInpPipe[Index] != -1) {
+			(void)close(StdInpPipe[Index]);
 		}
 
-		if (stdout_pipe[index] != -1) {
-			(void)close(stdout_pipe[index]);
+		if (StdOutPipe[Index] != -1) {
+			(void)close(StdOutPipe[Index]);
 		}
 
-		if (stderr_pipe[index] != -1) {
-			(void)close(stderr_pipe[index]);
+		if (StdErrPipe[Index] != -1) {
+			(void)close(StdErrPipe[Index]);
 		}
 	}
 
-	errno = tmperrno;
+	errno = TmpErrno;
 }
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| Executes the provided command as a child process, waits for it to finish and collects the results of its    |
-//| standard output stream, standard error stream and exitcode.                                                 |
+//| Executes the provided Command as a child process, waits for it to finish and collects the results of its    |
+//| standard output stream, standard error stream and exit code.                                                |
+//|                                                                                                             |
+//| Note that in the output structures, StdOut and StdErr, the StrBuf field is NUL terminated after reading     |
+//| into it.                                                                                                    |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|  PARAMETERS  |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > StdOut is the BifrostString structure to collect the standard output stream of the child process into.    |
+//| > StdErr is the BifrostString structure to collect the standard error stream of the child process into.     |
+//| > ExitCode is a pointer to the int to store the exit code of the child process.                             |
+//| > Command is the program / argument to run / execute in the child process.                                  |
+//| > InpStr is the command / argument to pass to the standard input of the child process.                      |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|  INVARIANTS  |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > ExitCode, Command must be non-NULL pointers. Additionally, Command must be a non-empty string.            |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| RETURN VALUE |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| This function will return 0 on success, and on detected errors, errno is set accordingly and -1 is          |
+//| returned instead.                                                                                           |
 //+-------------------------------------------------------------------------------------------------------------+
-//| PARAMETERS:                                                                                                 |
-//| * outstr is the structure to collect the standard output stream of the child process into.                  |
-//| * errstr is the structure to collect the standard error stream of the child process into.                   |
-//| * exitcode is the pointer to store the exit code of the child process.                                      |
-//| * command is the program / argument to run / execute in the child process.                                  |
-//| * input is the command / argument to pass to the standard input of the child process.                       |
-//+-------------------------------------------------------------------------------------------------------------+
-//| INVARIANTS:                                                                                                 |
-//| * outstr, errstr must be valid pointers. Additionally, either or both must be non-NULL.                     |
-//| * exitcode, command must be non-NULL pointers. Additionally, command must be a non-empty string.            |
-//| * input must be a valid string pointer.                                                                     |
-//+-------------------------------------------------------------------------------------------------------------+
-//| RETURN VALUE:                                                                                               |
-//| This function will return 0 on success. On detected errors, errno is set accordingly and -1 is returned.    |
-//+-------------------------------------------------------------------------------------------------------------+
-int bifrost_runcommand(struct bifrost_string *outstr, struct bifrost_string *errstr, int *exitcode, const char *command, const char *input) {
-	int stdin__pipe[2] = { -1, -1 };
-	int stdout_pipe[2] = { -1, -1 };
-	int stderr_pipe[2] = { -1, -1 };
+int BifrostRunCommand(struct BifrostString *StdOut, struct BifrostString *StdErr, int *ExitCode, const char *Command, const char *InpStr) {
+	int StdInpPipe[2] = { -1, -1 };
+	int StdOutPipe[2] = { -1, -1 };
+	int StdErrPipe[2] = { -1, -1 };
 
-	if ((input != NULL && pipe(stdin__pipe) == -1) || (outstr != NULL && pipe(stdout_pipe) == -1) || (errstr != NULL && pipe(stderr_pipe) == -1)) {
-		bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
+	if ((InpStr != NULL && pipe(StdInpPipe) == -1) || (StdOut != NULL && pipe(StdOutPipe) == -1) || (StdErr != NULL && pipe(StdErrPipe) == -1)) {
+		BifrostCloseAll__(StdInpPipe, StdOutPipe, StdErrPipe);
 		return -1;
 	}
 
-	pid_t childpid = fork();
+	pid_t ChildPid = fork();
 
-	if (childpid == -1) {
-		bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
+	if (ChildPid == -1) {
+		BifrostCloseAll__(StdInpPipe, StdOutPipe, StdErrPipe);
 		return -1;
 	}
-	else if (childpid == 0) {
-		if (input != NULL && dup2(stdin__pipe[READ_END], STDIN_FILENO) == -1) {
-			bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
+	else if (ChildPid == 0) {
+		if (InpStr != NULL && dup2(StdInpPipe[READ_END], STDIN_FILENO) == -1) {
+			BifrostCloseAll__(StdInpPipe, StdOutPipe, StdErrPipe);
 			exit(errno);
 		}
 
-		if (outstr != NULL && dup2(stdout_pipe[WRITE_END], STDOUT_FILENO) == -1) {
-			bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
+		if (StdOut != NULL && dup2(StdOutPipe[WRITE_END], STDOUT_FILENO) == -1) {
+			BifrostCloseAll__(StdInpPipe, StdOutPipe, StdErrPipe);
 			exit(errno);
 		}
 
-		if (errstr != NULL && dup2(stderr_pipe[WRITE_END], STDERR_FILENO) == -1) {
-			bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
+		if (StdErr != NULL && dup2(StdErrPipe[WRITE_END], STDERR_FILENO) == -1) {
+			BifrostCloseAll__(StdInpPipe, StdOutPipe, StdErrPipe);
 			exit(errno);
 		}
 
-		bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
+		BifrostCloseAll__(StdInpPipe, StdOutPipe, StdErrPipe);
 
-		if (execl("/bin/sh", "sh", "-c", command, (char *)NULL) == -1) {
+		if (execl("/bin/sh", "sh", "-c", Command, (char *)NULL) == -1) {
 			exit(errno);
 		}
 	}
 	else {
-		if (input != NULL) {
-			(void)close(stdin__pipe[READ_END]); stdin__pipe[READ_END] = -1;
+		if (InpStr != NULL) {
+			(void)close(StdInpPipe[READ_END]);
+			StdInpPipe[READ_END] = -1;
 
-			if (bifrost_writeall(input, strlen(input), stdin__pipe[WRITE_END]) == -1) {
-				bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
+			if (BifrostWriteAll(InpStr, strlen(InpStr), StdInpPipe[WRITE_END], 0) == -1) {
+				BifrostCloseAll__(StdInpPipe, StdOutPipe, StdErrPipe);
 				return -1;
 			}
 
-			(void)close(stdin__pipe[WRITE_END]); stdin__pipe[WRITE_END] = -1;
+			(void)close(StdInpPipe[WRITE_END]);
+			StdInpPipe[WRITE_END] = -1;
 		}
 
-		if (outstr != NULL) {
-			(void)close(stdout_pipe[WRITE_END]); stdout_pipe[WRITE_END] = -1;
+		if (StdOut != NULL) {
+			(void)close(StdOutPipe[WRITE_END]);
+			StdOutPipe[WRITE_END] = -1;
 
-			if (bifrost_readall(&outstr->strbuf, &outstr->strlen, &outstr->strcap, stdout_pipe[READ_END], 0) == -1) {
-				bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
+			if (BifrostReadAll(&StdOut->StrBuf, &StdOut->StrLen, &StdOut->StrCap, StdOutPipe[READ_END], 0) == -1) {
+				BifrostCloseAll__(StdInpPipe, StdOutPipe, StdErrPipe);
 				return -1;
 			}
 
-			outstr->strbuf[outstr->strlen] = '\0';
-			(void)close(stdout_pipe[READ_END]); stdout_pipe[READ_END] = -1;
+			StdOut->StrBuf[StdOut->StrLen] = '\0';
+
+			(void)close(StdOutPipe[READ_END]);
+			StdOutPipe[READ_END] = -1;
 		}
 
-		if (errstr != NULL) {
-			(void)close(stderr_pipe[WRITE_END]); stderr_pipe[WRITE_END] = -1;
+		if (StdErr != NULL) {
+			(void)close(StdErrPipe[WRITE_END]);
+			StdErrPipe[WRITE_END] = -1;
 
-			if (bifrost_readall(&errstr->strbuf, &errstr->strlen, &errstr->strcap, stderr_pipe[READ_END], 0) == -1) {
-				bifrost_closeall_(stdin__pipe, stdout_pipe, stderr_pipe);
+			if (BifrostReadAll(&StdErr->StrBuf, &StdErr->StrLen, &StdErr->StrCap, StdErrPipe[READ_END], 0) == -1) {
+				BifrostCloseAll__(StdInpPipe, StdOutPipe, StdErrPipe);
 				return -1;
 			}
 
-			errstr->strbuf[errstr->strlen] = '\0';
-			(void)close(stderr_pipe[READ_END]); stderr_pipe[READ_END] = -1;
+			StdErr->StrBuf[StdErr->StrLen] = '\0';
+
+			(void)close(StdErrPipe[READ_END]);
+			StdErrPipe[READ_END] = -1;
 		}
 
-		if (waitpid(childpid, exitcode, 0) == -1) {
+		if (waitpid(ChildPid, ExitCode, 0) == -1) {
 			return -1;
 		}
 
-		*exitcode = (WIFEXITED(*exitcode) == 1) ? WEXITSTATUS(*exitcode) : -1;
+		*ExitCode = (WIFEXITED(*ExitCode) == 1) ? WEXITSTATUS(*ExitCode) : -1;
 	}
 
 	return 0;

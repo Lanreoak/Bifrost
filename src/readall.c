@@ -35,48 +35,54 @@
 //| for the buffer as needed.                                                                                   |
 //|                                                                                                             |
 //| Note that the provided buffer is not null terminated after reading into it, and that the number of bytes    |
-//| read, buflen, is not set to 0 before reading, allowing the caller to specify if the provided buffer is      |
+//| read, BufLen, is not set to 0 before reading, allowing the caller to decide if the provided buffer is       |
 //| overwritten or appended to.                                                                                 |
-//+-------------------------------------------------------------------------------------------------------------+
-//| PARAMETERS:                                                                                                 |
-//| * buffer is the user provided buffer to read into.                                                          |
-//| * buflen is the total number of bytes read into buffer.                                                     |
-//| * bufcap is the total amount of memory in bytes allocated to buffer.                                        |
-//| * fileptr is the FILE pointer of a file / stream opened for reading.                                        |
-//| * flag is the specifier for enabling extra features:                                                        |
-//|   BIFROST_IO_SIZEHINT:                                                                                      |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|  PARAMETERS  |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > Buffer is a pointer to the string to read the file / stream contents into.                                |
+//| > BufLen is the total number of bytes / characters stored in Buffer.                                        |
+//| > BufCap is the total amount of allocated to Buffer.                                                        |
+//| > FilePtr is the FILE pointer of the file / stream opened for reading.                                      |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|    FLAGS     |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > BIFROST_IO_SIZEHINT                                                                                       |
 //|   Estimate the size of the provided file / stream before performing the initial memory (re)allocation.      |
 //|                                                                                                             |
-//|   BIFROST_IO_NOBUFFER:                                                                                      |
-//|   Disable stream buffering for fileptr. Note that per the requirements of setvbuf(), this flag must be      |
+//| > BIFROST_IO_NOBUFFER                                                                                       |
+//|   Disable stream buffering for FilePtr. Note that per the requirements of setvbuf(), this flag must be      |
 //|   set before any IO occurs on the provided stream / file.                                                   |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|  INVARIANTS  |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > Buffer must be a non-NULL pointer to a valid string pointer.                                              |
+//| > FilePtr must point to a file / stream already opened for reading.                                         |
+//| > BufLen, BufCap must be non-NULL pointers. Additionally BufCap must be >= 0 and >= BufLen.                 |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| RETURN VALUE |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| This function will return 0 on success, and on detected errors, errno is set accordingly and -1 is          |
+//| returned instead.                                                                                           |
 //+-------------------------------------------------------------------------------------------------------------+
-//| INVARIANTS:                                                                                                 |
-//| * buffer must be a pointer to a valid string pointer.                                                       |
-//| * fileptr must be a valid FILE pointer of a file / stream opened for reading.                               |
-//| * buflen, bufcap must be non-NULL pointers. Additionally bufcap must be >= 0 >= buflen.                     |
-//+-------------------------------------------------------------------------------------------------------------+
-//| RETURN VALUE:                                                                                               |
-//| This function will return 0 on success. On detected errors, errno is set accordingly and -1 is returned.    |
-//+-------------------------------------------------------------------------------------------------------------+
-int bifrost_freadall(char **buffer, size_t *buflen, size_t *bufcap, FILE *fileptr, int flag) {
-	if ((flag & BIFROST_IO_NOBUFFER) == BIFROST_IO_NOBUFFER) {
-		(void)setvbuf(fileptr, NULL, _IONBF, 0);
+int BifrostFreadAll(char **Buffer, size_t *BufLen, size_t *BufCap, FILE *FilePtr, int Flag) {
+	if ((Flag & BIFROST_IO_NOBUFFER) == BIFROST_IO_NOBUFFER) {
+		(void)setvbuf(FilePtr, NULL, _IONBF, 0);
 	}
 
-	if ((flag & BIFROST_IO_SIZEHINT) == BIFROST_IO_SIZEHINT) {
-		long position = ftell(fileptr);
-		long sizehint = (fseek(fileptr, 0, SEEK_END) == 0) ? ftell(fileptr) : -1;
+	if ((Flag & BIFROST_IO_SIZEHINT) == BIFROST_IO_SIZEHINT) {
+		long Position = ftell(FilePtr);
+		long SizeHint = (fseek(FilePtr, 0, SEEK_END) == 0) ? ftell(FilePtr) : -1;
 
-		if (sizehint != -1 && position != -1) {
-			(void)fseek(fileptr, position, SEEK_SET);
+		if (SizeHint != -1 && Position != -1) {
+			(void)fseek(FilePtr, Position, SEEK_SET);
 		}
 
-		size_t newcap = (sizehint == -1) ? BIFROST_IO_DEFAULT_SIZE : ((size_t)sizehint + 32);
+		size_t NewCap = (SizeHint == -1) ? BIFROST_IO_DEFAULT_SIZE : ((size_t)SizeHint + 32);
 
-		if (newcap > *bufcap) {
+		if (NewCap > *BufCap) {
 			errno = 0;
-			BIFROST_EXPAND_BUFFER(*buffer, *bufcap, newcap);
+			BIFROST_EXPAND_BUFFER(*Buffer, *BufCap, NewCap);
 
 			if (errno != 0) {
 				return -1;
@@ -85,21 +91,21 @@ int bifrost_freadall(char **buffer, size_t *buflen, size_t *bufcap, FILE *filept
 	}
 
 	while (1) {
-		if (*buflen == *bufcap) {
-			size_t newcap = (*bufcap == 0) ? BIFROST_IO_DEFAULT_SIZE : *bufcap + (*bufcap / 2);
+		if (*BufLen == *BufCap) {
+			size_t NewCap = (*BufCap == 0) ? BIFROST_IO_DEFAULT_SIZE : *BufCap + (*BufCap / 2);
 
 			errno = 0;
-			BIFROST_EXPAND_BUFFER(*buffer, *bufcap, newcap);
+			BIFROST_EXPAND_BUFFER(*Buffer, *BufCap, NewCap);
 
 			if (errno != 0) {
 				return -1;
 			}
 		}
 
-		size_t readlen = fread(*buffer + *buflen, sizeof(char), *bufcap - *buflen, fileptr);
+		size_t ReadLen = fread(*Buffer + *BufLen, sizeof(char), *BufCap - *BufLen, FilePtr);
 
-		if (readlen > 0) {
-			*buflen += readlen;
+		if (ReadLen > 0) {
+			*BufLen += ReadLen;
 			continue;
 		}
 
@@ -108,7 +114,7 @@ int bifrost_freadall(char **buffer, size_t *buflen, size_t *bufcap, FILE *filept
 			continue;
 		}
 
-		return (ferror(fileptr) == 0) ? 0 : -1;
+		return (ferror(FilePtr) == 0) ? 0 : -1;
 	}
 }
 
@@ -118,34 +124,40 @@ int bifrost_freadall(char **buffer, size_t *buflen, size_t *bufcap, FILE *filept
 //| for the buffer as needed.                                                                                   |
 //|                                                                                                             |
 //| Note that the provided buffer is not null terminated after reading into it, and that the number of bytes    |
-//| read, buflen, is not set to 0 before reading, allowing the caller to specify if the provided buffer is      |
+//| read, BufLen, is not set to 0 before reading, allowing the caller to specify if the provided buffer is      |
 //| overwritten or appended to.                                                                                 |
-//+-------------------------------------------------------------------------------------------------------------+
-//| PARAMETERS:                                                                                                 |
-//| * buffer is the user provided buffer to read into.                                                          |
-//| * buflen is the total number of bytes read into buffer.                                                     |
-//| * bufcap is the total amount of memory in bytes allocated to buffer.                                        |
-//| * fileno is the file number of a file / stream opened for reading.                                          |
-//| * flag is the specifier for enabling extra features:                                                        |
-//|   BIFROST_IO_SIZEHINT:                                                                                      |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|  PARAMETERS  |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > Buffer is a pointer to the string to read the file / stream contents into.                                |
+//| > BufLen is the total number of bytes / characters stored in Buffer.                                        |
+//| > BufCap is the total amount of allocated to Buffer.                                                        |
+//| > fileno is the file number of a file / stream opened for reading.                                          |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|    FLAGS     |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > BIFROST_IO_SIZEHINT                                                                                       |
 //|   Estimate the size of the provided file / stream before performing the initial memory (re)allocation.      |
+//+--------------+----------------------------------------------------------------------------------------------+
+//|  INVARIANTS  |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| > Buffer must be a non-NULL pointer to a valid string pointer.                                              |
+//| > fileno must be a valid file descriptor of a file already opened for reading.                              |
+//| > BufLen, BufCap must be non-NULL pointers. Additionally BufCap must be >= 0 and >= BufLen.                 |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| RETURN VALUE |                                                                                              |
+//+--------------+----------------------------------------------------------------------------------------------+
+//| This function will return 0 on success, and on detected errors, errno is set accordingly and -1 is          |
+//| returned instead.                                                                                           |
 //+-------------------------------------------------------------------------------------------------------------+
-//| INVARIANTS:                                                                                                 |
-//| * buffer must be a pointer to a valid string pointer.                                                       |
-//| * fileno must be the number of a valid file descriptor opened for reading.                                  |
-//| * buflen, bufcap must be non-NULL pointers. Additionally bufcap must be >= 0 >= buflen.                     |
-//+-------------------------------------------------------------------------------------------------------------+
-//| RETURN VALUE:                                                                                               |
-//| This function will return 0 on success. On detected errors, errno is set accordingly and -1 is returned.    |
-//+-------------------------------------------------------------------------------------------------------------+
-int bifrost_readall(char **buffer, size_t *buflen, size_t *bufcap, int fileno, int flag) {
-	if ((flag & BIFROST_IO_SIZEHINT) == BIFROST_IO_SIZEHINT) {
-		struct stat statbuf = { 0 };
-		size_t newcap = (fstat(fileno, &statbuf) == -1) ? BIFROST_IO_DEFAULT_SIZE : ((size_t)statbuf.st_size + 32);
+int BifrostReadAll(char **Buffer, size_t *BufLen, size_t *BufCap, int FileNo, int Flag) {
+	if ((Flag & BIFROST_IO_SIZEHINT) == BIFROST_IO_SIZEHINT) {
+		struct stat StatBuf = { 0 };
+		size_t NewCap = (fstat(FileNo, &StatBuf) == -1) ? BIFROST_IO_DEFAULT_SIZE : ((size_t)StatBuf.st_size + 32);
 
-		if (newcap > *bufcap) {
+		if (NewCap > *BufCap) {
 			errno = 0;
-			BIFROST_EXPAND_BUFFER(*buffer, *bufcap, newcap);
+			BIFROST_EXPAND_BUFFER(*Buffer, *BufCap, NewCap);
 
 			if (errno != 0) {
 				return -1;
@@ -154,29 +166,29 @@ int bifrost_readall(char **buffer, size_t *buflen, size_t *bufcap, int fileno, i
 	}
 
 	while (1) {
-		if (*buflen == *bufcap) {
-			size_t newcap = (*bufcap == 0) ? BIFROST_IO_DEFAULT_SIZE : *bufcap + (*bufcap / 2);
+		if (*BufLen == *BufCap) {
+			size_t NewCap = (*BufCap == 0) ? BIFROST_IO_DEFAULT_SIZE : *BufCap + (*BufCap / 2);
 
 			errno = 0;
-			BIFROST_EXPAND_BUFFER(*buffer, *bufcap, newcap);
+			BIFROST_EXPAND_BUFFER(*Buffer, *BufCap, NewCap);
 
 			if (errno != 0) {
 				return -1;
 			}
 		}
 
-		ssize_t readlen = read(fileno, *buffer + *buflen, (BIFROST_CAST_TYPE)(*bufcap - *buflen));
+		ssize_t ReadLen = read(FileNo, *Buffer + *BufLen, (BIFROST_CAST_TYPE)(*BufCap - *BufLen));
 
-		if (readlen > 0) {
-			*buflen += (size_t)readlen;
+		if (ReadLen > 0) {
+			*BufLen += (size_t)ReadLen;
 			continue;
 		}
 
-		if (readlen == -1 && errno == EINTR) {
+		if (ReadLen == -1 && errno == EINTR) {
 			errno = 0;
 			continue;
 		}
 
-		return (readlen == -1) ? -1 : 0;
+		return (ReadLen == -1) ? -1 : 0;
 	}
 }

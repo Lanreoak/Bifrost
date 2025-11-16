@@ -4,7 +4,7 @@
 ██╔═██╗  ██║  ██╔═══╝██╔═██╗██║ ██║╚═══██║  ██║
 █████╔╝██████╗██║    ██║ ██║██████║█████╔╝  ██║
 ╚════╝ ╚═════╝╚═╝    ╚═╝ ╚═╝╚═════╝╚════╝   ╚═╝
-                                           v1.0.1
+                                           v2.0.0
 +=========+
 | BIFROST |
 +=========+
@@ -49,12 +49,79 @@ To report bugs, file a new issue, describe the reproduction steps clearly and at
 | CONTRIBUTING |
 +==============+
 
-To contribute to bifrost, create a pull request. Ensure you follow the existing code style / format. Use <TAB>
-characters for indenting instead of spaces and be sure to include a detailed description the change(s) made,
-annotating git commit messages with:
+To report bugs, request features... file a new issue, describe the reproduction steps and attach relevant error
+logs / messages.
 
-	PROGRAM NAME: CHANGE CATEGORY: DESCRIPTION
-		Example: "bifrost: feat: Added support for parsing configuration files"
+To contribute code to bifrost, create a new pull request, and ensure you follow the existing code style / format:
+
++--------------------+
+| NAMING CONVENTIONS |
++--------------------+
+
+Variable names -- PascalCase.
+	Example:
+		struct ApolloParsedOpt Parsed = { 0 };
+		Parsed.PosArg = NULL;
+		Parsed.PosLen = 23;
+
+		int Result = 2232;
+
+Types (struct / enum...) -- ModuleNamePascalCase with explicit type. i.e., DO NOT USE TYPEDEFS.
+	Example:
+		struct ApolloOptList {
+			const char *PosArg;
+			size_t PosLen;
+		};
+
+		enum ApolloHasArg {
+			APOLLO_ARG_FALSE,
+			APOLLO_ARG_TRUE,
+		};
+
+Function names -- ModuleNamePascalCase for public functions ModuleNamePascalCase__ for internal functions.
+	Example:
+		static void ApolloGetUtf8Char__(struct ApolloParsedOpt *Parsed);
+
+		int ApolloOptCheck(const char *Option, const char *LongOpt, const char *ShortOpt);
+
+Macros / Constants (defines / enum variants) -- MODULENAME_SCREAMING_SNAKE_CASE.
+	Example:
+		#define APOLLO_ARG_TRUE 1
+
+Macro internals -- PascalCase__
+	Example:
+		#define APOLLO_ARRAY_SIZE(Array__) (sizeof(Array__) / sizeof(Array__[0]))
+
++----------------+
+| ERROR CHECKING |
++----------------+
+
+Always use explicit checks. i.e., DO NOT USE ! IN CONDITIONALS.
+	Example:
+		if (ApolloOptCheck(Parsed.Option, "--version", "-V") == 0)
+
+Always perform checks for operations that return values or explicitly discard the result by casting to void.
+	Example:
+		(void)fprintf(stderr, "Printing to stderr may fail\n");
+
++---------------+
+| MISCELLANEOUS |
++---------------+
+
+Prefer the usage of #defines over enums and #defined constants over magic numbers wherever possible.
+
+Avoid unnecessary abstractions. If a function / macro is used in less than 3 callsites, inline the code and
+delete the function / macro. This rule should only be ignored for large functions / macros.
+
+Always provide header comments / documentation for _every_ declared function / macro and make sure to update
+the documentation accordingly, should the code ever be modified.
+
+Use <TAB> characters for indentation. Not 4 spaces, not 8 spaces, <TAB> characters.
+
+When opening a pull request, include a detailed description of the change(s) made, annotating the commit
+message with -- MODULE NAME: CHANGE CATEGORY: DESCRIPTION
+	Example:
+		"bifrost: feat: Added support for parsing configuration files"
 
 +=========+
 | LICENSE |
