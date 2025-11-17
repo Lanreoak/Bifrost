@@ -16,6 +16,8 @@
 //+-------------------------------------------------------------------------------------------------------------+
 
 #include <errno.h>
+#include <inttypes.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -203,6 +205,132 @@ int main(void) {
 
 	free(StdErr.StrBuf);
 	free(StdOut.StrBuf);
+
+	//+-----------------------------------------------------------------------------------------------------+
+	//| Test unsigned integer parsing.                                                                      |
+	//+-----------------------------------------------------------------------------------------------------+
+	{
+		const char *Digits[] = { "00", "0", "65535", "32768", "7337", "2323", "2222", "11111" };
+
+		for (size_t Index = 0; Index < sizeof(Digits) / sizeof(Digits[0]); Index += 1) {
+			unsigned short Result = 0;
+
+			errno = 0;
+			BIFROST_PARSE_UNSIGNED_INT(unsigned short, Digits[Index], Result, 10);
+
+			if (errno != 0) {
+				(void)printf("failed to parse unsigned short '%s': %s\n", Digits[Index], strerror(errno));
+				abort();
+			}
+
+			(void)printf("[+] TEST PASSED: parsed unsigned short '%s' -> '%d'\n", Digits[Index], Result);
+		}
+	}
+
+	//+-----------------------------------------------------------------------------------------------------+
+	//| Test signed integer parsing.                                                                        |
+	//+-----------------------------------------------------------------------------------------------------+
+	{
+		const char *Digits[] = { "0", "00", "32767", "-32768", "-7337", "2323", "2222", "11111", "-11111" };
+
+		for (size_t Index = 0; Index < sizeof(Digits) / sizeof(Digits[0]); Index += 1) {
+			signed short Result = 0;
+
+			errno = 0;
+			BIFROST_PARSE_SIGNED_INT(signed short, Digits[Index], Result, 10);
+
+			if (errno != 0) {
+				(void)printf("failed to parse signed short '%s': %s\n", Digits[Index], strerror(errno));
+				abort();
+			}
+
+			(void)printf("[+] TEST PASSED: parsed signed short '%s' -> '%d'\n", Digits[Index], Result);
+		}
+	}
+
+	//+-----------------------------------------------------------------------------------------------------+
+	//| Test base 16 unsigned integer parsing.                                                              |
+	//+-----------------------------------------------------------------------------------------------------+
+	{
+		const char *Digits[] = { "0x00", "0x55", "0x327", "0x733", "0x232", "0x22", "0x1111", "2323", "1455" };
+
+		for (size_t Index = 0; Index < sizeof(Digits) / sizeof(Digits[0]); Index += 1) {
+			unsigned short Result = 0;
+
+			errno = 0;
+			BIFROST_PARSE_UNSIGNED_INT(unsigned short, Digits[Index], Result, 16);
+
+			if (errno != 0) {
+				(void)printf("failed to parse base 16 unsigned short '%s': %s\n", Digits[Index], strerror(errno));
+				abort();
+			}
+
+			(void)printf("[+] TEST PASSED: parsed base 16 unsigned short '%s' -> '%X'\n", Digits[Index], Result);
+		}
+	}
+
+	//+-----------------------------------------------------------------------------------------------------+
+	//| Test signed integer parsing.                                                                        |
+	//+-----------------------------------------------------------------------------------------------------+
+	{
+		const char *Digits[] = { "0x00", "0x3276", "-0x368", "-0x733", "2323", "2222", "1111", "-1111" };
+
+		for (size_t Index = 0; Index < sizeof(Digits) / sizeof(Digits[0]); Index += 1) {
+			signed short Result = 0;
+
+			errno = 0;
+			BIFROST_PARSE_SIGNED_INT(signed short, Digits[Index], Result, 16);
+
+			if (errno != 0) {
+				(void)printf("failed to parse base 16 signed short '%s': %s\n", Digits[Index], strerror(errno));
+				abort();
+			}
+
+			(void)printf("[+] TEST PASSED: parsed base 16 signed short '%s' -> '%X'\n", Digits[Index], Result);
+		}
+	}
+
+	//+-----------------------------------------------------------------------------------------------------+
+	//| Test unsigned integer parsing failures.                                                             |
+	//+-----------------------------------------------------------------------------------------------------+
+	{
+		const char *Digits[] = { "-1", "-65535", "-32768", "-7337", "-2323", "-2222", "111111111", "65536", "233m", " 233", "233 ", "0x200" };
+
+		for (size_t Index = 0; Index < sizeof(Digits) / sizeof(Digits[0]); Index += 1) {
+			unsigned short Result = 0;
+
+			errno = 0;
+			BIFROST_PARSE_UNSIGNED_INT(unsigned short, Digits[Index], Result, 10);
+
+			if (errno == 0 || Result != 0) {
+				(void)printf("unsigned short '%s' did not fail to parse\n", Digits[Index]);
+				abort();
+			}
+
+			(void)printf("[+] TEST PASSED: failed to parsed unsigned short '%s': %s\n", Digits[Index], strerror(errno));
+		}
+	}
+
+	//+-----------------------------------------------------------------------------------------------------+
+	//| Test signed integer parsing failures.                                                               |
+	//+-----------------------------------------------------------------------------------------------------+
+	{
+		const char *Digits[] = { "32768", "-32769", "-7337222", "23232323", "2222 ", " 11111", "0x111" };
+
+		for (size_t Index = 0; Index < sizeof(Digits) / sizeof(Digits[0]); Index += 1) {
+			signed short Result = 0;
+
+			errno = 0;
+			BIFROST_PARSE_SIGNED_INT(signed short, Digits[Index], Result, 10);
+
+			if (errno == 0 || Result != 0) {
+				(void)printf("signed short '%s' did not fail to parse\n", Digits[Index]);
+				abort();
+			}
+
+			(void)printf("[+] TEST PASSED: failed to parsed signed short '%s': %s\n", Digits[Index], strerror(errno));
+		}
+	}
 
 	return EXIT_SUCCESS;
 }
