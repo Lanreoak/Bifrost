@@ -46,7 +46,8 @@
 #define BIFROST_IO_NOBUFFER 0x200
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| Macro for retrieving the size in bits of a specified type.                                                  |
+//| Macro for retrieving the size in bits of a specified type. This is in contrast to sizeof() which returns    |
+//| the size of the specified type in bytes.                                                                    |
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  PARAMETERS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
@@ -97,27 +98,47 @@
 } while (0)
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| Parses and converts a string into an integer of the defined unsigned type.                                  |
+//| Parses and converts a string into an integer, handling encountered errors. Note that unlike the strto*()    |
+//| functions, this macro will reject strings beginning or ending with whitespace.                              |
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  PARAMETERS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
-//| > Type__ is the type of the Result__ parameter.                                                             |
 //| > Buffer__ is the string containing the digits to parse.                                                    |
 //| > Result__ is the variable to store the parsed integer into.                                                |
 //| > Base__ is the base to parse the contained digits in.                                                      |
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  INVARIANTS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
-//| > Type__ must denote an unsigned integer that is the exact type of Result__.                                |
-//| > Base__ must be a value between 2 and 36 inclusive.                                                        |
+//| > Base__ must either be a value between 2 and 36 inclusive, or the special value 0.                         |
 //+--------------+----------------------------------------------------------------------------------------------+
 //| RETURN VALUE |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
 //| On detected errors, errno is set to indicate the detected error and should be checked accordingly.          |
 //+-------------------------------------------------------------------------------------------------------------+
-#define BIFROST_PARSE_UNSIGNED_INT(Type__, Buffer__, Result__, Base__) do { 					\
-	if (Buffer__[0] == ' ' || Base__ > 36 || Base__ < 2) {							\
+#define BIFROST_PARSE_INT(Buffer__, Result__, Base__) do { 							\
+	if (Buffer__[0] == ' ' || (Base__ != 0 && Base__ < 2) || Base__ > 36) {					\
 		errno = EINVAL;											\
+	}													\
+	else if ((__typeof__(Result__))-1 == -1) {								\
+		char *TmpStr__ = NULL;										\
+														\
+		errno = 0;											\
+		intmax_t TmpInt__ = strtoimax(Buffer__, &TmpStr__, Base__);					\
+														\
+		if (errno == 0) {										\
+			if (TmpStr__ != NULL && TmpStr__[0] != '\0') {						\
+				errno = EINVAL;									\
+			}											\
+			else if (TmpInt__ < -((intmax_t)1 << (BIFROST_TYPE_BITS(__typeof__(Result__)) - 1))) {	\
+				errno = ERANGE;									\
+			}											\
+			else if (TmpInt__ >= ((intmax_t)1 << (BIFROST_TYPE_BITS(__typeof__(Result__)) - 1))) {	\
+				errno = ERANGE;									\
+			}											\
+			else {											\
+				Result__ = (__typeof__(Result__))TmpInt__;					\
+			}											\
+		}												\
 	}													\
 	else {													\
 		char *TmpStr__ = NULL;										\
@@ -129,57 +150,11 @@
 			if (TmpStr__ != NULL && TmpStr__[0] != '\0') {						\
 				errno = EINVAL;									\
 			}											\
-			else if (TmpInt__ >= ((uintmax_t)1 << (uintmax_t)BIFROST_TYPE_BITS(Type__))) {		\
+			else if (TmpInt__ >= ((uintmax_t)1 << BIFROST_TYPE_BITS(__typeof__(Result__)))) {	\
 				errno = ERANGE;									\
 			}											\
 			else {											\
-				Result__ = (Type__)TmpInt__;							\
-			}											\
-		}												\
-	}													\
-} while (0)
-
-//+-------------------------------------------------------------------------------------------------------------+
-//| Parses and converts a string into an integer of the defined signed type.                                    |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  PARAMETERS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > Type__ is the type of the Result__ parameter.                                                             |
-//| > Buffer__ is the string containing the digits to parse.                                                    |
-//| > Result__ is the variable to store the parsed integer into.                                                |
-//| > Base__ is the base to parse the contained digits in.                                                      |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  INVARIANTS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > Type__ must denote a signed integer that is the exact type of Result__.                                   |
-//| > Base__ must be a value between 2 and 36 inclusive.                                                        |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| RETURN VALUE |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| On detected errors, errno is set to indicate the detected error and should be checked accordingly.          |
-//+-------------------------------------------------------------------------------------------------------------+
-#define BIFROST_PARSE_SIGNED_INT(Type__, Buffer__, Result__, Base__) do { 					\
-	if (Buffer__[0] == ' ' || Base__ > 36 || Base__ < 2) {							\
-		errno = EINVAL;											\
-	}													\
-	else {													\
-		char *TmpStr__ = NULL;										\
-														\
-		errno = 0;											\
-		intmax_t TmpInt__ = strtoimax(Buffer__, &TmpStr__, Base__);					\
-														\
-		if (errno == 0) {										\
-			if (TmpStr__ != NULL && TmpStr__[0] != '\0') {						\
-				errno = EINVAL;									\
-			}											\
-			else if (TmpInt__ < -((intmax_t)1 << (intmax_t)(BIFROST_TYPE_BITS(Type__) - 1))) {	\
-				errno = ERANGE;									\
-			}											\
-			else if (TmpInt__ >= ((intmax_t)1 << (intmax_t)(BIFROST_TYPE_BITS(Type__) - 1))) {	\
-				errno = ERANGE;									\
-			}											\
-			else {											\
-				Result__ = (Type__)TmpInt__;							\
+				Result__ = (__typeof__(Result__))TmpInt__;					\
 			}											\
 		}												\
 	}													\
