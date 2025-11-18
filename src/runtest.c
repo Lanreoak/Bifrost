@@ -47,6 +47,15 @@
 //| test assertion failures.                                                                                    |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostRunTest(struct BifrostString *StdOut, struct BifrostString *StdErr, int *ExitCode, const char *Command, const char *InpStr, const char *OutStr, const char *ErrStr, int RetVal) {
+	*ExitCode = -1;
+	StdOut->StrLen = 0;
+	StdErr->StrLen = 0;
+
+	if (BifrostRunCommand(StdOut, StdErr, ExitCode, Command, InpStr) != 0) {
+		(void)fprintf(stderr, "failed to run test `%s': %s\n", Command, strerror(errno));
+		return -1;
+	}
+
 	static int IsTerminal = -1;
 
 	if (IsTerminal == -1) {
@@ -56,15 +65,6 @@ int BifrostRunTest(struct BifrostString *StdOut, struct BifrostString *StdErr, i
 	const char *BoldRed   = (IsTerminal != 1) ? "" : "\x1B[1;31m";
 	const char *BoldGreen = (IsTerminal != 1) ? "" : "\x1B[1;32m";
 	const char *ResetColr = (IsTerminal != 1) ? "" : "\x1B[00m";
-
-	*ExitCode = -1;
-	StdOut->StrLen = 0;
-	StdErr->StrLen = 0;
-
-	if (BifrostRunCommand(StdOut, StdErr, ExitCode, Command, InpStr) != 0) {
-		(void)fprintf(stderr, "failed to run test `%s': %s\n", Command, strerror(errno));
-		return -1;
-	}
 
 	if ((ErrStr == NULL && StdErr->StrLen != 0) || (ErrStr != NULL && strcmp(StdErr->StrBuf, ErrStr) != 0)) {
 		(void)fprintf(
