@@ -18,6 +18,12 @@
 #ifndef BIFROST_H
 #define BIFROST_H 1
 
+#include <errno.h>
+#include <inttypes.h>
+#include <limits.h>
+#include <stdint.h>
+#include <stdio.h>
+
 //+-------------------------------------------------------------------------------------------------------------+
 //| libbifrost version information.                                                                             |
 //+-------------------------------------------------------------------------------------------------------------+
@@ -74,26 +80,30 @@
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  INVARIANTS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
-//| > BufCap__ must be < NewCap__.                                                                              |
+//| > The specified new capacity, NewCap__ must be > the current capacity, BufCap__.                            |
 //+--------------+----------------------------------------------------------------------------------------------+
 //| RETURN VALUE |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
 //| On detected errors, errno is set to indicate the detected error and should be checked accordingly.          |
 //+-------------------------------------------------------------------------------------------------------------+
 #define BIFROST_EXPAND_BUFFER(Buffer__, BufCap__, NewCap__) do {						\
-	if (NewCap__ <= BufCap__) {										\
-		errno = EINVAL;											\
-	}													\
-	else if ((NewCap__ * sizeof(*Buffer__)) <= BufCap__) {							\
-		errno = ERANGE;											\
-	}													\
-	else {													\
-		void *TmpBuf__ = realloc(Buffer__, NewCap__ * sizeof(*Buffer__));				\
+	size_t BufSize__ = NewCap__ * sizeof(*Buffer__);							\
 														\
-		if (TmpBuf__ != NULL) {										\
-			Buffer__ = TmpBuf__;									\
-			BufCap__ = NewCap__;									\
-		}												\
+	if (NewCap__ >= PTRDIFF_MAX || BufSize__ >= PTRDIFF_MAX || NewCap__ <= BufCap__) {			\
+		errno = EINVAL;											\
+		break;												\
+	}													\
+														\
+	if (BufSize__ <= BufCap__) {										\
+		errno = ERANGE;											\
+		break;												\
+	}													\
+														\
+	void *TmpBuf__ = realloc(Buffer__, BufSize__);								\
+														\
+	if (TmpBuf__ != NULL) {											\
+		Buffer__ = TmpBuf__;										\
+		BufCap__ = NewCap__;										\
 	}													\
 } while (0)
 
