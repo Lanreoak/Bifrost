@@ -64,7 +64,7 @@
 #define BIFROST_TYPE_BITS(Type__) (sizeof(Type__) * CHAR_BIT)
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| (Re)allocates more memory for the specified buffer.                                                         |
+//| (Re)allocates more memory for the specified buffer and updates the buffer capacity accordingly.             |
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  PARAMETERS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
