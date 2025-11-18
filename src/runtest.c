@@ -15,12 +15,9 @@
 //| <https://www.gnu.org/licenses/>.                                                                            |
 //+-------------------------------------------------------------------------------------------------------------+
 
-#include <errno.h>
-#include <stdio.h>
+#include <bifrost.h>
 #include <string.h>
 #include <unistd.h>
-
-#include "bifrost.h"
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| Executes the provided command as a child process, waits for it to finish then captures and compares the     |

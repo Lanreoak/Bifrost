@@ -15,13 +15,10 @@
 //| <https://www.gnu.org/licenses/>.                                                                            |
 //+-------------------------------------------------------------------------------------------------------------+
 
-#include <errno.h>
-#include <stdio.h>
+#include <bifrost.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-
-#include "bifrost.h"
 
 #ifdef _WIN32
 	#define BIFROST_CAST_TYPE unsigned int

@@ -15,9 +15,6 @@
 //| <https://www.gnu.org/licenses/>.                                                                            |
 //+-------------------------------------------------------------------------------------------------------------+
 
-#include <errno.h>
-#include <stdio.h>
-
 #ifdef _WIN32
 	#include <fcntl.h>
 
@@ -30,7 +27,7 @@
 	#include <unistd.h>
 #endif
 
-#include "bifrost.h"
+#include <bifrost.h>
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| The read end of the pipe.                                                                                   |
@@ -107,6 +104,11 @@ static void BifrostCloseAll__(HANDLE StdInpPipe[2], HANDLE StdOutPipe[2], HANDLE
 //| returned instead.                                                                                           |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostRunCommand(struct BifrostString *StdOut, struct BifrostString *StdErr, int *ExitCode, const char *Command, const char *InpStr) {
+	if (Command == NULL || Command[0] == '\0') {
+		errno = EINVAL;
+		return -1;
+	}
+
 	HANDLE StdInpPipe[2] = { NULL, NULL };
 	HANDLE StdOutPipe[2] = { NULL, NULL };
 	HANDLE StdErrPipe[2] = { NULL, NULL };
@@ -316,6 +318,11 @@ static void BifrostCloseAll__(int StdInpPipe[2], int StdOutPipe[2], int StdErrPi
 //| returned instead.                                                                                           |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostRunCommand(struct BifrostString *StdOut, struct BifrostString *StdErr, int *ExitCode, const char *Command, const char *InpStr) {
+	if (Command == NULL || Command[0] == '\0') {
+		errno = EINVAL;
+		return -1;
+	}
+
 	int StdInpPipe[2] = { -1, -1 };
 	int StdOutPipe[2] = { -1, -1 };
 	int StdErrPipe[2] = { -1, -1 };

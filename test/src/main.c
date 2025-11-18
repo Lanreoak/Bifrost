@@ -15,14 +15,9 @@
 //| <https://www.gnu.org/licenses/>.                                                                            |
 //+-------------------------------------------------------------------------------------------------------------+
 
-#include <errno.h>
-#include <inttypes.h>
-#include <limits.h>
-#include <stdio.h>
+#include <bifrost.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include "bifrost.h"
 
 static int BifrostTestParseInt__(void) {
 	//+-----------------------------------------------------------------------------------------------------+
