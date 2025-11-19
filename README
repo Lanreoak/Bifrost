@@ -32,7 +32,6 @@ To build bifrost in release mode i.e., with -DNDEBUG declared. The resulting lib
 stored in the build directory.
 
 	TOOLCHAIN="/path/to/c/compiler <extra compiler options>" ./build.sh --release
-		Example: TOOLCHAIN="cc -O3 -march=native" ./build.sh --release
 
 To build bifrost in debug mode. Same as above, the resulting libbifrost.a and *.o files will be stored in the build
 directory.
@@ -58,70 +57,100 @@ To contribute code to bifrost, create a new pull request, and ensure you follow 
 | NAMING CONVENTIONS |
 +--------------------+
 
-Variable names -- PascalCase.
+> Variable names -- PascalCase.
+
 	Example:
-		struct ApolloParsedOpt Parsed = { 0 };
-		Parsed.PosArg = NULL;
-		Parsed.PosLen = 23;
+	struct ApolloParsedOpt Parsed = { 0 };
+	Parsed.PosArg = NULL;
+	Parsed.PosLen = 23;
 
-		int Result = 2232;
+	int Result = 2232;
 
-Types (struct / enum...) -- ModuleNamePascalCase with explicit type. i.e., DO NOT USE TYPEDEFS.
+> Types (struct / enum...) -- ModuleNamePascalCase with explicit type. i.e., DO NOT USE TYPEDEFS.
+
 	Example:
-		struct ApolloOptList {
-			const char *PosArg;
-			size_t PosLen;
-		};
+	struct ApolloOptList {
+		const char *PosArg;
+		size_t PosLen;
+	};
 
-		enum ApolloHasArg {
-			APOLLO_ARG_FALSE,
-			APOLLO_ARG_TRUE,
-		};
+	enum ApolloHasArg {
+		APOLLO_ARG_FALSE,
+		APOLLO_ARG_TRUE,
+	};
 
-Function names -- ModuleNamePascalCase for public functions ModuleNamePascalCase__ for internal functions.
+> Function names -- ModuleNamePascalCase for public functions and ModuleNamePascalCase__ for internal functions.
+
 	Example:
-		static void ApolloGetUtf8Char__(struct ApolloParsedOpt *Parsed);
+	static void ApolloGetUtf8Char__(struct ApolloParsedOpt *Parsed);
 
-		int ApolloOptCheck(const char *Option, const char *LongOpt, const char *ShortOpt);
+	int ApolloOptCheck(const char *Option, const char *LongOpt, const char *ShortOpt);
 
-Macros / Constants (defines / enum variants) -- MODULENAME_SCREAMING_SNAKE_CASE.
+> Macros / Constants (defines / enum variants) -- MODULENAME_SCREAMING_SNAKE_CASE.
+
 	Example:
-		#define APOLLO_ARG_TRUE 1
+	#define APOLLO_ARG_TRUE 1
 
-Macro internals -- PascalCase__
+> Macro internals -- PascalCase__
+
 	Example:
-		#define APOLLO_ARRAY_SIZE(Array__) (sizeof(Array__) / sizeof(Array__[0]))
+	#define APOLLO_ARRAY_SIZE(Array__) (sizeof(Array__) / sizeof(Array__[0]))
 
 +----------------+
 | ERROR CHECKING |
 +----------------+
 
-Always use explicit checks. i.e., DO NOT USE ! IN CONDITIONALS.
-	Example:
-		if (ApolloOptCheck(Parsed.Option, "--version", "-V") == 0)
+> Always use explicit checks. i.e., DO NOT USE ! IN CONDITIONALS.
 
-Always perform checks for operations that return values or explicitly discard the result by casting to void.
 	Example:
-		(void)fprintf(stderr, "Printing to stderr may fail\n");
+	if (ApolloOptCheck(Parsed.Option, "--version", "-V") == 0)
+
+> Always perform checks for operations that return values or explicitly discard the result by casting to void.
+
+	Example:
+	(void)fprintf(stderr, "Printing to stderr may fail\n");
+
+> Error check blocks should not have more than 2 lines; The error message to print and the error code to return.
+  Use the goto operator when necessary.
+
+	Example:
+	if (OperationThatCanFail(Input, Output) == -1) {
+		(void)fprintf(stderr, "The operation failed: %s\n", strerror(errno));
+		goto ReleaseResources;
+	}
 
 +---------------+
 | MISCELLANEOUS |
 +---------------+
 
-Prefer the usage of #defines over enums and #defined constants over magic numbers wherever possible.
+> Prefer the usage of #defines over enums and #defined constants over magic numbers wherever possible.
 
-Avoid unnecessary abstractions. If a function / macro is used in less than 3 callsites, inline the code and
-delete the function / macro. This rule should only be ignored for large functions / macros.
+> Avoid unnecessary abstractions. If a function / macro is used in less than 3 callsites, inline the code and
+  delete the function / macro. This rule should only be ignored for large functions / macros.
 
-Always provide header comments / documentation for _every_ declared function / macro and make sure to update
-the documentation accordingly, should the code ever be modified.
+> Always provide header comments / documentation for _every_ declared function / macro and make sure to update
+  the documentation accordingly, should the code ever be modified.
 
-Use <TAB> characters for indentation. Not 4 spaces, not 8 spaces, <TAB> characters.
+> Use <TAB> characters for indentation. Not 4 spaces, not 8 spaces, <TAB> characters.
 
-When opening a pull request, include a detailed description of the change(s) made, annotating the commit
-message with -- MODULE NAME: CHANGE CATEGORY: DESCRIPTION
+> When opening a pull request, include a detailed description of the change(s) made, annotating the commit
+  message with -- MODULE NAME: CHANGE CATEGORY: DESCRIPTION
+
 	Example:
-		"bifrost: feat: Added support for parsing configuration files"
+	"bifrost: feat: Added support for parsing configuration files"
+
+> DO NOT pass arguments with side effects into macros.
+
+> When defining a macro, all the variables needed / modified by the macros should be explicitly passed in as
+  arguments to the macro. i.e., No macros should modify code in the environment it is called.
+
+	Example:
+	BIFROST_EXPAND_BUFFER(Buffer, BufCap, NewCap);
+
+> Use brace blocks to seperate chunks of code for improved readability.
+
+> When creating functions or function like macros that return ints and can fail. Use the return 0 as the success
+  value and -1 as the error value.
 
 +=========+
 | LICENSE |
