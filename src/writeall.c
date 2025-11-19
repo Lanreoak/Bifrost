@@ -35,9 +35,9 @@
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  PARAMETERS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
-//| > Buffer is the string containing the contents to write into the file / stream.                             |
-//| > BufLen is the total number of bytes / characters stored in Buffer.                                        |
-//| > FilePtr is the FILE pointer of the file / stream opened for writing.                                      |
+//| > [INP]: Buffer is the string containing the contents to write into the file / stream.                      |
+//| > [INP]: BufLen is the total number of bytes / characters stored in Buffer.                                 |
+//| > [OUT]: FilePtr is the FILE pointer of the file / stream opened for writing.                               |
 //+--------------+----------------------------------------------------------------------------------------------+
 //|    FLAGS     |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
@@ -88,9 +88,9 @@ int BifrostFwriteAll(const char *Buffer, size_t BufLen, FILE *FilePtr, int Flag)
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  PARAMETERS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
-//| > Buffer is the string containing the contents to write into the file / stream.                             |
-//| > BufLen is the total number of bytes / characters stored in Buffer.                                        |
-//| > FilePtr is the FILE pointer of the file / stream opened for writing.                                      |
+//| > [INP]: Buffer is the string containing the contents to write into the file / stream.                      |
+//| > [INP]: BufLen is the total number of bytes / characters stored in Buffer.                                 |
+//| > [OUT]: FilePtr is the FILE pointer of the file / stream opened for writing.                               |
 //+--------------+----------------------------------------------------------------------------------------------+
 //|    FLAGS     |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
@@ -202,9 +202,9 @@ int BifrostFwriteAllEscaped(const char *Buffer, size_t BufLen, FILE *FilePtr, in
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  PARAMETERS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
-//| > Buffer is the string containing the contents to write into the file / stream.                             |
-//| > BufLen is the total number of bytes / characters stored in Buffer.                                        |
-//| > fileno is the file number of a file / stream opened for writing.                                          |
+//| > [INP]: Buffer is the string containing the contents to write into the file / stream.                      |
+//| > [INP]: BufLen is the total number of bytes / characters stored in Buffer.                                 |
+//| > [OUT]: FileNo is the file number of a file / stream opened for writing.                                   |
 //+--------------+----------------------------------------------------------------------------------------------+
 //|    FLAGS     |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+

@@ -25,14 +25,14 @@
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  PARAMETERS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
-//| > StdOut is the BifrostString structure to collect the standard output stream of the child process into.    |
-//| > StdErr is the BifrostString structure to collect the standard error stream of the child process into.     |
-//| > ExitCode is a pointer to the int to store the exit code of the child process.                             |
-//| > Command is the program / argument to run / execute in the child process.                                  |
-//| > InpStr is the command / argument to pass to the standard input of the child process.                      |
-//| > OutStr is the result expected from the standard output stream of the child process.                       |
-//| > ErrStr is the result expected from the standard error stream of the child process.                        |
-//| > RetVal is the exit code expected from the child process.                                                  |
+//| > [OUT]: StdOut is the structure to collect the standard output stream of the child process into.           |
+//| > [OUT]: StdErr is the structure to collect the standard error stream of the child process into.            |
+//| > [OUT]: ExitCode is a pointer to the int to store the exit code of the child process.                      |
+//| > [INP]: Command is the program / argument to run / execute in the child process.                           |
+//| > [INP]: InpStr is the command / argument to pass to the standard input of the child process.               |
+//| > [INP]: OutStr is the result expected from the standard output stream of the child process.                |
+//| > [INP]: ErrStr is the result expected from the standard error stream of the child process.                 |
+//| > [INP]: RetVal is the exit code expected from the child process.                                           |
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  INVARIANTS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+

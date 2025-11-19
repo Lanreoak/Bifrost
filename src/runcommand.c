@@ -88,11 +88,11 @@ static void BifrostCloseAll__(HANDLE StdInpPipe[2], HANDLE StdOutPipe[2], HANDLE
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  PARAMETERS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
-//| > StdOut is the BifrostString structure to collect the standard output stream of the child process into.    |
-//| > StdErr is the BifrostString structure to collect the standard error stream of the child process into.     |
-//| > ExitCode is a pointer to the int to store the exit code of the child process.                             |
-//| > Command is the program / argument to run / execute in the child process.                                  |
-//| > InpStr is the command / argument to pass to the standard input of the child process.                      |
+//| > [OUT]: StdOut is the structure to collect the standard output stream of the child process into.           |
+//| > [OUT]: StdErr is the structure to collect the standard error stream of the child process into.            |
+//| > [OUT]: ExitCode is a pointer to the int to store the exit code of the child process.                      |
+//| > [INP]: Command is the program / argument to run / execute in the child process.                           |
+//| > [INP]: InpStr is the command / argument to pass to the standard input of the child process.               |
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  INVARIANTS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
@@ -302,11 +302,11 @@ static void BifrostCloseAll__(int StdInpPipe[2], int StdOutPipe[2], int StdErrPi
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  PARAMETERS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
-//| > StdOut is the BifrostString structure to collect the standard output stream of the child process into.    |
-//| > StdErr is the BifrostString structure to collect the standard error stream of the child process into.     |
-//| > ExitCode is a pointer to the int to store the exit code of the child process.                             |
-//| > Command is the program / argument to run / execute in the child process.                                  |
-//| > InpStr is the command / argument to pass to the standard input of the child process.                      |
+//| > [OUT]: StdOut is the structure to collect the standard output stream of the child process into.           |
+//| > [OUT]: StdErr is the structure to collect the standard error stream of the child process into.            |
+//| > [OUT]: ExitCode is a pointer to the int to store the exit code of the child process.                      |
+//| > [INP]: Command is the program / argument to run / execute in the child process.                           |
+//| > [INP]: InpStr is the command / argument to pass to the standard input of the child process.               |
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  INVARIANTS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+

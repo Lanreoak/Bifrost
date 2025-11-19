@@ -37,10 +37,10 @@
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  PARAMETERS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
-//| > Buffer is a pointer to the string to read the file / stream contents into.                                |
-//| > BufLen is the total number of bytes / characters stored in Buffer.                                        |
-//| > BufCap is the total amount of allocated to Buffer.                                                        |
-//| > FilePtr is the FILE pointer of the file / stream opened for reading.                                      |
+//| > [OUT]: Buffer is a pointer to the string to read the file / stream contents into.                         |
+//| > [OUT]: BufLen is the total number of bytes / characters stored in Buffer.                                 |
+//| > [OUT]: BufCap is the total amount of allocated to Buffer.                                                 |
+//| > [INP]: FilePtr is the FILE pointer of the file / stream opened for reading.                               |
 //+--------------+----------------------------------------------------------------------------------------------+
 //|    FLAGS     |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
@@ -126,10 +126,10 @@ int BifrostFreadAll(char **Buffer, size_t *BufLen, size_t *BufCap, FILE *FilePtr
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  PARAMETERS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
-//| > Buffer is a pointer to the string to read the file / stream contents into.                                |
-//| > BufLen is the total number of bytes / characters stored in Buffer.                                        |
-//| > BufCap is the total amount of allocated to Buffer.                                                        |
-//| > fileno is the file number of a file / stream opened for reading.                                          |
+//| > [OUT]: Buffer is a pointer to the string to read the file / stream contents into.                         |
+//| > [OUT]: BufLen is the total number of bytes / characters stored in Buffer.                                 |
+//| > [OUT]: BufCap is the total amount of allocated to Buffer.                                                 |
+//| > [INP]: FileNo is the file number of a file / stream opened for reading.                                   |
 //+--------------+----------------------------------------------------------------------------------------------+
 //|    FLAGS     |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+

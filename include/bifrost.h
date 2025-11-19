@@ -57,7 +57,7 @@
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  PARAMETERS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
-//| > Type__ is the type to return the number of bits of.                                                       |
+//| > [INP]: Type__ is the type to return the number of bits of.                                                |
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  INVARIANTS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
@@ -74,9 +74,9 @@
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  PARAMETERS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
-//| > Buffer__ is a pointer to the user provided buffer to (re)allocate.                                        |
-//| > BufCap__ is the total amount of memory currently allocated to Buffer__.                                   |
-//| > NewCap__ is the amount of memory to (re)allocate to Buffer__.                                             |
+//| > [OUT]: Buffer__ is a pointer to the user provided buffer to (re)allocate.                                 |
+//| > [INP]: BufCap__ is the total amount of memory currently allocated to Buffer__.                            |
+//| > [INP]: NewCap__ is the amount of memory to (re)allocate to Buffer__.                                      |
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  INVARIANTS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
@@ -113,9 +113,9 @@
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  PARAMETERS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
-//| > Buffer__ is the string containing the digits to parse.                                                    |
-//| > Result__ is the variable to store the parsed integer into.                                                |
-//| > Base__ is the base to parse the contained digits in.                                                      |
+//| > [INP]: Buffer__ is the string containing the digits to parse.                                             |
+//| > [OUT]: Result__ is the variable to store the parsed integer into.                                         |
+//| > [INP]: Base__ is the base to parse the contained digits in.                                               |
 //+--------------+----------------------------------------------------------------------------------------------+
 //|  INVARIANTS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
