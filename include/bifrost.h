@@ -128,27 +128,31 @@
 #define BIFROST_PARSE_INT(Buffer__, Result__, Base__) do { 							\
 	if (Buffer__[0] == ' ' || (Base__ != 0 && Base__ < 2) || Base__ > 36) {					\
 		errno = EINVAL;											\
+		break;												\
 	}													\
-	else if ((__typeof__(Result__))-1 == -1) {								\
+														\
+	if ((__typeof__(Result__))-1 == -1) {									\
 		char *TmpStr__ = NULL;										\
 														\
 		errno = 0;											\
 		intmax_t TmpInt__ = strtoimax(Buffer__, &TmpStr__, Base__);					\
 														\
-		if (errno == 0) {										\
-			if (TmpStr__ != NULL && TmpStr__[0] != '\0') {						\
-				errno = EINVAL;									\
-			}											\
-			else if (TmpInt__ < -((intmax_t)1 << (BIFROST_TYPE_BITS(__typeof__(Result__)) - 1))) {	\
-				errno = ERANGE;									\
-			}											\
-			else if (TmpInt__ >= ((intmax_t)1 << (BIFROST_TYPE_BITS(__typeof__(Result__)) - 1))) {	\
-				errno = ERANGE;									\
-			}											\
-			else {											\
-				Result__ = (__typeof__(Result__))TmpInt__;					\
-			}											\
+		if (errno != 0 || (TmpStr__ != NULL && TmpStr__[0] != '\0')) {					\
+			errno = (errno == 0) ? EINVAL : errno;							\
+			break;											\
 		}												\
+														\
+		if (TmpInt__ < -((intmax_t)1 << (BIFROST_TYPE_BITS(__typeof__(Result__)) - 1))) {		\
+			errno = ERANGE;										\
+			break;											\
+		}												\
+														\
+		if (TmpInt__ >= ((intmax_t)1 << (BIFROST_TYPE_BITS(__typeof__(Result__)) - 1))) {		\
+			errno = ERANGE;										\
+			break;											\
+		}												\
+														\
+		Result__ = (__typeof__(Result__))TmpInt__;							\
 	}													\
 	else {													\
 		char *TmpStr__ = NULL;										\
@@ -156,17 +160,17 @@
 		errno = 0;											\
 		uintmax_t TmpInt__ = strtoumax(Buffer__, &TmpStr__, Base__);					\
 														\
-		if (errno == 0) {										\
-			if (TmpStr__ != NULL && TmpStr__[0] != '\0') {						\
-				errno = EINVAL;									\
-			}											\
-			else if (TmpInt__ >= ((uintmax_t)1 << BIFROST_TYPE_BITS(__typeof__(Result__)))) {	\
-				errno = ERANGE;									\
-			}											\
-			else {											\
-				Result__ = (__typeof__(Result__))TmpInt__;					\
-			}											\
+		if (errno != 0 || (TmpStr__ != NULL && TmpStr__[0] != '\0')) {					\
+			errno = (errno == 0) ? EINVAL : errno;							\
+			break;											\
 		}												\
+														\
+		if (TmpInt__ >= ((uintmax_t)1 << BIFROST_TYPE_BITS(__typeof__(Result__)))) {			\
+			errno = ERANGE;										\
+			break;											\
+		}												\
+														\
+		Result__ = (__typeof__(Result__))TmpInt__;							\
 	}													\
 } while (0)
 
