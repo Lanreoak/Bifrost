@@ -131,7 +131,7 @@
 		break;												\
 	}													\
 														\
-	if ((__typeof__(Result__))-1 == -1) {									\
+	if ((__typeof__(Result__))-1 < 0) {									\
 		char *TmpStr__ = NULL;										\
 														\
 		errno = 0;											\
