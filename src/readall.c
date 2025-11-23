@@ -31,7 +31,7 @@
 //| an error that is not EINTR is detected, updating the number of bytes read, and allocating more memory       |
 //| for the buffer as needed.                                                                                   |
 //|                                                                                                             |
-//| Note that the provided buffer is not null terminated after reading into it, and that the number of bytes    |
+//| Note that the provided buffer is not NUL terminated after reading into it, and that the number of bytes     |
 //| read, BufLen, is not set to 0 before reading, allowing the caller to decide if the provided buffer is       |
 //| overwritten or appended to.                                                                                 |
 //+--------------+----------------------------------------------------------------------------------------------+
@@ -63,6 +63,11 @@
 //| returned instead.                                                                                           |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostFreadAll(char **Buffer, size_t *BufLen, size_t *BufCap, FILE *FilePtr, int Flag) {
+	if (Buffer == NULL || *BufLen > *BufCap) {
+		errno = EINVAL;
+		return -1;
+	}
+
 	if ((Flag & BIFROST_IO_NOBUFFER) == BIFROST_IO_NOBUFFER) {
 		(void)setvbuf(FilePtr, NULL, _IONBF, 0);
 	}
@@ -120,7 +125,7 @@ int BifrostFreadAll(char **Buffer, size_t *BufLen, size_t *BufCap, FILE *FilePtr
 //| an error that is not EINTR is detected, updating the number of bytes read, and allocating more memory       |
 //| for the buffer as needed.                                                                                   |
 //|                                                                                                             |
-//| Note that the provided buffer is not null terminated after reading into it, and that the number of bytes    |
+//| Note that the provided buffer is not NUL terminated after reading into it, and that the number of bytes     |
 //| read, BufLen, is not set to 0 before reading, allowing the caller to specify if the provided buffer is      |
 //| overwritten or appended to.                                                                                 |
 //+--------------+----------------------------------------------------------------------------------------------+
@@ -139,7 +144,7 @@ int BifrostFreadAll(char **Buffer, size_t *BufLen, size_t *BufCap, FILE *FilePtr
 //|  INVARIANTS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
 //| > Buffer must be a non-NULL pointer to a valid string pointer.                                              |
-//| > fileno must be a valid file descriptor of a file already opened for reading.                              |
+//| > FileNo must be a valid file descriptor of a file already opened for reading.                              |
 //| > BufLen, BufCap must be non-NULL pointers. Additionally BufCap must be >= 0 and >= BufLen.                 |
 //+--------------+----------------------------------------------------------------------------------------------+
 //| RETURN VALUE |                                                                                              |
@@ -148,6 +153,11 @@ int BifrostFreadAll(char **Buffer, size_t *BufLen, size_t *BufCap, FILE *FilePtr
 //| returned instead.                                                                                           |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostReadAll(char **Buffer, size_t *BufLen, size_t *BufCap, int FileNo, int Flag) {
+	if (Buffer == NULL || *BufLen > *BufCap) {
+		errno = EINVAL;
+		return -1;
+	}
+
 	if ((Flag & BIFROST_IO_SIZEHINT) == BIFROST_IO_SIZEHINT) {
 		struct stat StatBuf = { 0 };
 		size_t NewCap = (fstat(FileNo, &StatBuf) == -1) ? BIFROST_IO_DEFAULT_SIZE : ((size_t)StatBuf.st_size + 32);
