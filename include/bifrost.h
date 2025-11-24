@@ -19,10 +19,12 @@
 #define BIFROST_H 1
 
 #include <errno.h>
+#include <fcntl.h>
 #include <inttypes.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <sys/stat.h>
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| libbifrost version information.                                                                             |
@@ -40,6 +42,11 @@
 #define BIFROST_IO_DEFAULT_SIZE 4096
 
 //+-------------------------------------------------------------------------------------------------------------+
+//| Estimated maximum number of bytes a specified path can contain.                                             |
+//+-------------------------------------------------------------------------------------------------------------+
+#define BIFROST_PATH_MAX 4096
+
+//+-------------------------------------------------------------------------------------------------------------+
 //| FLAGS.                                                                                                      |
 //+-------------------------------------------------------------------------------------------------------------+
 //| IO operations flag to estimate the size of a provided file before performing initial memory allocation.     |
@@ -50,6 +57,11 @@
 //| IO operations flag to disable file / stream buffering before reading / writing.                             |
 //+-------------------------------------------------------------------------------------------------------------+
 #define BIFROST_IO_NOBUFFER 0x200
+
+//+-------------------------------------------------------------------------------------------------------------+
+//| Path operations flag to create the missing parent directories in a specified path.                          |
+//+-------------------------------------------------------------------------------------------------------------+
+#define BIFROST_PATH_CREATE_PARENTS 0x2000
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| Macro for retrieving the size in bits of a specified type. This is in contrast to sizeof() which returns    |
@@ -265,6 +277,15 @@ int BifrostFwriteAllEscaped(const char *Buffer, size_t BufLen, FILE *FilePtr, in
 //| Refer to src/writeall.c for complete documentation.                                                         |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostWriteAll(const char *Buffer, size_t BufLen, int FileNo, int Flag);
+
+//+-------------------------------------------------------------------------------------------------------------+
+//| Creates a new directory in the specified path without following symbolic links.                             |
+//+---------------+---------------------------------------------------------------------------------------------+
+//| DOCUMENTATION |                                                                                             |
+//+---------------+---------------------------------------------------------------------------------------------+
+//| Refer to src/createdir.c for complete documentation.                                                        |
+//+-------------------------------------------------------------------------------------------------------------+
+int BifrostCreateDir(const char *PathBuf, size_t PathLen, mode_t Mode, int Flag);
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| BIFROST_H.                                                                                                  |

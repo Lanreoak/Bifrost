@@ -213,7 +213,7 @@ int BifrostFwriteAllEscaped(const char *Buffer, size_t BufLen, FILE *FilePtr, in
 //|  INVARIANTS  |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
 //| > Buffer must be a non-NULL string.                                                                         |
-//| > fileno must be the a file descriptor of a file already opened for writing.                                |
+//| > FileNo must be the a file descriptor of a file already opened for writing.                                |
 //+--------------+----------------------------------------------------------------------------------------------+
 //| RETURN VALUE |                                                                                              |
 //+--------------+----------------------------------------------------------------------------------------------+
