@@ -38,7 +38,7 @@
 				Digits__[Index__],								\
 				strerror(errno)									\
 			);											\
-			return -1;										\
+			goto ExitFunction;									\
 		}												\
 														\
 		(void)fprintf(											\
@@ -135,7 +135,7 @@ int main(void) {
 
 			if (errno == 0 || Result != 0) {
 				(void)fprintf(stderr, "unsigned short '%s' did not fail to parse\n", Digits[Index]);
-				return -1;
+				goto ExitFunction;
 			}
 
 			(void)fprintf(stderr, "[+] TEST PASSED: failed to parsed unsigned short '%s': %s\n", Digits[Index], strerror(errno));
@@ -156,7 +156,7 @@ int main(void) {
 
 			if (errno == 0 || Result != 0) {
 				(void)fprintf(stderr, "signed short '%s' did not fail to parse\n", Digits[Index]);
-				return -1;
+				goto ExitFunction;
 			}
 
 			(void)fprintf(stderr, "[+] TEST PASSED: failed to parsed signed short '%s': %s\n", Digits[Index], strerror(errno));
@@ -345,6 +345,38 @@ int main(void) {
 
 			free(Expected.StrBuf);
 		};
+	}
+
+	//+-----------------------------------------------------------------------------------------------------+
+	//| Test BifrostCreateDir.                                                                              |
+	//+-----------------------------------------------------------------------------------------------------+
+	{
+		if (BifrostCreateDir("does/not/exist", strlen("does/not/exist"), 0755, 0) != -1) {
+			(void)fprintf(stderr, "\n[-] TEST FAILED: BifrostCreateDir created the missing parent directories.\n\n");
+			goto ExitFunction;
+		}
+
+		if (BifrostCreateDir("does/not/exist", strlen("does/not/exist"), 0755, BIFROST_PATH_CREATE_PARENTS) != 0) {
+			(void)fprintf(stderr, "\n[-] TEST FAILED: BifrostCreateDir failed: %s\n\n", strerror(errno));
+			goto ExitFunction;
+		}
+
+		if (BifrostRunCommand(&StdOut, &StdErr, &ExitCode, "rm -r does", NULL) != 0) {
+			(void)fprintf(stderr, "\n[-] TEST FAILED: Failed to remove test directory: %s\n\n", strerror(errno));
+			goto ExitFunction;
+		}
+
+		if (BifrostCreateDir("does", strlen("does"), 0755, 0) != 0) {
+			(void)fprintf(stderr, "\n[-] TEST FAILED: BifrostCreateDir failed: %s\n\n", strerror(errno));
+			goto ExitFunction;
+		}
+
+		if (BifrostRunCommand(&StdOut, &StdErr, &ExitCode, "rmdir does", NULL) != 0) {
+			(void)fprintf(stderr, "\n[-] TEST FAILED: Failed to remove test directory: %s\n\n", strerror(errno));
+			goto ExitFunction;
+		}
+
+		(void)fprintf(stderr, "[+] TEST PASSED: BifrostCreateDir\n");
 	}
 
 	ExitFunction: {
