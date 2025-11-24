@@ -105,11 +105,6 @@
 		(void)CloseHandle(ProcessInfo.hThread);
 		ProcessHandle = ProcessInfo.hProcess;
 
-		if (WaitForSingleObject(ProcessHandle, INFINITE) == WAIT_FAILED) {
-			errno = ECHILD;
-			goto ExitFunction;
-		}
-
 		if (InpStr != NULL) {
 			(void)CloseHandle(StdInpPipe[READ_END]); StdInpPipe[READ_END] = NULL;
 			int FileNo = -1;
@@ -164,6 +159,11 @@
 
 			(void)_close(FileNo); StdErrPipe[READ_END] = NULL;
 			StdErr->StrBuf[StdErr->StrLen] = '\0';
+		}
+
+		if (WaitForSingleObject(ProcessHandle, INFINITE) == WAIT_FAILED) {
+			errno = ECHILD;
+			goto ExitFunction;
 		}
 
 		if (GetExitCodeProcess(ProcessHandle, (void *)ExitCode) == 0) {
