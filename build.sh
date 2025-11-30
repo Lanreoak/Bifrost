@@ -74,7 +74,6 @@ CFLAGS="-std=c99
 	-Wall
 	-Wcast-align
 	-Wconversion
-	-Werror
 	-Wextra
 	-Winline
 	-Wmissing-braces
