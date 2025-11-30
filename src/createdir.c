@@ -17,63 +17,66 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include <bifrost.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| Creates a new directory in the specified path without following symbolic links.                             |
-//|                                                                                                             |
-//| If a symbolic link is encountered while creating any component of the specified path, it is not followed,   |
-//| and this function will return -1 with errno set to ENOTDIR.                                                 |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  PARAMETERS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > [INP]: PathBuf is the string containing the directory to create.                                          |
-//| > [INP]: PathLen is the total number of bytes in PathBuf.                                                   |
-//| > [INP]: Mode is the file permission bits to create the directory with.                                     |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|    FLAGS     |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > BIFROST_PATH_CREATE_PARENTS                                                                               |
+//| Creates a new directory in the specified path without following encountered symbolic links.                 |
+//+-------------------------------------------------------------------------------------------------------------+
+//| PARAMETERS                                                                                                  |
+//+-------------------------------------------------------------------------------------------------------------+
+//| * PathBuf is a NUL terminated string containing the directory to create.                                    |
+//| * PathLen is the number of bytes stored in PathBuf.                                                         |
+//| * Mode is the file permission bits to set when creating the directory. This parameter does nothing on       |
+//|   Windows.                                                                                                  |
+//| * Flag                                                                                                      |
+//|   BIFROST_PATH_CREATE_PARENTS                                                                               |
 //|   Create all missing parent directory components in the specified path.                                     |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  INVARIANTS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > PathBuf must be a non-NULL, non-empty, NUL terminated string.                                             |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| RETURN VALUE |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| This function will return 0 on success, and on detected errors, errno is set accordingly and -1 is          |
+//+-------------------------------------------------------------------------------------------------------------+
+//| PRECONDITIONS                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
+//| * PathBuf must be a non-NULL, non-empty, NUL terminated string, and PathLen must be the exact length of     |
+//|   that string, excluding the NUL terminator.                                                                |
+//+-------------------------------------------------------------------------------------------------------------+
+//| RETURN VALUE                                                                                                |
+//+-------------------------------------------------------------------------------------------------------------+
+//| This function will return 0 on success, and if an error is detected, errno is set accordingly and -1 is     |
 //| returned instead.                                                                                           |
 //+-------------------------------------------------------------------------------------------------------------+
-#ifdef _WIN32
-	int BifrostCreateDir(const char *PathBuf, size_t PathLen, mode_t Mode, int Flag) {
-		if (PathBuf == NULL || PathBuf[0] == '\0') {
-			errno = EINVAL;
-			return -1;
-		}
+int BifrostCreateDir(const char *PathBuf, size_t PathLen, unsigned int Mode, int Flag) {
+	char TmpBuf__[BIFROST_PATH_MAX] = { 0 };
+	char *PwdBuf = TmpBuf__;
 
-		char TmpBuf__[BIFROST_PATH_MAX] = { 0 };
-		char *PwdBuf = TmpBuf__;
+	if (PathLen > BIFROST_PATH_MAX && (PwdBuf = malloc(PathLen * sizeof(PathBuf[0]))) == NULL) {
+		return -1;
+	}
 
-		if (PathLen > BIFROST_PATH_MAX && (PwdBuf = malloc(PathLen * sizeof(char))) == NULL) {
-			return -1;
-		}
-	
-		(void)memcpy(PwdBuf, PathBuf, PathLen);
-		int RetVal = -1;
+	(void)memcpy(PwdBuf, PathBuf, PathLen);
+	int RetVal = -1;
 
-		struct stat StatBuf = { 0 };
+	struct stat StatBuf = { 0 };
+
+	#ifdef _WIN32
+		size_t Cursor = (PathBuf[0] == BIFROST_PATH_SEPERATOR) ? 1 : ((PathBuf[1] == ':' && PathBuf[2] == BIFROST_PATH_SEPERATOR) ? 3 : 0);
 		(void)Mode;
+	#else
+		size_t Cursor = (PathBuf[0] == BIFROST_PATH_SEPERATOR) ? 1 : 0;
+	#endif
 
-		for (size_t Cursor = 0; Cursor < PathLen; Cursor += 1) {
-			if (PwdBuf[Cursor] == '/') {
-				PwdBuf[Cursor] = '\\';
-			}
+	for (; Cursor < (PathLen + 1); Cursor += 1) {
+		if (PathBuf[Cursor] != BIFROST_PATH_SEPERATOR && PathBuf[Cursor] != '\0') {
+			continue;
 		}
 
-		if (Flag != BIFROST_PATH_CREATE_PARENTS) {
+		if ((Flag & BIFROST_PATH_CREATE_PARENTS) == BIFROST_PATH_CREATE_PARENTS) {
+			PwdBuf[Cursor] = '\0';
+		}
+		
+		#ifdef _WIN32
 			if ((RetVal = mkdir(PwdBuf)) != 0) {
 				if (errno != EEXIST) {
 					goto ExitFunction;
@@ -88,63 +91,7 @@
 
 				RetVal = 0;
 			}
-
-			goto ExitFunction;
-		}
-
-		for (size_t Cursor = (PathBuf[0] == '\\') ? 1 : ((PathBuf[1] == ':' && PathBuf[2] == '\\') ? 3 : 0); Cursor < (PathLen + 1); Cursor += 1) {
-			if (PathBuf[Cursor] != '\\' && PathBuf[Cursor] != '\0') {
-				continue;
-			}
-
-			PwdBuf[Cursor] = '\0';
-
-			if ((RetVal = mkdir(PwdBuf)) != 0) {
-				if (errno != EEXIST) {
-					goto ExitFunction;
-				}
-
-				errno = 0;
-
-				if (stat(PwdBuf, &StatBuf) == -1 || (StatBuf.st_mode & S_IFMT) != S_IFDIR) {
-					errno = (errno == 0) ? ENOTDIR : errno;
-					goto ExitFunction;
-				}
-
-				RetVal = 0;
-			}
-
-			PwdBuf[Cursor] = (PathBuf[Cursor] == '/') ? '\\' : PathBuf[Cursor];
-		}
-
-		ExitFunction: {
-			if (PathLen > BIFROST_PATH_MAX) {
-				free(PwdBuf);
-			}
-
-			return RetVal;
-		};
-	}
-#else
-	int BifrostCreateDir(const char *PathBuf, size_t PathLen, mode_t Mode, int Flag) {
-		if (PathBuf == NULL || PathBuf[0] == '\0') {
-			errno = EINVAL;
-			return -1;
-		}
-
-		char TmpBuf__[BIFROST_PATH_MAX] = { 0 };
-		char *PwdBuf = TmpBuf__;
-
-		if (PathLen > BIFROST_PATH_MAX && (PwdBuf = malloc(PathLen * sizeof(char))) == NULL) {
-			return -1;
-		}
-	
-		(void)memcpy(PwdBuf, PathBuf, PathLen);
-		int RetVal = -1;
-
-		struct stat StatBuf = { 0 };
-
-		if (Flag != BIFROST_PATH_CREATE_PARENTS) {
+		#else
 			if ((RetVal = mkdir(PwdBuf, Mode)) != 0) {
 				if (errno != EEXIST) {
 					goto ExitFunction;
@@ -159,41 +106,20 @@
 
 				RetVal = 0;
 			}
+		#endif
 
+		if ((Flag & BIFROST_PATH_CREATE_PARENTS) != BIFROST_PATH_CREATE_PARENTS) {
 			goto ExitFunction;
 		}
 
-		for (size_t Cursor = (PathBuf[0] == '/') ? 1 : 0; Cursor < (PathLen + 1); Cursor += 1) {
-			if (PathBuf[Cursor] != '/' && PathBuf[Cursor] != '\0') {
-				continue;
-			}
+		PwdBuf[Cursor] = PathBuf[Cursor];
+	}
 
-			PwdBuf[Cursor] = '\0';
-
-			if ((RetVal = mkdir(PwdBuf, Mode)) != 0) {
-				if (errno != EEXIST) {
-					goto ExitFunction;
-				}
-
-				errno = 0;
-
-				if (fstatat(AT_FDCWD, PwdBuf, &StatBuf, AT_SYMLINK_NOFOLLOW) == -1 || (StatBuf.st_mode & S_IFMT) != S_IFDIR) {
-					errno = (errno == 0) ? ENOTDIR : errno;
-					goto ExitFunction;
-				}
-
-				RetVal = 0;
-			}
-
-			PwdBuf[Cursor] = PathBuf[Cursor];
+	ExitFunction: {
+		if (PathLen > BIFROST_PATH_MAX) {
+			free(PwdBuf);
 		}
 
-		ExitFunction: {
-			if (PathLen > BIFROST_PATH_MAX) {
-				free(PwdBuf);
-			}
-
-			return RetVal;
-		};
-	}
-#endif
+		return RetVal;
+	};
+}
