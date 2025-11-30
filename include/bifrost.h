@@ -24,7 +24,7 @@
 //+-------------------------------------------------------------------------------------------------------------+
 //| libbifrost version information.                                                                             |
 //+-------------------------------------------------------------------------------------------------------------+
-#define BIFROST_VERSION "2.0.0"
+#define BIFROST_VERSION "2.1.0"
 #define BIFROST_VERSION_MAJOR 2
 #define BIFROST_VERSION_MINOR 0
 #define BIFROST_VERSION_PATCH 0

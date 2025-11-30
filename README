@@ -4,7 +4,7 @@
 ██╔═██╗  ██║  ██╔═══╝██╔═██╗██║ ██║╚═══██║  ██║
 █████╔╝██████╗██║    ██║ ██║██████║█████╔╝  ██║
 ╚════╝ ╚═════╝╚═╝    ╚═╝ ╚═╝╚═════╝╚════╝   ╚═╝
-                                           v2.0.0
+                                           v2.1.0
 +=========+
 | BIFROST |
 +=========+
@@ -114,11 +114,13 @@ format in this repo:
 
 > Prefer the usage of #defines over enums and #defined constants over magic numbers wherever possible.
 
-> Avoid unnecessary abstractions. If a function / macro is used in less than 3 callsites, inline the code and
-  delete the function / macro. This rule should only be ignored for large functions / macros.
+> Avoid unnecessary abstractions. If a function is used in less than 3 callsites, inline the code and delete the
+  function. This rule should only be ignored for large functions.
 
 > Always provide header comments / documentation for _every_ declared function / macro and make sure to update
   the documentation accordingly, should the code ever be modified.
+
+> Prefer the usage / creation of functions over macros.
 
 > Use <TAB> characters for indentation. Not 4 spaces, not 8 spaces, <TAB> characters.
 
@@ -144,8 +146,8 @@ format in this repo:
   		return NULL;
   	}
 
-> When creating functions or function like macros that return ints and can fail. Use the return 0 as the success
-  value and -1 as the error value.
+> When creating functions or function like macros that return ints and can fail. return 0 as the success value
+  and -1 as the error value.
 
 +=========+
 | LICENSE |
