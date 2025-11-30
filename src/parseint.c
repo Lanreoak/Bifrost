@@ -45,9 +45,8 @@
 //+-------------------------------------------------------------------------------------------------------------+
 //| RETURN VALUE                                                                                                |
 //+-------------------------------------------------------------------------------------------------------------+
-//| This function will return 0 on success, and if an error is detected, errno is set accordingly, OutPtr is    |
-//| is set to an integer that is the first invalid character detected in the input string, and -1 is returned   |
-//| instead.                                                                                                    |
+//| This function will return 0 on success, and if an error is detected, errno is set accordingly and -1 is     |
+//| returned instead.                                                                                           |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_t TypeMax, int Base) {
 	if (InpPtr[0] == '\0' || (Base != 0 && Base < 2) || Base > 36) {
@@ -61,7 +60,6 @@ int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_
 	if (TypeMin < 0) {
 		if (InpPtr[0] == ' ') {
 			errno = EINVAL;
-			((intmax_t *)OutPtr)[0] = (signed char)InpPtr[0];
 			return -1;
 		}
 
@@ -73,7 +71,6 @@ int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_
 
 		if (TmpStr != NULL && TmpStr[0] != '\0') {
 			errno = EINVAL;
-			((intmax_t *)OutPtr)[0] = (signed char)TmpStr[0];
 			return -1;
 		}
 
@@ -87,7 +84,6 @@ int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_
 	else {
 		if (InpPtr[0] == ' ') {
 			errno = EINVAL;
-			((uintmax_t *)OutPtr)[0] = (unsigned char)InpPtr[0];
 			return -1;
 		}
 
@@ -99,7 +95,6 @@ int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_
 
 		if (TmpStr != NULL && TmpStr[0] != '\0') {
 			errno = EINVAL;
-			((uintmax_t *)OutPtr)[0] = (unsigned char)TmpStr[0];
 			return -1;
 		}
 
