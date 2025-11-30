@@ -16,6 +16,7 @@
 //+-------------------------------------------------------------------------------------------------------------+
 
 #include <bifrost.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -32,34 +33,30 @@
 //|                                                                                                             |
 //| Note that the cursor is not positioned at the start of the stream before writing, allowing the caller to    |
 //| specify if the file is overwritten or appended to.                                                          |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  PARAMETERS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > [INP]: Buffer is the string containing the contents to write into the file / stream.                      |
-//| > [INP]: BufLen is the total number of bytes / characters stored in Buffer.                                 |
-//| > [OUT]: FilePtr is the FILE pointer of the file / stream opened for writing.                               |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|    FLAGS     |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > BIFROST_IO_NOBUFFER                                                                                       |
-//|   Disable stream buffering for FilePtr. Note that per the requirements of setvbuf(), this flag must be      |
-//|   set before any IO occurs on the provided stream / file.                                                   |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  INVARIANTS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > Buffer must be a non-NULL string.                                                                         |
-//| > FilePtr must point to a file / stream already opened for writing.                                         |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| RETURN VALUE |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| This function will return 0 on success, and on detected errors, errno is set accordingly and -1 is          |
+//+-------------------------------------------------------------------------------------------------------------+
+//| PARAMETERS                                                                                                  |
+//+-------------------------------------------------------------------------------------------------------------+
+//| * Buffer is the string containing the contents to write into the file / stream.                             |
+//| * BufLen is the total number of bytes / characters stored in Buffer.                                        |
+//| * FilePtr is the pointer to the opened FILE.                                                                |
+//| * Flag                                                                                                      |
+//|   BIFROST_IO_NOBUFFER                                                                                       |
+//|   Disable stream buffering for FilePtr.                                                                     |
+//+-------------------------------------------------------------------------------------------------------------+
+//| PRECONDITIONS                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
+//| * Buffer must be a non-NULL, non-empty, NUL terminated string, and BufLen must be the exact length of       |
+//|   that string excluding the NUL terminator.                                                                 |
+//| * FilePtr must refer to a file / stream already opened for writing.                                         |
+//| * Per the requirements of setvbuf(), if the value of Flag is BIFROST_IO_NOBUFFER, no IO operation should    |
+//|   have occured on the provided stream / file.                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
+//| RETURN VALUE                                                                                                |
+//+-------------------------------------------------------------------------------------------------------------+
+//| This function will return 0 on success, and if an error is detected, errno is set accordingly and -1 is     |
 //| returned instead.                                                                                           |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostFwriteAll(const char *Buffer, size_t BufLen, FILE *FilePtr, int Flag) {
-	if (BufLen == 0) {
-		return 0;
-	}
-
 	if ((Flag & BIFROST_IO_NOBUFFER) == BIFROST_IO_NOBUFFER) {
 		(void)setvbuf(FilePtr, NULL, _IONBF, 0);
 	}
@@ -85,34 +82,33 @@ int BifrostFwriteAll(const char *Buffer, size_t BufLen, FILE *FilePtr, int Flag)
 //+-------------------------------------------------------------------------------------------------------------+
 //| Writes the contents of the provided buffer into the open file / stream until completion or until an error   |
 //| that is not EINTR is detected, escaping every control character encountered.                                |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  PARAMETERS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > [INP]: Buffer is the string containing the contents to write into the file / stream.                      |
-//| > [INP]: BufLen is the total number of bytes / characters stored in Buffer.                                 |
-//| > [OUT]: FilePtr is the FILE pointer of the file / stream opened for writing.                               |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|    FLAGS     |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > BIFROST_IO_NOBUFFER                                                                                       |
-//|   Disable stream buffering for FilePtr. Note that per the requirements of setvbuf(), this flag must be      |
-//|   set before any IO occurs on the provided stream / file.                                                   |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  INVARIANTS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > Buffer must be a non-NULL string.                                                                         |
-//| > FilePtr must point to a file / stream already opened for writing.                                         |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| RETURN VALUE |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| This function will return 0 on success, and on detected errors, errno is set accordingly and -1 is          |
+//|                                                                                                             |
+//| Note that the cursor is not positioned at the start of the stream before writing, allowing the caller to    |
+//| specify if the file is overwritten or appended to.                                                          |
+//+-------------------------------------------------------------------------------------------------------------+
+//| PARAMETERS                                                                                                  |
+//+-------------------------------------------------------------------------------------------------------------+
+//| * Buffer is the string containing the contents to write into the file / stream.                             |
+//| * BufLen is the total number of bytes / characters stored in Buffer.                                        |
+//| * FilePtr is the pointer to the opened FILE.                                                                |
+//| * Flag                                                                                                      |
+//|   BIFROST_IO_NOBUFFER                                                                                       |
+//|   Disable stream buffering for FilePtr.                                                                     |
+//+-------------------------------------------------------------------------------------------------------------+
+//| PRECONDITIONS                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
+//| * Buffer must be a non-NULL, non-empty, NUL terminated string, and BufLen must be the exact length of       |
+//|   that string excluding the NUL terminator.                                                                 |
+//| * FilePtr must refer to a file / stream already opened for writing.                                         |
+//| * Per the requirements of setvbuf(), if the value of Flag is BIFROST_IO_NOBUFFER, no IO operation should    |
+//|   have occured on the provided stream / file.                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
+//| RETURN VALUE                                                                                                |
+//+-------------------------------------------------------------------------------------------------------------+
+//| This function will return 0 on success, and if an error is detected, errno is set accordingly and -1 is     |
 //| returned instead.                                                                                           |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostFwriteAllEscaped(const char *Buffer, size_t BufLen, FILE *FilePtr, int Flag) {
-	if (BufLen == 0) {
-		return 0;
-	}
-
 	if ((Flag & BIFROST_IO_NOBUFFER) == BIFROST_IO_NOBUFFER) {
 		(void)setvbuf(FilePtr, NULL, _IONBF, 0);
 	}
@@ -199,25 +195,24 @@ int BifrostFwriteAllEscaped(const char *Buffer, size_t BufLen, FILE *FilePtr, in
 //|                                                                                                             |
 //| Note that the cursor is not positioned at the start of the stream before writing, allowing the caller to    |
 //| specify if the file is overwritten or appended to.                                                          |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  PARAMETERS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > [INP]: Buffer is the string containing the contents to write into the file / stream.                      |
-//| > [INP]: BufLen is the total number of bytes / characters stored in Buffer.                                 |
-//| > [OUT]: FileNo is the file number of a file / stream opened for writing.                                   |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|    FLAGS     |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| RESERVED FOR FUTURE USE.                                                                                    |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  INVARIANTS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > Buffer must be a non-NULL string.                                                                         |
-//| > FileNo must be the a file descriptor of a file already opened for writing.                                |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| RETURN VALUE |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| This function will return 0 on success, and on detected errors, errno is set accordingly and -1 is          |
+//+-------------------------------------------------------------------------------------------------------------+
+//| PARAMETERS                                                                                                  |
+//+-------------------------------------------------------------------------------------------------------------+
+//| * Buffer is the string containing the contents to write into the file / stream.                             |
+//| * BufLen is the total number of bytes / characters stored in Buffer.                                        |
+//| * FileNo is the file descriptor of the opened FILE.                                                         |
+//| * Flag                                                                                                      |
+//|   RESERVED FOR FUTURE USE.                                                                                  |
+//+-------------------------------------------------------------------------------------------------------------+
+//| PRECONDITIONS                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
+//| * Buffer must be a non-NULL, non-empty, NUL terminated string, and BufLen must be the exact length of       |
+//|   that string excluding the NUL terminator.                                                                 |
+//| * FileNo must refer to a file / stream already opened for writing.                                          |
+//+-------------------------------------------------------------------------------------------------------------+
+//| RETURN VALUE                                                                                                |
+//+-------------------------------------------------------------------------------------------------------------+
+//| This function will return 0 on success, and if an error is detected, errno is set accordingly and -1 is     |
 //| returned instead.                                                                                           |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostWriteAll(const char *Buffer, size_t BufLen, int FileNo, int Flag) {

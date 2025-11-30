@@ -16,30 +16,35 @@
 //+-------------------------------------------------------------------------------------------------------------+
 
 #include <bifrost.h>
+#include <errno.h>
 #include <string.h>
 #include <unistd.h>
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| Executes the provided command as a child process, waits for it to finish then captures and compares the     |
 //| contents of its standard streams and exit code with the provided values.                                    |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  PARAMETERS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > [OUT]: StdOut is the structure to collect the standard output stream of the child process into.           |
-//| > [OUT]: StdErr is the structure to collect the standard error stream of the child process into.            |
-//| > [OUT]: ExitCode is a pointer to the int to store the exit code of the child process.                      |
-//| > [INP]: Command is the program / argument to run / execute in the child process.                           |
-//| > [INP]: InpStr is the command / argument to pass to the standard input of the child process.               |
-//| > [INP]: OutStr is the result expected from the standard output stream of the child process.                |
-//| > [INP]: ErrStr is the result expected from the standard error stream of the child process.                 |
-//| > [INP]: RetVal is the exit code expected from the child process.                                           |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  INVARIANTS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > ExitCode, Command must be non-NULL pointers. Additionally, Command must be a non-empty string.            |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| RETURN VALUE |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
+//+-------------------------------------------------------------------------------------------------------------+
+//| PARAMETERS                                                                                                  |
+//+-------------------------------------------------------------------------------------------------------------+
+//| * StdOut is a pointer to the BifrostString structure to collect the standard output stream of the child     |
+//|   process into.                                                                                             |
+//| * StdErr is a pointer to the BifrostString structure to collect the standard error stream of the child      |
+//|   process into.                                                                                             |
+//| * ExitCode is a pointer to the integer to store the exit code of the child process into.                    |
+//| * Command is the (command line) program to run / execute in the child process.                              |
+//| * InpStr is a NUL terminated string containing the arguments / commands to pass to the standard input of    |
+//|   the child process.                                                                                        |
+//| * OutStr is the result expected from the standard output stream of the child process.                       |
+//| * ErrStr is the result expected from the standard error stream of the child process.                        |
+//| * RetVal is the exit code expected from the child process.                                                  |
+//+-------------------------------------------------------------------------------------------------------------+
+//| PRECONDITIONS                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
+//| * ExitCode, Command must be non-NULL pointers. Additionally, the provided Command must be a non-empty,      |
+//|   NUL terminated string.                                                                                    |
+//+-------------------------------------------------------------------------------------------------------------+
+//| RETURN VALUE                                                                                                |
+//+-------------------------------------------------------------------------------------------------------------+
 //| This function will print a message to the standard error stream and will return 0 on success or -1 on       |
 //| test assertion failures.                                                                                    |
 //+-------------------------------------------------------------------------------------------------------------+
@@ -48,7 +53,7 @@ int BifrostRunTest(struct BifrostString *StdOut, struct BifrostString *StdErr, i
 	StdOut->StrLen = 0;
 	StdErr->StrLen = 0;
 
-	if (BifrostRunCommand(StdOut, StdErr, ExitCode, Command, InpStr) != 0) {
+	if (BifrostRunCommand(StdOut, StdErr, ExitCode, Command, InpStr, (InpStr != NULL) ? strlen(InpStr) : 0) != 0) {
 		(void)fprintf(stderr, "failed to run test `%s': %s\n", Command, strerror(errno));
 		return -1;
 	}
