@@ -41,8 +41,6 @@ static void BifrostRunIntTest(const char *ArrBuf[], size_t ArrLen, intmax_t Type
 
 	if ((Flag & BIFROST_TEST_SUCCESS) == BIFROST_TEST_SUCCESS) {
 		for (size_t Index = 0; Index < ArrLen; Index += 1) {
-			IResult = 0; UResult = 0;
-
 			if (TypeMin < 0 && BifrostParseInt(ArrBuf[Index], &IResult, TypeMin, TypeMax, Base) == 0) {
 				(void)fprintf(
 					stderr,
@@ -57,13 +55,6 @@ static void BifrostRunIntTest(const char *ArrBuf[], size_t ArrLen, intmax_t Type
 					BoldGreen, ResetColr, Base, ArrBuf[Index], UResult
 				);
 			}
-			else if (IResult != 0 || UResult != 0) {
-				(void)fprintf(
-					stderr,
-					"\n%s[-] TEST FAILED%s: failed to parse '%s' as a base %d integer: Found invalid character '%c'\n",
-					BoldRed, ResetColr, ArrBuf[Index], Base, (IResult != 0) ? (char)IResult : (char)UResult
-				);
-			}
 			else {
 				(void)fprintf(
 					stderr,
@@ -75,8 +66,6 @@ static void BifrostRunIntTest(const char *ArrBuf[], size_t ArrLen, intmax_t Type
 	}
 	else {
 		for (size_t Index = 0; Index < ArrLen; Index += 1) {
-			IResult = 0; UResult = 0;
-
 			if (TypeMin < 0 && BifrostParseInt(ArrBuf[Index], &IResult, TypeMin, TypeMax, Base) != -1) {
 				(void)fprintf(
 					stderr,
@@ -89,13 +78,6 @@ static void BifrostRunIntTest(const char *ArrBuf[], size_t ArrLen, intmax_t Type
 					stderr,
 					"\n%s[-] TEST FAILED%s: parsed '%s' as an unsigned base %d integer: Expected parser failure, got '%ju' instead\n\n",
 					BoldRed, ResetColr, ArrBuf[Index], Base, UResult
-				);
-			}
-			else if (IResult != 0 || UResult != 0) {
-				(void)fprintf(
-					stderr,
-					"%s[+] TEST PASSED%s: parsing base %d integer from '%s' failed as expected: Found invalid character '%c'\n",
-					BoldGreen, ResetColr, Base, ArrBuf[Index], (IResult != 0) ? (char)IResult : (char)UResult
 				);
 			}
 			else {
@@ -223,6 +205,22 @@ int main(void) {
 	{
 		const char *ArrBuf[] = { "testing", "32768", "-32769", "-7337222", "23232323", "2222 ", " 11111", "0x111" };
 		BifrostRunIntTest(ArrBuf, sizeof(ArrBuf) / sizeof(ArrBuf[0]), SHRT_MIN, SHRT_MAX, 10, BIFROST_TEST_FAILURE);
+	}
+
+	//+-----------------------------------------------------------------------------------------------------+
+	//| Test large unsigned integer parsing failures.                                                       |
+	//+-----------------------------------------------------------------------------------------------------+
+	{
+		const char *ArrBuf[] = { "testing", "-122222222222222222222222222222222222434", "-327m68", "-7337m", "-n2323", "22244444444444444444444444444444442" };
+		BifrostRunIntTest(ArrBuf, sizeof(ArrBuf) / sizeof(ArrBuf[0]), 0, UINTMAX_MAX, 10, BIFROST_TEST_FAILURE);
+	}
+
+	//+-----------------------------------------------------------------------------------------------------+
+	//| Test large signed integer parsing failures.                                                         |
+	//+-----------------------------------------------------------------------------------------------------+
+	{
+		const char *ArrBuf[] = { "testing", "32768232243232323232233444444444444444444423232", "-32769m", "-73n37222", "-2323232333333333333333333333333333333333333" };
+		BifrostRunIntTest(ArrBuf, sizeof(ArrBuf) / sizeof(ArrBuf[0]), INTMAX_MIN, INTMAX_MAX, 10, BIFROST_TEST_FAILURE);
 	}
 
 	#ifdef _WIN32
