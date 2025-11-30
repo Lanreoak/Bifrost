@@ -18,13 +18,8 @@
 #ifndef BIFROST_H
 #define BIFROST_H 1
 
-#include <errno.h>
-#include <fcntl.h>
 #include <inttypes.h>
-#include <limits.h>
-#include <stdint.h>
 #include <stdio.h>
-#include <sys/stat.h>
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| libbifrost version information.                                                                             |
@@ -35,7 +30,7 @@
 #define BIFROST_VERSION_PATCH 0
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| CONSTANTS.                                                                                                  |
+//| CONSTANTS                                                                                                   |
 //+-------------------------------------------------------------------------------------------------------------+
 //| Initial buffer size to default to if file size estimation fails.                                            |
 //+-------------------------------------------------------------------------------------------------------------+
@@ -47,7 +42,16 @@
 #define BIFROST_PATH_MAX 4096
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| FLAGS.                                                                                                      |
+//| Path component seperation character.                                                                        |
+//+-------------------------------------------------------------------------------------------------------------+
+#ifdef _WIN32
+	#define BIFROST_PATH_SEPERATOR '\\'
+#else
+	#define BIFROST_PATH_SEPERATOR '/'
+#endif
+
+//+-------------------------------------------------------------------------------------------------------------+
+//| FLAGS                                                                                                       |
 //+-------------------------------------------------------------------------------------------------------------+
 //| IO operations flag to estimate the size of a provided file before performing initial memory allocation.     |
 //+-------------------------------------------------------------------------------------------------------------+
@@ -62,129 +66,6 @@
 //| Path operations flag to create the missing parent directories in a specified path.                          |
 //+-------------------------------------------------------------------------------------------------------------+
 #define BIFROST_PATH_CREATE_PARENTS 0x2000
-
-//+-------------------------------------------------------------------------------------------------------------+
-//| Macro for retrieving the size in bits of a specified type. This is in contrast to sizeof() which returns    |
-//| the size of the specified type in bytes.                                                                    |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  PARAMETERS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > [INP]: Type__ is the type to return the number of bits of.                                                |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  INVARIANTS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > Type__ must be a valid C type.                                                                            |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| RETURN VALUE |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| This macro will return a size_t containing the size of the type in bits.                                    |
-//+-------------------------------------------------------------------------------------------------------------+
-#define BIFROST_TYPE_BITS(Type__) (sizeof(Type__) * CHAR_BIT)
-
-//+-------------------------------------------------------------------------------------------------------------+
-//| (Re)allocates more memory for the specified buffer and updates the buffer capacity accordingly.             |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  PARAMETERS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > [OUT]: Buffer__ is a pointer to the user provided buffer to (re)allocate.                                 |
-//| > [INP]: BufCap__ is the total amount of memory currently allocated to Buffer__.                            |
-//| > [INP]: NewCap__ is the amount of memory to (re)allocate to Buffer__.                                      |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  INVARIANTS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > The specified new capacity, NewCap__ must be > the current capacity, BufCap__.                            |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| RETURN VALUE |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| On detected errors, errno is set to indicate the detected error and should be checked accordingly.          |
-//+-------------------------------------------------------------------------------------------------------------+
-#define BIFROST_EXPAND_BUFFER(Buffer__, BufCap__, NewCap__) do {						\
-	size_t BufSize__ = NewCap__ * sizeof(*Buffer__);							\
-														\
-	if (NewCap__ >= PTRDIFF_MAX || BufSize__ >= PTRDIFF_MAX || NewCap__ <= BufCap__) {			\
-		errno = EINVAL;											\
-		break;												\
-	}													\
-														\
-	if (BufSize__ <= BufCap__) {										\
-		errno = ERANGE;											\
-		break;												\
-	}													\
-														\
-	void *TmpBuf__ = realloc(Buffer__, BufSize__);								\
-														\
-	if (TmpBuf__ != NULL) {											\
-		Buffer__ = TmpBuf__;										\
-		BufCap__ = NewCap__;										\
-	}													\
-} while (0)
-
-//+-------------------------------------------------------------------------------------------------------------+
-//| Parses and converts a string into an integer, handling encountered errors. Note that unlike the strto*()    |
-//| functions, this macro will reject strings beginning or ending with whitespace.                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  PARAMETERS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > [INP]: Buffer__ is the string containing the digits to parse.                                             |
-//| > [OUT]: Result__ is the variable to store the parsed integer into.                                         |
-//| > [INP]: Base__ is the base to parse the contained digits in.                                               |
-//+--------------+----------------------------------------------------------------------------------------------+
-//|  INVARIANTS  |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| > Base__ must either be a value between 2 and 36 inclusive, or the special value 0.                         |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| RETURN VALUE |                                                                                              |
-//+--------------+----------------------------------------------------------------------------------------------+
-//| On detected errors, errno is set to indicate the detected error and should be checked accordingly.          |
-//+-------------------------------------------------------------------------------------------------------------+
-#define BIFROST_PARSE_INT(Buffer__, Result__, Base__) do { 							\
-	if (Buffer__[0] == ' ' || (Base__ != 0 && Base__ < 2) || Base__ > 36) {					\
-		errno = EINVAL;											\
-		break;												\
-	}													\
-														\
-	if ((__typeof__(Result__))-1 < 0) {									\
-		char *TmpStr__ = NULL;										\
-														\
-		errno = 0;											\
-		intmax_t TmpInt__ = strtoimax(Buffer__, &TmpStr__, Base__);					\
-														\
-		if (errno != 0 || (TmpStr__ != NULL && TmpStr__[0] != '\0')) {					\
-			errno = (errno == 0) ? EINVAL : errno;							\
-			break;											\
-		}												\
-														\
-		if (TmpInt__ < -((intmax_t)1 << (BIFROST_TYPE_BITS(__typeof__(Result__)) - 1))) {		\
-			errno = ERANGE;										\
-			break;											\
-		}												\
-														\
-		if (TmpInt__ >= ((intmax_t)1 << (BIFROST_TYPE_BITS(__typeof__(Result__)) - 1))) {		\
-			errno = ERANGE;										\
-			break;											\
-		}												\
-														\
-		Result__ = (__typeof__(Result__))TmpInt__;							\
-	}													\
-	else {													\
-		char *TmpStr__ = NULL;										\
-														\
-		errno = 0;											\
-		uintmax_t TmpInt__ = strtoumax(Buffer__, &TmpStr__, Base__);					\
-														\
-		if (errno != 0 || (TmpStr__ != NULL && TmpStr__[0] != '\0')) {					\
-			errno = (errno == 0) ? EINVAL : errno;							\
-			break;											\
-		}												\
-														\
-		if (TmpInt__ >= ((uintmax_t)1 << BIFROST_TYPE_BITS(__typeof__(Result__)))) {			\
-			errno = ERANGE;										\
-			break;											\
-		}												\
-														\
-		Result__ = (__typeof__(Result__))TmpInt__;							\
-	}													\
-} while (0)
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| Structure for creating and managing writable, dynamic C strings.                                            |
@@ -209,19 +90,19 @@ struct BifrostString {
 //+-------------------------------------------------------------------------------------------------------------+
 //| Executes the provided command as a child process, waits for it to finish and collects the results of its    |
 //| standard output stream, standard error stream and exit code.                                                |
-//+---------------+---------------------------------------------------------------------------------------------+
-//| DOCUMENTATION |                                                                                             |
-//+---------------+---------------------------------------------------------------------------------------------+
+//+-------------------------------------------------------------------------------------------------------------+
+//| DOCUMENTATION                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
 //| Refer to src/runcommand.c for complete documentation.                                                       |
 //+-------------------------------------------------------------------------------------------------------------+
-int BifrostRunCommand(struct BifrostString *StdOut, struct BifrostString *StdErr, int *ExitCode, const char *Command, const char *InpStr);
+int BifrostRunCommand(struct BifrostString *StdOut, struct BifrostString *StdErr, int *ExitCode, const char *Command, const char *InpStr, size_t InpStrLen);
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| Executes the provided command as a child process, waits for it to finish then captures and compares the     |
 //| contents of its standard streams and exit code with the provided values.                                    |
-//+---------------+---------------------------------------------------------------------------------------------+
-//| DOCUMENTATION |                                                                                             |
-//+---------------+---------------------------------------------------------------------------------------------+
+//+-------------------------------------------------------------------------------------------------------------+
+//| DOCUMENTATION                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
 //| Refer to src/runtest.c for complete documentation.                                                          |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostRunTest(struct BifrostString *StdOut, struct BifrostString *StdErr, int *ExitCode, const char *Command, const char *InpStr, const char *OutStr, const char *ErrStr, int RetVal);
@@ -230,9 +111,9 @@ int BifrostRunTest(struct BifrostString *StdOut, struct BifrostString *StdErr, i
 //| Reads the contents of an open file / stream into the provided buffer until an EOF is detected or until      |
 //| an error that is not EINTR is detected, updating the number of bytes read, and allocating more memory       |
 //| for the buffer as needed.                                                                                   |
-//+---------------+---------------------------------------------------------------------------------------------+
-//| DOCUMENTATION |                                                                                             |
-//+---------------+---------------------------------------------------------------------------------------------+
+//+-------------------------------------------------------------------------------------------------------------+
+//| DOCUMENTATION                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
 //| Refer to src/readall.c for complete documentation.                                                          |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostFreadAll(char **Buffer, size_t *BufLen, size_t *BufCap, FILE *FilePtr, int Flag);
@@ -241,9 +122,9 @@ int BifrostFreadAll(char **Buffer, size_t *BufLen, size_t *BufCap, FILE *FilePtr
 //| Reads the contents of an open file descriptor into the provided buffer until an EOF is detected or until    |
 //| an error that is not EINTR is detected, updating the number of bytes read, and allocating more memory       |
 //| for the buffer as needed.                                                                                   |
-//+---------------+---------------------------------------------------------------------------------------------+
-//| DOCUMENTATION |                                                                                             |
-//+---------------+---------------------------------------------------------------------------------------------+
+//+-------------------------------------------------------------------------------------------------------------+
+//| DOCUMENTATION                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
 //| Refer to src/readall.c for complete documentation.                                                          |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostReadAll(char **Buffer, size_t *Buflen, size_t *BufCap, int FileNo, int Flag);
@@ -251,9 +132,9 @@ int BifrostReadAll(char **Buffer, size_t *Buflen, size_t *BufCap, int FileNo, in
 //+-------------------------------------------------------------------------------------------------------------+
 //| Writes the contents of the provided buffer into the open file / stream until completion or until an error   |
 //| that is not EINTR is detected.                                                                              |
-//+---------------+---------------------------------------------------------------------------------------------+
-//| DOCUMENTATION |                                                                                             |
-//+---------------+---------------------------------------------------------------------------------------------+
+//+-------------------------------------------------------------------------------------------------------------+
+//| DOCUMENTATION                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
 //| Refer to src/writeall.c for complete documentation.                                                         |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostFwriteAll(const char *Buffer, size_t BufLen, FILE *FilePtr, int Flag);
@@ -261,9 +142,9 @@ int BifrostFwriteAll(const char *Buffer, size_t BufLen, FILE *FilePtr, int Flag)
 //+-------------------------------------------------------------------------------------------------------------+
 //| Writes the contents of the provided buffer into the open file / stream until completion or until an error   |
 //| that is not EINTR is detected, escaping every control character encountered.                                |
-//+---------------+---------------------------------------------------------------------------------------------+
-//| DOCUMENTATION |                                                                                             |
-//+---------------+---------------------------------------------------------------------------------------------+
+//+-------------------------------------------------------------------------------------------------------------+
+//| DOCUMENTATION                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
 //| Refer to src/writeall.c for complete documentation.                                                         |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostFwriteAllEscaped(const char *Buffer, size_t BufLen, FILE *FilePtr, int Flag);
@@ -271,21 +152,40 @@ int BifrostFwriteAllEscaped(const char *Buffer, size_t BufLen, FILE *FilePtr, in
 //+-------------------------------------------------------------------------------------------------------------+
 //| Writes the contents of the provided buffer into the open file / stream until completion or until an error   |
 //| that is not EINTR is detected.                                                                              |
-//+---------------+---------------------------------------------------------------------------------------------+
-//| DOCUMENTATION |                                                                                             |
-//+---------------+---------------------------------------------------------------------------------------------+
+//+-------------------------------------------------------------------------------------------------------------+
+//| DOCUMENTATION                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
 //| Refer to src/writeall.c for complete documentation.                                                         |
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostWriteAll(const char *Buffer, size_t BufLen, int FileNo, int Flag);
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| Creates a new directory in the specified path without following symbolic links.                             |
-//+---------------+---------------------------------------------------------------------------------------------+
-//| DOCUMENTATION |                                                                                             |
-//+---------------+---------------------------------------------------------------------------------------------+
+//| Creates a new directory in the specified path without following encountered symbolic links.                 |
+//+-------------------------------------------------------------------------------------------------------------+
+//| DOCUMENTATION                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
 //| Refer to src/createdir.c for complete documentation.                                                        |
 //+-------------------------------------------------------------------------------------------------------------+
-int BifrostCreateDir(const char *PathBuf, size_t PathLen, mode_t Mode, int Flag);
+int BifrostCreateDir(const char *PathBuf, size_t PathLen, unsigned int Mode, int Flag);
+
+//+-------------------------------------------------------------------------------------------------------------+
+//| (Re)allocates more memory for the specified buffer, handling integer overflows and updating the buffer      |
+//| capacity on successful (re)allocations.                                                                     |
+//+-------------------------------------------------------------------------------------------------------------+
+//| DOCUMENTATION                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
+//| Refer to src/realloc.c for complete documentation.                                                          |
+//+-------------------------------------------------------------------------------------------------------------+
+int BifrostRealloc(void **Buffer, size_t *BufCap, size_t BufElemSize, size_t NewCap);
+
+//+-------------------------------------------------------------------------------------------------------------+
+//| Parses and converts a string into an integer within the specified range and handles encountered errors.     |
+//+-------------------------------------------------------------------------------------------------------------+
+//| DOCUMENTATION                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
+//| Refer to src/parseint.c for complete documentation.                                                         |
+//+-------------------------------------------------------------------------------------------------------------+
+int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_t TypeMax, int Base);
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| BIFROST_H.                                                                                                  |
