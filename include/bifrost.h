@@ -179,13 +179,22 @@ int BifrostCreateDir(const char *PathBuf, size_t PathLen, unsigned int Mode, int
 int BifrostRealloc(void **Buffer, size_t *BufCap, size_t BufElemSize, size_t NewCap);
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| Parses and converts a string into an integer within the specified range and handles encountered errors.     |
+//| Parses and converts a string into an unsigned integer within the specified range.                           |
 //+-------------------------------------------------------------------------------------------------------------+
 //| DOCUMENTATION                                                                                               |
 //+-------------------------------------------------------------------------------------------------------------+
 //| Refer to src/parseint.c for complete documentation.                                                         |
 //+-------------------------------------------------------------------------------------------------------------+
-int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_t TypeMax, int Base);
+int BifrostParseUInt(const char *InpPtr, uintmax_t *OutPtr, uintmax_t TypeMin, uintmax_t TypeMax, int Base);
+
+//+-------------------------------------------------------------------------------------------------------------+
+//| Parses and converts a string into a signed integer within the specified range.                              |
+//+-------------------------------------------------------------------------------------------------------------+
+//| DOCUMENTATION                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
+//| Refer to src/parseint.c for complete documentation.                                                         |
+//+-------------------------------------------------------------------------------------------------------------+
+int BifrostParseSInt(const char *InpPtr, intmax_t *OutPtr, intmax_t TypeMin, intmax_t TypeMax, int Base);
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| BIFROST_H.                                                                                                  |

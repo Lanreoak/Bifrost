@@ -19,7 +19,7 @@
 #include <bifrost.h>
 
 //+-------------------------------------------------------------------------------------------------------------+
-//| Parses and converts a string into an integer within the specified range and handles encountered errors.     |
+//| Parses and converts a string into an unsigned integer within the specified range.                           |
 //|                                                                                                             |
 //| Note that unlike the strto* family of functions, this function will reject strings beginning or ending      |
 //| with whitespace.                                                                                            |
@@ -28,10 +28,8 @@
 //+-------------------------------------------------------------------------------------------------------------+
 //| * InpPtr is the string containing the digits to parse.                                                      |
 //| * OutPtr is a pointer to the integer to store the parsed digits into.                                       |
-//| * TypeMin is the minimum valid value that the integer type in OutPtr can contain. i.e., INT_MIN if OutPtr   |
-//|   refers to an signed int.                                                                                  |
-//| * TypeMax is the maximum valid value that the integer type in OutPtr can contain. i.e., INT_MAX if OutPtr   |
-//|   refers to an signed int.                                                                                  |
+//| * TypeMin is the minimum valid value that the intended integer type in OutPtr can / should contain.         |
+//| * TypeMax is the maximum valid value that the intended integer type in OutPtr can / should contain.         |
 //| * Base is the base / radix to parse the contained digits in.                                                |
 //+-------------------------------------------------------------------------------------------------------------+
 //| PRECONDITIONS                                                                                               |
@@ -48,62 +46,85 @@
 //| This function will return 0 on success, and if an error is detected, errno is set accordingly and -1 is     |
 //| returned instead.                                                                                           |
 //+-------------------------------------------------------------------------------------------------------------+
-int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_t TypeMax, int Base) {
-	if (InpPtr[0] == '\0' || (Base != 0 && Base < 2) || Base > 36) {
+int BifrostParseUInt(const char *InpPtr, uintmax_t *OutPtr, uintmax_t TypeMin, uintmax_t TypeMax, int Base) {
+	if (InpPtr[0] == '\0' || InpPtr[0] == ' ' || (Base != 0 && Base < 2) || Base > 36) {
 		errno = EINVAL;
 		return -1;
 	}
 
 	char *TmpStr = NULL;
+
 	errno = 0;
+	*OutPtr = strtoumax(InpPtr, &TmpStr, Base);
 
-	if (TypeMin < 0) {
-		if (InpPtr[0] == ' ') {
-			errno = EINVAL;
-			return -1;
-		}
-
-		intmax_t TmpInt = strtoimax(InpPtr, &TmpStr, Base);
-
-		if (errno != 0) {
-			return -1;
-		}
-
-		if (TmpStr != NULL && TmpStr[0] != '\0') {
-			errno = EINVAL;
-			return -1;
-		}
-
-		if (TmpInt < TypeMin || TmpInt > (intmax_t)TypeMax) {
-			errno = ERANGE;
-			return -1;
-		}
-
-		((intmax_t *)OutPtr)[0] = TmpInt;
+	if (errno != 0) {
+		return -1;
 	}
-	else {
-		if (InpPtr[0] == ' ') {
-			errno = EINVAL;
-			return -1;
-		}
 
-		uintmax_t TmpInt = strtoumax(InpPtr, &TmpStr, Base);
+	if (TmpStr != NULL && TmpStr[0] != '\0') {
+		errno = EINVAL;
+		return -1;
+	}
 
-		if (errno != 0) {
-			return -1;
-		}
+	if (*OutPtr < TypeMin || *OutPtr > TypeMax) {
+		errno = ERANGE;
+		return -1;
+	}
 
-		if (TmpStr != NULL && TmpStr[0] != '\0') {
-			errno = EINVAL;
-			return -1;
-		}
+	return 0;
+}
 
-		if (TmpInt < (uintmax_t)TypeMin || TmpInt > TypeMax) {
-			errno = ERANGE;
-			return -1;
-		}
+//+-------------------------------------------------------------------------------------------------------------+
+//| Parses and converts a string into a signed integer within the specified range.                              |
+//|                                                                                                             |
+//| Note that unlike the strto* family of functions, this function will reject strings beginning or ending      |
+//| with whitespace.                                                                                            |
+//+-------------------------------------------------------------------------------------------------------------+
+//| PARAMETERS                                                                                                  |
+//+-------------------------------------------------------------------------------------------------------------+
+//| * InpPtr is the string containing the digits to parse.                                                      |
+//| * OutPtr is a pointer to the integer to store the parsed digits into.                                       |
+//| * TypeMin is the minimum valid value that the intended integer type in OutPtr can / should contain.         |
+//| * TypeMax is the maximum valid value that the intended integer type in OutPtr can / should contain.         |
+//| * Base is the base / radix to parse the contained digits in.                                                |
+//+-------------------------------------------------------------------------------------------------------------+
+//| PRECONDITIONS                                                                                               |
+//+-------------------------------------------------------------------------------------------------------------+
+//| * InpPtr, OutPtr must be non-NULL pointers. Additionally, InpPtr must be a non-empty, NUL terminated        |
+//|   string.                                                                                                   |
+//| * TypeMin must be < TypeMax. Additionally TypeMin and TypeMax must be within the range of values that       |
+//|   can be represented by the integer referred to by OutPtr.                                                  |
+//| * Per the requirements of the strto* family of functions, Base must either be a value between 2 and 36      |
+//|   inclusive, or the special value 0.                                                                        |
+//+-------------------------------------------------------------------------------------------------------------+
+//| RETURN VALUE                                                                                                |
+//+-------------------------------------------------------------------------------------------------------------+
+//| This function will return 0 on success, and if an error is detected, errno is set accordingly and -1 is     |
+//| returned instead.                                                                                           |
+//+-------------------------------------------------------------------------------------------------------------+
+int BifrostParseSInt(const char *InpPtr, intmax_t *OutPtr, intmax_t TypeMin, intmax_t TypeMax, int Base) {
+	if (InpPtr[0] == '\0' || InpPtr[0] == ' ' || (Base != 0 && Base < 2) || Base > 36) {
+		errno = EINVAL;
+		return -1;
+	}
 
-		((uintmax_t *)OutPtr)[0] = TmpInt;
+	char *TmpStr = NULL;
+
+	errno = 0;
+	*OutPtr = strtoimax(InpPtr, &TmpStr, Base);
+
+	if (errno != 0) {
+		return -1;
+	}
+
+	if (TmpStr != NULL && TmpStr[0] != '\0') {
+		errno = EINVAL;
+		return -1;
+	}
+
+	if (*OutPtr < TypeMin || *OutPtr > TypeMax) {
+		errno = ERANGE;
+		return -1;
 	}
 
 	return 0;
