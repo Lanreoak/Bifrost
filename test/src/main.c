@@ -41,14 +41,14 @@ static void BifrostRunIntTest(const char *ArrBuf[], size_t ArrLen, intmax_t Type
 
 	if ((Flag & BIFROST_TEST_SUCCESS) == BIFROST_TEST_SUCCESS) {
 		for (size_t Index = 0; Index < ArrLen; Index += 1) {
-			if (TypeMin < 0 && BifrostParseInt(ArrBuf[Index], &IResult, TypeMin, TypeMax, Base) == 0) {
+			if (TypeMin < 0 && BifrostParseSInt(ArrBuf[Index], &IResult, TypeMin, (intmax_t)TypeMax, Base) == 0) {
 				(void)fprintf(
 					stderr,
 					"%s[+] TEST PASSED%s: parsed signed base %d integer '%s' -> '%ji'\n",
 					BoldGreen, ResetColr, Base, ArrBuf[Index], IResult
 				);
 			}
-			else if (BifrostParseInt(ArrBuf[Index], &UResult, TypeMin, TypeMax, Base) == 0) {
+			else if (BifrostParseUInt(ArrBuf[Index], &UResult, (uintmax_t)TypeMin, TypeMax, Base) == 0) {
 				(void)fprintf(
 					stderr,
 					"%s[+] TEST PASSED%s: parsed unsigned base %d integer '%s' -> '%ju'\n",
@@ -66,14 +66,14 @@ static void BifrostRunIntTest(const char *ArrBuf[], size_t ArrLen, intmax_t Type
 	}
 	else {
 		for (size_t Index = 0; Index < ArrLen; Index += 1) {
-			if (TypeMin < 0 && BifrostParseInt(ArrBuf[Index], &IResult, TypeMin, TypeMax, Base) != -1) {
+			if (TypeMin < 0 && BifrostParseSInt(ArrBuf[Index], &IResult, TypeMin, (intmax_t)TypeMax, Base) != -1) {
 				(void)fprintf(
 					stderr,
 					"\n%s[-] TEST FAILED%s: parsed '%s' as a signed base %d integer: Expected parser failure, got '%ji' instead\n\n",
 					BoldRed, ResetColr, ArrBuf[Index], Base, IResult
 				);
 			}
-			else if (BifrostParseInt(ArrBuf[Index], &UResult, TypeMin, TypeMax, Base) != -1) {
+			else if (BifrostParseUInt(ArrBuf[Index], &UResult, (uintmax_t)TypeMin, TypeMax, Base) != -1) {
 				(void)fprintf(
 					stderr,
 					"\n%s[-] TEST FAILED%s: parsed '%s' as an unsigned base %d integer: Expected parser failure, got '%ju' instead\n\n",
