@@ -286,6 +286,14 @@ int main(void) {
 	{
 		const char *ErrStr = "rm: invalid option -- '\xFF'\n" "Try 'rm --help' for more information.\n";
 		(void)BifrostRunTest(&StdOut, &StdErr, &ExitCode, "rm -i\xFF", "n", NULL, ErrStr, 1);
+
+		size_t NewCap = StdErr.StrCap + 32;
+		(void)BifrostRealloc((void **)&StdErr.StrBuf, &StdErr.StrCap, sizeof(StdErr.StrBuf[0]), NewCap, BIFROST_ALLOC_ZERO_RANGE);
+
+		if (StdErr.StrCap != NewCap || StdErr.StrBuf[StdErr.StrCap - 1] != 0 || strcmp(StdErr.StrBuf, ErrStr) != 0) {
+			fprintf(stderr, "fatal error: BifrostRealloc\n");
+			abort();
+		}
 	}
 
 	//+-----------------------------------------------------------------------------------------------------+
