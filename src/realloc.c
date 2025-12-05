@@ -19,6 +19,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
+#include <string.h>
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| (Re)allocates more memory for the specified buffer, handling integer overflows and updating the buffer      |
@@ -31,6 +32,9 @@
 //|   contain before needing to reallocate.                                                                     |
 //| * BufElemSize is the size of the type of the elements stored in the buffer. i.e., sizeof(Buffer[0][0]).     |
 //| * NewCap is the number of items / elements the buffer will be able to contain after (re)allocation.         |
+//| * Flag                                                                                                      |
+//|   BIFROST_ALLOC_ZERO_RANGE                                                                                  |
+//|   Set the memory that was just (re)allocated to 0. i.e., memset(Buffer + BufCap, 0, NewCap - BufCap).       |
 //+-------------------------------------------------------------------------------------------------------------+
 //| PRECONDITIONS                                                                                               |
 //+-------------------------------------------------------------------------------------------------------------+
@@ -43,7 +47,7 @@
 //| This function will return 0 on success, and if an error is detected, errno is set accordingly and -1 is     |
 //| returned instead.                                                                                           |
 //+-------------------------------------------------------------------------------------------------------------+
-int BifrostRealloc(void **Buffer, size_t *BufCap, size_t BufElemSize, size_t NewCap) {
+int BifrostRealloc(void **Buffer, size_t *BufCap, size_t BufElemSize, size_t NewCap, int Flag) {
 	if (NewCap >= PTRDIFF_MAX || *BufCap >= NewCap) {
 		errno = EINVAL;
 		return -1;
@@ -62,6 +66,10 @@ int BifrostRealloc(void **Buffer, size_t *BufCap, size_t BufElemSize, size_t New
 	if (NewBuf == NULL) {
 		errno = (errno == 0) ? ENOMEM : errno;
 		return -1;
+	}
+
+	if ((Flag & BIFROST_ALLOC_ZERO_RANGE) == BIFROST_ALLOC_ZERO_RANGE) {
+		(void)memset((char *)NewBuf + (*BufCap * BufElemSize), 0, NewSize - (*BufCap * BufElemSize));
 	}
 
 	*Buffer = NewBuf;

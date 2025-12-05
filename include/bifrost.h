@@ -68,6 +68,11 @@
 #define BIFROST_PATH_CREATE_PARENTS 0x2000
 
 //+-------------------------------------------------------------------------------------------------------------+
+//| Alloc operations flag to set the allocated memory range to 0.                                               |
+//+-------------------------------------------------------------------------------------------------------------+
+#define BIFROST_ALLOC_ZERO_RANGE 0x1500
+
+//+-------------------------------------------------------------------------------------------------------------+
 //| Structure for creating and managing writable, dynamic C strings.                                            |
 //+-------------------------------------------------------------------------------------------------------------+
 struct BifrostString {
@@ -176,7 +181,7 @@ int BifrostCreateDir(const char *PathBuf, size_t PathLen, unsigned int Mode, int
 //+-------------------------------------------------------------------------------------------------------------+
 //| Refer to src/realloc.c for complete documentation.                                                          |
 //+-------------------------------------------------------------------------------------------------------------+
-int BifrostRealloc(void **Buffer, size_t *BufCap, size_t BufElemSize, size_t NewCap);
+int BifrostRealloc(void **Buffer, size_t *BufCap, size_t BufElemSize, size_t NewCap, int Flag);
 
 //+-------------------------------------------------------------------------------------------------------------+
 //| Parses and converts a string into an unsigned integer within the specified range.                           |

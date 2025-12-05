@@ -78,8 +78,10 @@ int BifrostFreadAll(char **Buffer, size_t *BufLen, size_t *BufCap, FILE *FilePtr
 
 		size_t NewCap = (SizeHint == -1) ? BIFROST_IO_DEFAULT_SIZE : ((size_t)SizeHint + 32);
 
-		if (NewCap > *BufCap && BifrostRealloc((void **)Buffer, BufCap, sizeof(Buffer[0][0]), NewCap) == -1) {
-			return -1;
+		if (NewCap > *BufCap) {
+			if (BifrostRealloc((void **)Buffer, BufCap, sizeof(Buffer[0][0]), NewCap, 0) == -1) {
+				return -1;
+			}
 		}
 	}
 
@@ -87,7 +89,7 @@ int BifrostFreadAll(char **Buffer, size_t *BufLen, size_t *BufCap, FILE *FilePtr
 		if (*BufLen == *BufCap) {
 			size_t NewCap = (*BufCap == 0) ? BIFROST_IO_DEFAULT_SIZE : *BufCap + (*BufCap / 2);
 
-			if (BifrostRealloc((void **)Buffer, BufCap, sizeof(Buffer[0][0]), NewCap) == -1) {
+			if (BifrostRealloc((void **)Buffer, BufCap, sizeof(Buffer[0][0]), NewCap, 0) == -1) {
 				return -1;
 			}
 		}
@@ -146,8 +148,10 @@ int BifrostReadAll(char **Buffer, size_t *BufLen, size_t *BufCap, int FileNo, in
 		struct stat StatBuf = { 0 };
 		size_t NewCap = (fstat(FileNo, &StatBuf) == -1) ? BIFROST_IO_DEFAULT_SIZE : ((size_t)StatBuf.st_size + 32);
 
-		if (NewCap > *BufCap && BifrostRealloc((void **)Buffer, BufCap, sizeof(Buffer[0][0]), NewCap) == -1) {
-			return -1;
+		if (NewCap > *BufCap) {
+			if (BifrostRealloc((void **)Buffer, BufCap, sizeof(Buffer[0][0]), NewCap, 0) == -1) {
+				return -1;
+			}
 		}
 	}
 
@@ -155,7 +159,7 @@ int BifrostReadAll(char **Buffer, size_t *BufLen, size_t *BufCap, int FileNo, in
 		if (*BufLen == *BufCap) {
 			size_t NewCap = (*BufCap == 0) ? BIFROST_IO_DEFAULT_SIZE : *BufCap + (*BufCap / 2);
 
-			if (BifrostRealloc((void **)Buffer, BufCap, sizeof(Buffer[0][0]), NewCap) == -1) {
+			if (BifrostRealloc((void **)Buffer, BufCap, sizeof(Buffer[0][0]), NewCap, 0) == -1) {
 				return -1;
 			}
 		}
