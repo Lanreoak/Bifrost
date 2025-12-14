@@ -52,42 +52,53 @@
 //+-------------------------------------------------------------------------------------------------------------+
 int BifrostCreateDir(const char *PathBuf, size_t PathLen, unsigned int Mode, int Flag) {
 	char TmpBuf__[BIFROST_PATH_MAX] = { 0 };
-	char *PwdBuf = TmpBuf__;
 
-	if (PathLen > BIFROST_PATH_MAX && (PwdBuf = malloc(PathLen * sizeof(PathBuf[0]))) == NULL) {
+	struct BifrostString PwdBuf = {
+		.StrBuf = (PathLen >= BIFROST_PATH_MAX) ? NULL : TmpBuf__,
+		.StrLen = 0,
+		.StrCap = (PathLen >= BIFROST_PATH_MAX) ? 0 : BIFROST_PATH_MAX,
+	};
+
+	int PrefixLen = 0;
+
+	if ((PrefixLen = BifrostNormalizePath(PathBuf, PathLen, &PwdBuf.StrBuf, &PwdBuf.StrLen, &PwdBuf.StrCap)) == -1) {
+		if (PathLen >= BIFROST_PATH_MAX && PwdBuf.StrBuf != NULL) {
+			free(PwdBuf.StrBuf);
+		}
+
 		return -1;
 	}
 
-	(void)memcpy(PwdBuf, PathBuf, PathLen);
+	struct stat StatBuf = { 0 };
 	int RetVal = -1;
 
-	struct stat StatBuf = { 0 };
-
 	#ifdef _WIN32
-		size_t Cursor = (PathBuf[0] == BIFROST_PATH_SEPERATOR) ? 1 : ((PathBuf[1] == ':' && PathBuf[2] == BIFROST_PATH_SEPERATOR) ? 3 : 0);
 		(void)Mode;
-	#else
-		size_t Cursor = (PathBuf[0] == BIFROST_PATH_SEPERATOR) ? 1 : 0;
 	#endif
 
-	for (; Cursor < (PathLen + 1); Cursor += 1) {
-		if (PathBuf[Cursor] != BIFROST_PATH_SEPERATOR && PathBuf[Cursor] != '\0') {
+	if (PwdBuf.StrLen >= 1 && PwdBuf.StrBuf[PwdBuf.StrLen - 1] == BIFROST_PATH_SEPERATOR) {
+		PwdBuf.StrLen -= 1;
+		PwdBuf.StrBuf[PwdBuf.StrLen] = '\0';
+	}
+
+	for (size_t Cursor = (size_t)PrefixLen; Cursor < PwdBuf.StrLen + 1; Cursor += 1) {
+		if (PwdBuf.StrBuf[Cursor] != BIFROST_PATH_SEPERATOR && Cursor != PwdBuf.StrLen) {
 			continue;
 		}
 
 		if ((Flag & BIFROST_PATH_CREATE_PARENTS) == BIFROST_PATH_CREATE_PARENTS) {
-			PwdBuf[Cursor] = '\0';
+			PwdBuf.StrBuf[Cursor] = '\0';
 		}
 		
 		#ifdef _WIN32
-			if ((RetVal = mkdir(PwdBuf)) != 0) {
+			if ((RetVal = mkdir(PwdBuf.StrBuf)) != 0) {
 				if (errno != EEXIST) {
 					goto ExitFunction;
 				}
 
 				errno = 0;
 
-				if (stat(PwdBuf, &StatBuf) == -1 || (StatBuf.st_mode & S_IFMT) != S_IFDIR) {
+				if (stat(PwdBuf.StrBuf, &StatBuf) == -1 || (StatBuf.st_mode & S_IFMT) != S_IFDIR) {
 					errno = (errno == 0) ? ENOTDIR : errno;
 					goto ExitFunction;
 				}
@@ -95,14 +106,14 @@ int BifrostCreateDir(const char *PathBuf, size_t PathLen, unsigned int Mode, int
 				RetVal = 0;
 			}
 		#else
-			if ((RetVal = mkdir(PwdBuf, Mode)) != 0) {
+			if ((RetVal = mkdir(PwdBuf.StrBuf, Mode)) != 0) {
 				if (errno != EEXIST) {
 					goto ExitFunction;
 				}
 
 				errno = 0;
 
-				if (fstatat(AT_FDCWD, PwdBuf, &StatBuf, AT_SYMLINK_NOFOLLOW) == -1 || (StatBuf.st_mode & S_IFMT) != S_IFDIR) {
+				if (fstatat(AT_FDCWD, PwdBuf.StrBuf, &StatBuf, AT_SYMLINK_NOFOLLOW) == -1 || (StatBuf.st_mode & S_IFMT) != S_IFDIR) {
 					errno = (errno == 0) ? ENOTDIR : errno;
 					goto ExitFunction;
 				}
@@ -115,12 +126,12 @@ int BifrostCreateDir(const char *PathBuf, size_t PathLen, unsigned int Mode, int
 			goto ExitFunction;
 		}
 
-		PwdBuf[Cursor] = PathBuf[Cursor];
+		PwdBuf.StrBuf[Cursor] = (Cursor == PwdBuf.StrLen) ? '\0' : BIFROST_PATH_SEPERATOR;
 	}
 
 	ExitFunction: {
-		if (PathLen > BIFROST_PATH_MAX) {
-			free(PwdBuf);
+		if (PathLen >= BIFROST_PATH_MAX) {
+			free(PwdBuf.StrBuf);
 		}
 
 		return RetVal;
