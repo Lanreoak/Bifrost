@@ -41,8 +41,8 @@
 //+-------------------------------------------------------------------------------------------------------------+
 //| RETURN VALUE                                                                                                |
 //+-------------------------------------------------------------------------------------------------------------+
-//| This function will return 0 on success, and if an error is detected, errno is set accordingly and -1 is     |
-//| returned instead.                                                                                           |
+//| This function on success will return 0 or a positive integer containing the length of the path prefix.      |
+//| If an error is detected, errno is set accordingly and -1 is returned instead.                               |
 //+-------------------------------------------------------------------------------------------------------------+
 #ifdef _WIN32
 
@@ -60,7 +60,7 @@ int BifrostNormalizePath(const char *PathBuf, size_t PathLen, char **RetBuf, siz
 		(void)memcpy(*RetBuf, PathBuf, PathLen);
 		*RetLen = PathLen;
 		(*RetBuf)[*RetLen] = '\0';
-		return 0;
+		return (PathLen == 3) ? 3 : 4;
 	}
 
 	struct BifrostString TmpStr = { 0 };
@@ -222,7 +222,7 @@ int BifrostNormalizePath(const char *PathBuf, size_t PathLen, char **RetBuf, siz
 	ExitFunction: {
 		free(TmpStr.StrBuf);
 		(*RetBuf)[*RetLen] = '\0';
-		return 0;
+		return (int)PrefixSize;
 	};
 }
 
@@ -312,7 +312,7 @@ int BifrostNormalizePath(const char *PathBuf, size_t PathLen, char **RetBuf, siz
 	}
 
 	(*RetBuf)[*RetLen] = '\0';
-	return 0;
+	return (*RetLen > 0 && (*RetBuf)[0] == BIFROST_PATH_SEPERATOR) ? 1 : 0;
 }
 
 //+-------------------------------------------------------------------------------------------------------------+
