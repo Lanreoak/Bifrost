@@ -47,6 +47,7 @@
 #ifdef _WIN32
 
 #include <ctype.h>
+#include <stdlib.h>
 
 int BifrostNormalizePath(const char *PathBuf, size_t PathLen, char **RetBuf, size_t *RetLen, size_t *RetCap) {
 	if (PathLen >= *RetCap && BifrostRealloc((void **)RetBuf, RetCap, sizeof(RetBuf[0][0]), PathLen + 1, BIFROST_ALLOC_ZERO_RANGE) == -1) {

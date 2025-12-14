@@ -122,6 +122,48 @@ static int BifrostRunCreateDirTest(const char *PathBuf, size_t PathLen, unsigned
 	return 0;
 }
 
+static int BifrostTestNormalizePath(const char *ArrBuf[][2], size_t ArrLen, struct BifrostString *PwdBuf) {
+	static int IsTerminal = -1;
+
+	if (IsTerminal == -1) {
+		IsTerminal = isatty(STDERR_FILENO);
+	}
+
+	const char *BoldGreen = (IsTerminal != 1) ? "" : "\x1B[1;32m";
+	const char *BoldRed   = (IsTerminal != 1) ? "" : "\x1B[1;31m";
+	const char *ResetColr = (IsTerminal != 1) ? "" : "\x1B[00m";
+
+	for (size_t Index = 0; Index < ArrLen; Index += 1) {
+		const char *StrBuf = ArrBuf[Index][0];
+
+		if (BifrostNormalizePath(StrBuf, strlen(StrBuf), &PwdBuf->StrBuf, &PwdBuf->StrLen, &PwdBuf->StrCap) == -1) {
+			(void)fprintf(stderr, "fatal error while parsing '%s': %s\n", StrBuf, strerror(errno));
+			return -1;
+		}
+
+		if (strcmp(ArrBuf[Index][1], PwdBuf->StrBuf) != 0 || strlen(ArrBuf[Index][1]) != PwdBuf->StrLen) {
+			(void)fprintf(
+				stderr,
+				"\n%s[-] TEST FAILED%s: `%s'\n"
+				"+---------------------------------------------------------------------------------------------------------------+\n"
+				"| Expected Result.                                                                                              |\n"
+				"+---------------------------------------------------------------------------------------------------------------+\n"
+				"StrBuf: '%s', StrLen: '%zu'\n"
+				"+---------------------------------------------------------------------------------------------------------------+\n"
+				"| Actual Result.                                                                                                |\n"
+				"+---------------------------------------------------------------------------------------------------------------+\n"
+				"StrBuf: '%s', StrLen: '%zu'\n\n",
+				BoldRed, ResetColr, StrBuf, ArrBuf[Index][1], strlen(ArrBuf[Index][1]), PwdBuf->StrBuf, PwdBuf->StrLen
+			);
+			continue;
+		}
+
+		(void)fprintf(stderr, "%s[+] TEST PASSED%s: '%s' -> '%s'\n", BoldGreen, ResetColr, ArrBuf[Index][0], PwdBuf->StrBuf);
+	}
+
+	return 0;
+}
+
 int main(void) {
 	struct BifrostString StdOut = { 0 };
 	struct BifrostString StdErr = { 0 };
@@ -250,7 +292,176 @@ int main(void) {
 			StrBuf = "cannot/possibly/even/begin/to/exist/newfolder";
 			(void)BifrostRunCreateDirTest(StrBuf, strlen(StrBuf), 0755, BIFROST_TEST_FAILURE);
 			assert(errno == ENOENT);
-		}
+		};
+
+		//+---------------------------------------------------------------------------------------------+
+		//| Test Windows file path normalization.                                                       |
+		//+---------------------------------------------------------------------------------------------+
+		{
+			const char *ArrBuf[][2] = {
+				{ "\\does\\not\\\\not\\...\\\\\\.\\\\.\\\\\\exist\\.\\..\\\\at\\\\\\\\all",                             "\\does\\not\\not\\...\\at\\all"   },
+				{ "\\sys\\class\\hwmon\\..\\hwmon\\..\\hwmon\\.\\..\\..\\class\\hwmon",                                 "\\sys\\class\\hwmon"              },
+				{ "\\tmp\\..\\..\\..\\..\\tmp\\common\\.\\\\..\\\\\\\\..\\tmp\\common\\.",                              "\\tmp\\common\\"                  },
+				{ "\\tmp\\..\\..\\..\\..\\tmp\\common\\.\\\\..\\\\\\\\..\\tmp\\common\\.\\",                            "\\tmp\\common\\"                  },
+				{ "\\tmp\\symlink\\..\\symlink\\..\\..\\\\usr\\..\\..\\\\home\\user\\data\\..\\..\\..\\\\example.txt",  "\\example.txt"                    },
+				{ "\\usr\\\\local\\bin\\\\\\scripts\\..\\..\\..\\..\\..\\usr\\\\bin\\example\\..\\..\\..\\example.txt", "\\example.txt"                    },
+				{ "\\var\\run\\.\\.\\temp\\..\\cache\\..\\..\\log\\..\\instances\\\\\\.\\..\\.\\data\\..\\example.txt", "\\var\\example.txt"               },
+				{ "does\\not\\\\\\\\\\\\\\\\\\\\exist\\\\\\\\at\\\\\\\\all",                                            "does\\not\\exist\\at\\all"        },
+				{ "does\\not\\\\not\\...\\\\\\.\\\\.\\\\\\exist\\.\\..\\\\at\\\\\\\\all",                               "does\\not\\not\\...\\at\\all"     },
+				{ "c:\\does\\not\\\\not\\...\\\\\\.\\\\.\\\\\\exist\\.\\..\\\\at\\\\\\\\all",                           "c:\\does\\not\\not\\...\\at\\all" },
+				{ "C:\\does\\not\\\\not\\...\\\\\\.\\\\.\\\\\\exist\\.\\..\\\\at\\\\\\\\all",                           "C:\\does\\not\\not\\...\\at\\all" },
+
+				{ ".",                                        "."                      },
+				{ "..",                                       ".."                     },
+				{ "../../",                                   "..\\..\\"               },
+				{ "../../foo/bar",                            "..\\..\\foo\\bar"       },
+				{ "../../foo/bar/",                           "..\\..\\foo\\bar\\"     },
+				{ "../../foo/bar/..",                         "..\\..\\foo\\"          },
+				{ "../../foo/bar/../..",                      "..\\..\\"               },
+				{ "../../foo/bar/../../..",                   "..\\..\\.."             },
+				{ "../../foo/bar/./././///",                  "..\\..\\foo\\bar\\"     },
+				{ "..//",                                     "..\\"                   },
+				{ "../foo",                                   "..\\foo"                },
+				{ "../foo/",                                  "..\\foo\\"              },
+				{ "../foo/..",                                "..\\"                   },
+				{ "../foo/../../bar",                         "..\\..\\bar"            },
+				{ "../foo/bar",                               "..\\foo\\bar"           },
+				{ "..\\..\\",                                 "..\\..\\"               },
+				{ "..\\..\\foo\\bar",                         "..\\..\\foo\\bar"       },
+				{ "..\\..\\foo\\bar\\",                       "..\\..\\foo\\bar\\"     },
+				{ "..\\..\\foo\\bar\\..",                     "..\\..\\foo\\"          },
+				{ "..\\..\\foo\\bar\\..\\..",                 "..\\..\\"               },
+				{ "..\\..\\foo\\bar\\..\\..\\..",             "..\\..\\.."             },
+				{ "..\\..\\foo\\bar\\.\\.\\.\\\\\\\\",        "..\\..\\foo\\bar\\"     },
+				{ "..\\\\",                                   "..\\"                   },
+				{ "..\\foo",                                  "..\\foo"                },
+				{ "..\\foo\\",                                "..\\foo\\"              },
+				{ "..\\foo\\..",                              "..\\"                   },
+				{ "..\\foo\\..\\..\\bar",                     "..\\..\\bar"            },
+				{ "..\\foo\\bar",                             "..\\foo\\bar"           },
+				{ "./",                                       "."                      },
+				{ "././/./",                                  "."                      },
+				{ ".//",                                      "."                      },
+				{ ".////./.",                                 "."                      },
+				{ "./foo",                                    "foo"                    },
+				{ "./foo/./bar",                              "foo\\bar"               },
+				{ ".\\",                                      "."                      },
+				{ ".\\.\\\\.\\",                              "."                      },
+				{ ".\\\\",                                    "."                      },
+				{ ".\\\\\\\\.\\.",                            "."                      },
+				{ ".\\foo",                                   "foo"                    },
+				{ ".\\foo\\.\\bar",                           "foo\\bar"               },
+				{ "/",                                        "\\"                     },
+				{ "/.",                                       "\\"                     },
+				{ "/..",                                      "\\"                     },
+				{ "/...",                                     "\\..."                  },
+				{ "/../..",                                   "\\"                     },
+				{ "/../../",                                  "\\"                     },
+				{ "/..//",                                    "\\"                     },
+				{ "/../test",                                 "\\test"                 },
+				{ "/./",                                      "\\"                     },
+				{ "/.//./",                                   "\\"                     },
+				{ "//",                                       "\\\\"                   },
+				{ "//..",                                     "\\\\"                   },
+				{ "///",                                      "\\\\"                   },
+				{ "///////",                                  "\\\\"                   },
+				{ "/foo/../../bar",                           "\\bar"                  },
+				{ "/foo/bar",                                 "\\foo\\bar"             },
+				{ "/foo/bar/",                                "\\foo\\bar\\"           },
+				{ "/foo/bar/..",                              "\\foo\\"                },
+				{ "/foo/bar/../..",                           "\\"                     },
+				{ "/foo/bar/../../..",                        "\\"                     },
+				{ "/foo/bar/./././///",                       "\\foo\\bar\\"           },
+				{ "/path///////to/////file",                  "\\path\\to\\file"       },
+				{ "/path//to///file",                         "\\path\\to\\file"       },
+				{ "/proc/sys",                                "\\proc\\sys"            },
+				{ "/test/../path",                            "\\path"                 },
+				{ "/test/./path/",                            "\\test\\path\\"         },
+				{ "/test/path/../../..",                      "\\"                     },
+				{ "/test/path/../../../..",                   "\\"                     },
+				{ "\\",                                       "\\"                     },
+				{ "\\.",                                      "\\"                     },
+				{ "\\..",                                     "\\"                     },
+				{ "\\...",                                    "\\..."                  },
+				{ "\\..\\..",                                 "\\"                     },
+				{ "\\..\\..\\",                               "\\"                     },
+				{ "\\..\\\\",                                 "\\"                     },
+				{ "\\..\\test",                               "\\test"                 },
+				{ "\\.\\",                                    "\\"                     },
+				{ "\\.\\\\.\\",                               "\\"                     },
+				{ "\\??\\C:\\..\\..\\",                       "\\??\\C:\\..\\..\\"     },
+				{ "\\?\\C:\\..\\..\\",                        "\\"                     },
+				{ "\\\\",                                     "\\\\"                   },
+				{ "\\\\..",                                   "\\\\"                   },
+				{ "\\\\.a",                                   "\\\\.a"                 },
+				{ "\\\\?\\C:\\..\\..\\",                      "\\\\?\\C:\\..\\..\\"    },
+				{ "\\\\?\\C:\\testing/123",                   "\\\\?\\C:\\testing/123" },
+				{ "\\\\\\",                                   "\\\\"                   },
+				{ "\\\\\\\\\\\\\\",                           "\\\\"                   },
+				{ "\\\\\\\\\\server",                         "\\\\server"             },
+				{ "\\\\\\\\server\\..\\..",                   "\\\\server\\"           },
+				{ "\\\\\\\\server\\\\\\\\share",              "\\\\server\\share"      },
+				{ "\\\\\\\\server\\\\\\\\share\\..\\..",      "\\\\server\\share\\"    },
+				{ "\\\\\\\\server\\\\\\\\share\\..\\..\\..",  "\\\\server\\share\\"    },
+				{ "\\\\a\\b\\c\\d",                           "\\\\a\\b\\c\\d"         },
+				{ "\\\\server",                               "\\\\server"             },
+				{ "\\\\server\\\\\\\\\\",                     "\\\\server\\"           },
+				{ "\\\\server\\\\\\\\share",                  "\\\\server\\share"      },
+				{ "\\\\쿿\\퀀\\𘚟\\■",                        "\\\\쿿\\퀀\\𘚟\\■"      },
+				{ "\\foo\\..\\..\\bar",                       "\\bar"                  },
+				{ "\\foo\\bar",                               "\\foo\\bar"             },
+				{ "\\foo\\bar\\",                             "\\foo\\bar\\"           },
+				{ "\\foo\\bar\\..",                           "\\foo\\"                },
+				{ "\\foo\\bar\\..\\..",                       "\\"                     },
+				{ "\\foo\\bar\\..\\..\\..",                   "\\"                     },
+				{ "\\foo\\bar\\.\\.\\.\\\\\\\\",              "\\foo\\bar\\"           },
+				{ "\\path\\\\\\\\\\\\\\to\\\\\\\\\\file",     "\\path\\to\\file"       },
+				{ "\\path\\\\to\\\\\\file",                   "\\path\\to\\file"       },
+				{ "\\proc\\sys",                              "\\proc\\sys"            },
+				{ "\\test\\..\\path",                         "\\path"                 },
+				{ "\\test\\.\\path\\",                        "\\test\\path\\"         },
+				{ "\\test\\path\\..\\..\\..",                 "\\"                     },
+				{ "\\test\\path\\..\\..\\..\\..",             "\\"                     },
+				{ "C:",                                       "C:"                     },
+				{ "C:\\",                                     "C:\\"                   },
+				{ "C:\\..\\..\\",                             "C:\\"                   },
+				{ "C:\\testing/123",                          "C:\\testing\\123"       },
+				{ "C:\\쿿퀀𘚟\\..\\■",                        "C:\\■"                  },
+				{ "C:\\쿿퀀𘚟\\■",                            "C:\\쿿퀀𘚟\\■"          },
+				{ "foo/..",                                   "."                      },
+				{ "foo/../../bar",                            "..\\bar"                },
+				{ "foo/../bar",                               "bar"                    },
+				{ "foo/bar",                                  "foo\\bar"               },
+				{ "foo/bar/",                                 "foo\\bar\\"             },
+				{ "foo/bar/.",                                "foo\\bar\\"             },
+				{ "foo/bar/..",                               "foo\\"                  },
+				{ "foo/bar/../..",                            "."                      },
+				{ "foo/bar/../../",                           "."                      },
+				{ "foo/bar/../../..",                         ".."                     },
+				{ "foo/bar/../../../..",                      "..\\.."                 },
+				{ "foo/bar/../../tee/bar",                    "tee\\bar"               },
+				{ "foo/bar/../../tee/bar/..",                 "tee\\"                  },
+				{ "foo/bar/./././///",                        "foo\\bar\\"             },
+				{ "foo\\..",                                  "."                      },
+				{ "foo\\..\\..\\bar",                         "..\\bar"                },
+				{ "foo\\..\\bar",                             "bar"                    },
+				{ "foo\\bar",                                 "foo\\bar"               },
+				{ "foo\\bar\\",                               "foo\\bar\\"             },
+				{ "foo\\bar\\.",                              "foo\\bar\\"             },
+				{ "foo\\bar\\..",                             "foo\\"                  },
+				{ "foo\\bar\\..\\..",                         "."                      },
+				{ "foo\\bar\\..\\..\\",                       "."                      },
+				{ "foo\\bar\\..\\..\\..",                     ".."                     },
+				{ "foo\\bar\\..\\..\\..\\..",                 "..\\.."                 },
+				{ "foo\\bar\\..\\..\\tee\\bar",               "tee\\bar"               },
+				{ "foo\\bar\\..\\..\\tee\\bar\\..",           "tee\\"                  },
+				{ "foo\\bar\\.\\.\\.\\\\\\\\",                "foo\\bar\\"             },
+				{ "path//to///file",                          "path\\to\\file"         },
+				{ "path\\\\to\\\\\\file",                     "path\\to\\file"         },
+			};
+
+			(void)BifrostTestNormalizePath(ArrBuf, BIFROST_ARRAY_SIZE(ArrBuf), &StdOut);
+		};
 
 		free(StdErr.StrBuf);
 		free(StdOut.StrBuf);
@@ -333,10 +544,108 @@ int main(void) {
 		(void)BifrostRunCreateDirTest(StrBuf, strlen(StrBuf), 0755, BIFROST_TEST_SUCCESS | BIFROST_PATH_CREATE_PARENTS);
 		(void)BifrostRunCommand(NULL, NULL, &ExitCode, "rm -r does", NULL, 0);
 
+		StrBuf = "does/not//////////exist////at////all";
+		(void)BifrostRunCreateDirTest(StrBuf, strlen(StrBuf), 0755, BIFROST_TEST_SUCCESS | BIFROST_PATH_CREATE_PARENTS);
+		(void)BifrostRunCommand(NULL, NULL, &ExitCode, "rm -r does", NULL, 0);
+
 		StrBuf = "trulyunruly";
 		(void)BifrostRunCreateDirTest(StrBuf, strlen(StrBuf), 0755, BIFROST_TEST_SUCCESS);
 		(void)BifrostRunCommand(NULL, NULL, &ExitCode, "rmdir trulyunruly", NULL, 0);
 	}
+
+	//+-----------------------------------------------------------------------------------------------------+
+	//| Test UNIX file path normalization.                                                                  |
+	//+-----------------------------------------------------------------------------------------------------+
+	{
+		const char *ArrBuf[][2] = {
+			{ "/does/not//not/...///.//.///exist/./..//at////all",                              "/does/not/not/.../at/all" },
+			{ "/sys/class/hwmon/../hwmon/../hwmon/./../../class/hwmon",                         "/sys/class/hwmon"         },
+			{ "/tmp/../../../../tmp/common/.//..////../tmp/common/.",                           "/tmp/common/"             },
+			{ "/tmp/../../../../tmp/common/.//..////../tmp/common/./",                          "/tmp/common/"             },
+			{ "/tmp/symlink/../symlink/../..//usr/../..//home/user/data/../../..//example.txt", "/example.txt"             },
+			{ "/usr//local/bin///scripts/../../../../../usr//bin/example/../../../example.txt", "/example.txt"             },
+			{ "/var/run/././temp/../cache/../../log/../instances///./.././data/../example.txt", "/var/example.txt"         },
+			{ "does/not//////////exist////at////all",                                           "does/not/exist/at/all"    },
+			{ "does/not//not/...///.//.///exist/./..//at////all",                               "does/not/not/.../at/all"  },
+
+			{ ".",                        "."              },
+			{ "..",                       ".."             },
+			{ "../.../../..",             "../.."          },
+			{ "../.../../../",            "../../"         },
+			{ "../../",                   "../../"         },
+			{ "../../foo/bar",            "../../foo/bar"  },
+			{ "../../foo/bar/",           "../../foo/bar/" },
+			{ "../../foo/bar/..",         "../../foo/"     },
+			{ "../../foo/bar/../..",      "../../"         },
+			{ "../../foo/bar/../../..",   "../../.."       },
+			{ "../../foo/bar/./././///",  "../../foo/bar/" },
+			{ "..//",                     "../"            },
+			{ "../foo",                   "../foo"         },
+			{ "../foo/",                  "../foo/"        },
+			{ "../foo/..",                "../"            },
+			{ "../foo/../../bar",         "../../bar"      },
+			{ "../foo/bar",               "../foo/bar"     },
+			{ "../쿿/퀀/𘚟/../■",         "../쿿/퀀/■"     },
+			{ "./",                       "."              },
+			{ "././/./",                  "."              },
+			{ ".//",                      "."              },
+			{ ".////./.",                 "."              },
+			{ "./foo",                    "foo"            },
+			{ "./foo/./bar",              "foo/bar"        },
+			{ "/",                        "/"              },
+			{ "/.",                       "/"              },
+			{ "/..",                      "/"              },
+			{ "/...",                     "/..."           },
+			{ "/../..",                   "/"              },
+			{ "/../../",                  "/"              },
+			{ "/..//",                    "/"              },
+			{ "/../test",                 "/test"          },
+			{ "/./",                      "/"              },
+			{ "/.//./",                   "/"              },
+			{ "//",                       "//"             },
+			{ "//.",                      "//"             },
+			{ "//..",                     "//"             },
+			{ "//../../",                 "//"             },
+			{ "//./foo/./bar",            "//foo/bar"      },
+			{ "///",                      "/"              },
+			{ "///////",                  "/"              },
+			{ "//foo/bar",                "//foo/bar"      },
+			{ "/foo/../../bar",           "/bar"           },
+			{ "/foo/bar",                 "/foo/bar"       },
+			{ "/foo/bar/",                "/foo/bar/"      },
+			{ "/foo/bar/..",              "/foo/"          },
+			{ "/foo/bar/../..",           "/"              },
+			{ "/foo/bar/../../..",        "/"              },
+			{ "/foo/bar/./././///",       "/foo/bar/"      },
+			{ "/path///////to/////file",  "/path/to/file"  },
+			{ "/path//to///file",         "/path/to/file"  },
+			{ "/proc/sys",                "/proc/sys"      },
+			{ "/test/../path",            "/path"          },
+			{ "/test/./path/",            "/test/path/"    },
+			{ "/test/path/../../..",      "/"              },
+			{ "/test/path/../../../..",   "/"              },
+			{ "/쿿/퀀/𘚟/../■",           "/쿿/퀀/■"       },
+			{ "/쿿/퀀/𘚟/■",              "/쿿/퀀/𘚟/■"    },
+			{ "foo/..",                   "."              },
+			{ "foo/../../bar",            "../bar"         },
+			{ "foo/../bar",               "bar"            },
+			{ "foo/bar",                  "foo/bar"        },
+			{ "foo/bar/",                 "foo/bar/"       },
+			{ "foo/bar/.",                "foo/bar/"       },
+			{ "foo/bar/..",               "foo/"           },
+			{ "foo/bar/../..",            "."              },
+			{ "foo/bar/../../",           "."              },
+			{ "foo/bar/../../..",         ".."             },
+			{ "foo/bar/../../../..",      "../.."          },
+			{ "foo/bar/../../tee/bar",    "tee/bar"        },
+			{ "foo/bar/../../tee/bar/..", "tee/"           },
+			{ "foo/bar/./././///",        "foo/bar/"       },
+			{ "path//to///file",          "path/to/file"   },
+			{ "쿿/퀀/𘚟/■",               "쿿/퀀/𘚟/■"     },
+		};
+
+		(void)BifrostTestNormalizePath(ArrBuf, BIFROST_ARRAY_SIZE(ArrBuf), &StdOut);
+	};
 
 	free(StdErr.StrBuf);
 	free(StdOut.StrBuf);
