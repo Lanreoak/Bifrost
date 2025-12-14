@@ -64,7 +64,7 @@ int BifrostFwriteAll(const char *Buffer, size_t BufLen, FILE *FilePtr, int Flag)
 	while (1) {
 		size_t WriteLen = fwrite(Buffer, sizeof(char), BufLen, FilePtr);
 
-		if (WriteLen > 0) {
+		if (WriteLen > 0 && WriteLen != BufLen) {
 			Buffer += WriteLen;
 			BufLen -= WriteLen;
 			continue;
