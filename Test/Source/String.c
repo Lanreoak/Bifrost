@@ -1,0 +1,110 @@
+//+=============================================================================================================+
+//| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
+//+=============================================================================================================+
+//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//+=============================================================================================================+
+//| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
+//| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
+//| or (at your option) any later version.                                                                      |
+//|                                                                                                             |
+//| This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even      |
+//| the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public     |
+//| License for more details.                                                                                   |
+//|                                                                                                             |
+//| You should have received a copy of the GNU General Public License along with this program. If not, see      |
+//| <https://www.gnu.org/licenses/>.                                                                            |
+//+=============================================================================================================+
+
+#include <Bifrost.h>
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int BifrostTestAppendString__(const struct BifrostString *String, int RetVal, const char *ExpStr, size_t ExpLen, size_t ExpCap, int ExpRet) {
+	if (RetVal != ExpRet) {
+		(void)fprintf(
+			stderr,
+			"\n[-] TEST FAILED: '%s'\n"
+			"+===============================================================================================================+\n"
+			"| Expected Result.                                                                                              |\n"
+			"+===============================================================================================================+\n"
+			"ErrNum: '%03d', Description: '%s'\n"
+			"+===============================================================================================================+\n"
+			"| Actual Result.                                                                                                |\n"
+			"+===============================================================================================================+\n"
+			"ErrNum: '%03d', Description: '%s'\n\n",
+			ExpStr, -ExpRet, BifrostStrError(-ExpRet), -RetVal, BifrostStrError(-RetVal)
+		);
+		return -1;
+	}
+
+	if (strcmp(String->StrPtr, ExpStr) != 0 || String->StrLen != ExpLen || String->StrCap != ExpCap) {
+		(void)fprintf(
+			stderr,
+			"\n[-] TEST FAILED: '%s'\n"
+			"+===============================================================================================================+\n"
+			"| Expected Result.                                                                                              |\n"
+			"+===============================================================================================================+\n"
+			"StrLen: '%zu', StrCap: '%zu', StrPtr: '%s'\n"
+			"+===============================================================================================================+\n"
+			"| Actual Result.                                                                                                |\n"
+			"+===============================================================================================================+\n"
+			"StrLen: '%zu', StrCap: '%zu', StrPtr: '%s'\n\n",
+			ExpStr, ExpLen, ExpCap, ExpStr, String->StrLen, String->StrCap, String->StrPtr
+		);
+		return -1;
+	}
+
+	(void)fprintf(stderr, "[+] TEST PASSED: StrLen: '%zu', StrCap: '%zu', StrPtr: '%s'\n", String->StrLen, String->StrCap, String->StrPtr);
+	return 0;
+}
+
+int main(void) {
+	(void)fprintf(
+		stderr,
+		"\n"
+		"+===============================================================================================================+\n"
+		"| Running BifrostAppendString() tests.                                                                          |\n"
+		"+===============================================================================================================+\n"
+	);
+
+	struct TestArgs {
+		const char *Format;
+		const char *ExpStr;
+		size_t ExpLen;
+	};
+
+	struct BifrostString String = { 0 };
+	{
+		struct TestArgs TestArgs = {
+			.Format = "TestStr: '%s', TestInt: '%zu'\n",
+			.ExpStr = "TestStr: '0;38;2;71;128;97', TestInt: '232323'\n",
+			.ExpLen = strlen(TestArgs.ExpStr),
+		};
+
+		(void)BifrostTestAppendString__(&String, BifrostAppendString(&String, TestArgs.Format, "0;38;2;71;128;97", 232323), TestArgs.ExpStr, TestArgs.ExpLen, TestArgs.ExpLen + 1, 0);
+	};
+	{
+		struct TestArgs TestArgs = {
+			.Format = "Testing 124, TestStr: '%s', TestInt: '%zu'\n",
+			.ExpStr = "TestStr: '0;38;2;71;128;97', TestInt: '232323'\nTesting 124, TestStr: '0;38;2;71;128;97', TestInt: '232323'\n",
+			.ExpLen = strlen(TestArgs.ExpStr),
+		};
+
+		(void)BifrostTestAppendString__(&String, BifrostAppendString(&String, TestArgs.Format, "0;38;2;71;128;97", 232323), TestArgs.ExpStr, TestArgs.ExpLen, TestArgs.ExpLen + 1, 0);
+	};
+	{
+		String.StrLen = 0;
+
+		struct TestArgs TestArgs = {
+			.Format = "Testing 124, TestStr: '%s', TestInt: '%zu'\n",
+			.ExpStr = "Testing 124, TestStr: '0;38;2;71;128;97', TestInt: '232323'\n",
+			.ExpLen = strlen(TestArgs.ExpStr),
+		};
+
+		(void)BifrostTestAppendString__(&String, BifrostAppendString(&String, TestArgs.Format, "0;38;2;71;128;97", 232323), TestArgs.ExpStr, TestArgs.ExpLen, 108, 0);
+	};
+
+	free(String.StrPtr);
+	return EXIT_SUCCESS;
+}
