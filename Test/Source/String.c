@@ -20,7 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int BifrostTestAppendString__(const struct BifrostString *String, int RetVal, const char *ExpStr, size_t ExpLen, size_t ExpCap, int ExpRet) {
+static int BifrostTestStringConcat__(const struct BifrostString *String, int RetVal, const char *ExpStr, size_t ExpLen, size_t ExpCap, int ExpRet) {
 	if (RetVal != ExpRet) {
 		(void)fprintf(
 			stderr,
@@ -64,45 +64,52 @@ int main(void) {
 		stderr,
 		"\n"
 		"+===============================================================================================================+\n"
-		"| Running BifrostAppendString() tests.                                                                          |\n"
+		"| Running BifrostStringConcat() tests.                                                                          |\n"
 		"+===============================================================================================================+\n"
 	);
 
 	struct TestArgs {
-		const char *Format;
 		const char *ExpStr;
 		size_t ExpLen;
+		size_t ExpCap;
+		int RetVal;
+		int ExpRet;
 	};
 
 	struct BifrostString String = { 0 };
+
 	{
 		struct TestArgs TestArgs = {
-			.Format = "TestStr: '%s', TestInt: '%zu'\n",
-			.ExpStr = "TestStr: '0;38;2;71;128;97', TestInt: '232323'\n",
+			.ExpStr = "TestStr: '0;38;2;71;128;97', TestInt: '232323'",
 			.ExpLen = strlen(TestArgs.ExpStr),
+			.ExpCap = TestArgs.ExpLen + 1,
+			.RetVal = BifrostStringConcat(&String, 0, "TestStr: '%s', TestInt: '%zu'", "0;38;2;71;128;97", (size_t)232323),
+			.ExpRet = 0,
 		};
 
-		(void)BifrostTestAppendString__(&String, BifrostAppendString(&String, TestArgs.Format, "0;38;2;71;128;97", 232323), TestArgs.ExpStr, TestArgs.ExpLen, TestArgs.ExpLen + 1, 0);
+		(void)BifrostTestStringConcat__(&String, TestArgs.RetVal, TestArgs.ExpStr, TestArgs.ExpLen, TestArgs.ExpCap, TestArgs.ExpRet);
 	};
 	{
 		struct TestArgs TestArgs = {
-			.Format = "Testing 124, TestStr: '%s', TestInt: '%zu'\n",
-			.ExpStr = "TestStr: '0;38;2;71;128;97', TestInt: '232323'\nTesting 124, TestStr: '0;38;2;71;128;97', TestInt: '232323'\n",
+			.ExpStr = "TestStr: '0;38;2;71;128;97', TestInt: '232323' Testing 124, TestStr: '0;38;2;71;128;97', TestInt: '232323'",
 			.ExpLen = strlen(TestArgs.ExpStr),
+			.ExpCap = TestArgs.ExpLen + 1,
+			.RetVal = BifrostStringConcat(&String, 0, " Testing 124, TestStr: '%s', TestInt: '%d'", "0;38;2;71;128;97", 232323),
+			.ExpRet = 0,
 		};
 
-		(void)BifrostTestAppendString__(&String, BifrostAppendString(&String, TestArgs.Format, "0;38;2;71;128;97", 232323), TestArgs.ExpStr, TestArgs.ExpLen, TestArgs.ExpLen + 1, 0);
+		(void)BifrostTestStringConcat__(&String, TestArgs.RetVal, TestArgs.ExpStr, TestArgs.ExpLen, TestArgs.ExpCap, TestArgs.ExpRet);
 	};
 	{
-		String.StrLen = 0;
-
 		struct TestArgs TestArgs = {
-			.Format = "Testing 124, TestStr: '%s', TestInt: '%zu'\n",
-			.ExpStr = "Testing 124, TestStr: '0;38;2;71;128;97', TestInt: '232323'\n",
+			.ExpStr = "Testing 124, TestStr: '0;38;2;71;128;97', TestInt: '232323'\r\r",
 			.ExpLen = strlen(TestArgs.ExpStr),
+			.ExpCap = String.StrCap,
+			.RetVal = BifrostStringConcat(&String, BIFROST_STRING_ZERO_LENGTH, "Testing 124, TestStr: '%s', TestInt: '%d'\r\r", "0;38;2;71;128;97", 232323),
+			.ExpRet = 0,
 		};
 
-		(void)BifrostTestAppendString__(&String, BifrostAppendString(&String, TestArgs.Format, "0;38;2;71;128;97", 232323), TestArgs.ExpStr, TestArgs.ExpLen, 108, 0);
+		(void)BifrostTestStringConcat__(&String, TestArgs.RetVal, TestArgs.ExpStr, TestArgs.ExpLen, TestArgs.ExpCap, TestArgs.ExpRet);
 	};
 
 	free(String.StrPtr);

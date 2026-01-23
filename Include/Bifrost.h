@@ -116,6 +116,16 @@
 #endif
 
 //+=============================================================================================================+
+//| Flags used for BifrostString operations.                                                                    |
+//+=============================================================================================================+
+#if !defined(BIFROST_STRING_ZERO_LENGTH)
+	//+=====================================================================================================+
+	//| Set the StrLen field of the BifrostString structure to 0 before appending the provided string.      |
+	//+=====================================================================================================+
+	#define BIFROST_STRING_ZERO_LENGTH (0x100)
+#endif
+
+//+=============================================================================================================+
 //| Retrieve the number of elements in a specified array.                                                       |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
@@ -328,9 +338,9 @@ int BifrostRead(char **StrPtr, size_t *StrLen, size_t *StrCap, size_t Length, in
 //| Refer to Source/String.c.                                                                                   |
 //+=============================================================================================================+
 #if defined(__MINGW_PRINTF_FORMAT)
-	int BifrostAppendString(struct BifrostString *String, const char *Format, ...) __attribute__ ((format (__MINGW_PRINTF_FORMAT, 2, 3)));
+	int BifrostStringConcat(struct BifrostString *String, int Flag, const char *Format, ...) __attribute__ ((format (__MINGW_PRINTF_FORMAT, 3, 4)));
 #else
-	int BifrostAppendString(struct BifrostString *String, const char *Format, ...) __attribute__ ((format (printf, 2, 3)));
+	int BifrostStringConcat(struct BifrostString *String, int Flag, const char *Format, ...) __attribute__ ((format (printf, 3, 4)));
 #endif
 
 //+=============================================================================================================+
