@@ -46,6 +46,15 @@
 #endif
 
 //+=============================================================================================================+
+//| Compiler attribute to enable format string checks for printf like functions.                                |
+//+=============================================================================================================+
+#if defined(__MINGW_PRINTF_FORMAT)
+	#define BIFROST_PRINT_ATTRIBUTE__(FormatIndex__, VarIndex__) __attribute__((format (__MINGW_PRINTF_FORMAT, FormatIndex__, VarIndex__)))
+#else
+	#define BIFROST_PRINT_ATTRIBUTE__(FormatIndex__, VarIndex__) __attribute__((format (printf, FormatIndex__, VarIndex__)))
+#endif
+
+//+=============================================================================================================+
 //| Flags for pipe IO operations.                                                                               |
 //+=============================================================================================================+
 #if !defined(BIFROST_PIPE_RD_END)
@@ -337,11 +346,7 @@ int BifrostRead(char **StrPtr, size_t *StrLen, size_t *StrCap, size_t Length, in
 //+=============================================================================================================+
 //| Refer to Source/String.c.                                                                                   |
 //+=============================================================================================================+
-#if defined(__MINGW_PRINTF_FORMAT)
-	int BifrostStringConcat(struct BifrostString *String, int Flag, const char *Format, ...) __attribute__ ((format (__MINGW_PRINTF_FORMAT, 3, 4)));
-#else
-	int BifrostStringConcat(struct BifrostString *String, int Flag, const char *Format, ...) __attribute__ ((format (printf, 3, 4)));
-#endif
+int BifrostStringConcat(struct BifrostString *String, int Flag, const char *Format, ...) BIFROST_PRINT_ATTRIBUTE__(3, 4);
 
 //+=============================================================================================================+
 //| Writes the contents of the provided buffer into the open FILE until StrLen bytes have been written or       |
