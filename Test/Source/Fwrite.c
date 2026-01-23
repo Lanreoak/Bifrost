@@ -20,7 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define TEST_FILE_NAME ("test_fwrite_gitignore")
+#define TEST_FILE_NAME ("GitIgnore")
 
 static const char GitIgnore[] = {
 	"#+==============================================================================================================+\n"
@@ -31,9 +31,8 @@ static const char GitIgnore[] = {
 	"#+==============================================================================================================+\n"
 	"#| Build artifacts.                                                                                             |\n"
 	"#+==============================================================================================================+\n"
-	"bin/\n"
-	"build.sh\n"
-	"build/\n"
+	"Bin/\n"
+	"Build/\n"
 };
 
 static int BifrostTestFwrite__(struct BifrostString *Source, const char *StrPtr, size_t StrLen, FILE *FilePtr, int ExpRet, int Flag) {
