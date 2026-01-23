@@ -69,6 +69,5 @@ int BifrostAppendString(struct BifrostString *String, const char *Format, ...) {
 		return -errno;
 	}
 
-	String->StrLen += (size_t)ReqLen;
-	return 0;
+	return (String->StrPtr[(String->StrLen += (size_t)ReqLen)] = '\0');
 }
