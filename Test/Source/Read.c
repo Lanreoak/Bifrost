@@ -33,9 +33,8 @@ static const char GitIgnore[] = {
 	"#+==============================================================================================================+\n"
 	"#| Build artifacts.                                                                                             |\n"
 	"#+==============================================================================================================+\n"
-	"bin/\n"
-	"build.sh\n"
-	"build/\n"
+	"Bin/\n"
+	"Build/\n"
 };
 
 static int BifrostTestRead__(struct BifrostString *Source, size_t Length, int FileNo, size_t ExpLen, size_t ExpCap, int ExpRet, int Flag) {
@@ -148,18 +147,108 @@ int main(void) {
 		return EXIT_FAILURE;
 	}
 
+	size_t GitIgnoreLen = strlen(GitIgnore);
+
 	struct TestArgs TestArgs[] = {
-		{ .ExpLen = 20,   .ExpCap = 21,   .Length = 20, .ExpRet = 0, .ResetStream = 0, .ResetStrLen = 0, .Flag = BIFROST_IO_SIZEHINT | BIFROST_IO_NULLBYTE },
-		{ .ExpLen = 20,   .ExpCap = 21,   .Length = 20, .ExpRet = 0, .ResetStream = 0, .ResetStrLen = 1, .Flag = BIFROST_IO_SIZEHINT },
-		{ .ExpLen = 20,   .ExpCap = 21,   .Length = 20, .ExpRet = 0, .ResetStream = 0, .ResetStrLen = 1, .Flag = BIFROST_IO_NULLBYTE },
-		{ .ExpLen = 30,   .ExpCap = 31,   .Length = 10, .ExpRet = 0, .ResetStream = 0, .ResetStrLen = 0, .Flag = BIFROST_IO_NULLBYTE },
-		{ .ExpLen = 10,   .ExpCap = 31,   .Length = 10, .ExpRet = 0, .ResetStream = 1, .ResetStrLen = 1, .Flag = BIFROST_IO_SIZEHINT | BIFROST_IO_NULLBYTE },
-		{ .ExpLen = 719,  .ExpCap = 720,  .Length = 0,  .ExpRet = 0, .ResetStream = 1, .ResetStrLen = 1, .Flag = BIFROST_IO_SIZEHINT | BIFROST_IO_NULLBYTE },
-		{ .ExpLen = 719,  .ExpCap = 720,  .Length = 0,  .ExpRet = 0, .ResetStream = 0, .ResetStrLen = 0, .Flag = BIFROST_IO_NULLBYTE },
-		{ .ExpLen = 719,  .ExpCap = 1439, .Length = 0,  .ExpRet = 0, .ResetStream = 0, .ResetStrLen = 0, .Flag = BIFROST_IO_SIZEHINT | BIFROST_IO_NULLBYTE },
-		{ .ExpLen = 1438, .ExpCap = 1439, .Length = 0,  .ExpRet = 0, .ResetStream = 1, .ResetStrLen = 0, .Flag = BIFROST_IO_SIZEHINT | BIFROST_IO_NULLBYTE },
-		{ .ExpLen = 719,  .ExpCap = 1439, .Length = 0,  .ExpRet = 0, .ResetStream = 1, .ResetStrLen = 1, .Flag = BIFROST_IO_SIZEHINT | BIFROST_IO_NULLBYTE },
-		{ .ExpLen = 719,  .ExpCap = 1439, .Length = 0,  .ExpRet = 0, .ResetStream = 1, .ResetStrLen = 1, .Flag = 0 },
+		{
+			.ExpLen = 20,
+			.ExpCap = 21,
+			.Length = 20,
+			.ExpRet = 0,
+			.ResetStream = 0,
+			.ResetStrLen = 0,
+			.Flag = BIFROST_IO_SIZEHINT | BIFROST_IO_NULLBYTE
+		},
+		{
+			.ExpLen = 20,
+			.ExpCap = 21,
+			.Length = 20,
+			.ExpRet = 0,
+			.ResetStream = 0,
+			.ResetStrLen = 1,
+			.Flag = BIFROST_IO_SIZEHINT
+		},
+		{
+			.ExpLen = 20,
+			.ExpCap = 21,
+			.Length = 20,
+			.ExpRet = 0,
+			.ResetStream = 0,
+			.ResetStrLen = 1,
+			.Flag = BIFROST_IO_NULLBYTE
+		},
+		{
+			.ExpLen = 30,
+			.ExpCap = 31,
+			.Length = 10,
+			.ExpRet = 0,
+			.ResetStream = 0,
+			.ResetStrLen = 0,
+			.Flag = BIFROST_IO_NULLBYTE
+		},
+		{
+			.ExpLen = 10,
+			.ExpCap = 31,
+			.Length = 10,
+			.ExpRet = 0,
+			.ResetStream = 1,
+			.ResetStrLen = 1,
+			.Flag = BIFROST_IO_SIZEHINT | BIFROST_IO_NULLBYTE
+		},
+		{
+			.ExpLen = GitIgnoreLen,
+			.ExpCap = GitIgnoreLen + 1,
+			.Length = 0,
+			.ExpRet = 0,
+			.ResetStream = 1,
+			.ResetStrLen = 1,
+			.Flag = BIFROST_IO_SIZEHINT | BIFROST_IO_NULLBYTE
+		},
+		{
+			.ExpLen = GitIgnoreLen,
+			.ExpCap = GitIgnoreLen + 1,
+			.Length = 0,
+			.ExpRet = 0,
+			.ResetStream = 0,
+			.ResetStrLen = 0,
+			.Flag = BIFROST_IO_NULLBYTE
+		},
+		{
+			.ExpLen = GitIgnoreLen,
+			.ExpCap = (GitIgnoreLen * 2) + 1,
+			.Length = 0,
+			.ExpRet = 0,
+			.ResetStream = 0,
+			.ResetStrLen = 0,
+			.Flag = BIFROST_IO_SIZEHINT | BIFROST_IO_NULLBYTE
+		},
+		{
+			.ExpLen = GitIgnoreLen * 2,
+			.ExpCap = (GitIgnoreLen * 2) + 1,
+			.Length = 0,
+			.ExpRet = 0,
+			.ResetStream = 1,
+			.ResetStrLen = 0,
+			.Flag = BIFROST_IO_SIZEHINT | BIFROST_IO_NULLBYTE
+		},
+		{
+			.ExpLen = GitIgnoreLen,
+			.ExpCap = (GitIgnoreLen * 2) + 1,
+			.Length = 0,
+			.ExpRet = 0,
+			.ResetStream = 1,
+			.ResetStrLen = 1,
+			.Flag = BIFROST_IO_SIZEHINT | BIFROST_IO_NULLBYTE
+		},
+		{
+			.ExpLen = GitIgnoreLen,
+			.ExpCap = (GitIgnoreLen * 2) + 1,
+			.Length = 0,
+			.ExpRet = 0,
+			.ResetStream = 1,
+			.ResetStrLen = 1,
+			.Flag = 0
+		},
 	};
 
 	for (size_t Index = 0; Index < BIFROST_ARRAY_SIZE(TestArgs); Index += 1) {
