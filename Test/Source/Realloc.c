@@ -111,14 +111,14 @@ int main(void) {
 		.StrCap = String.StrLen + 1,
 	};
 
-	BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(Array.ArrPtr[0]), 1024, 0, 0);
+	BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), 1024, 0, 0);
 	{
 		Array.ArrPtr[0] = Array.ArrPtr[1023] = String;
 
 		// Test zeroing only the newly allocated range.
-		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(Array.ArrPtr[0]), 1024 * 2, 0, BIFROST_MEM_ZERO_RANGE);
+		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), 1024 * 2, 0, BIFROST_MEM_ZERO_RANGE);
 		{
-			if (memcmp(&Array.ArrPtr[0], &String, sizeof(Array.ArrPtr[0])) != 0 || memcmp(&Array.ArrPtr[1023], &String, sizeof(Array.ArrPtr[0])) != 0) {
+			if (memcmp(&Array.ArrPtr[0], &String, sizeof(*Array.ArrPtr)) != 0 || memcmp(&Array.ArrPtr[1023], &String, sizeof(*Array.ArrPtr)) != 0) {
 				fprintf(stderr, "\n[-] TEST FAILED: Fatal error detected in '%s', Line: '%d'\n", __FILE__, __LINE__);
 				abort();
 			}
@@ -126,9 +126,9 @@ int main(void) {
 
 		// Test zeroing the entire block.
 		Array.ArrCap = 0;
-		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(Array.ArrPtr[0]), 1024 * 2, 0, BIFROST_MEM_ZERO_RANGE);
+		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), 1024 * 2, 0, BIFROST_MEM_ZERO_RANGE);
 		{
-			if (memcmp(&Array.ArrPtr[0], &String, sizeof(Array.ArrPtr[0])) == 0 || memcmp(&Array.ArrPtr[1023], &String, sizeof(Array.ArrPtr[0])) == 0) {
+			if (memcmp(&Array.ArrPtr[0], &String, sizeof(*Array.ArrPtr)) == 0 || memcmp(&Array.ArrPtr[1023], &String, sizeof(*Array.ArrPtr)) == 0) {
 				fprintf(stderr, "\n[-] TEST FAILED: Fatal error detected in '%s', Line: '%d'\n", __FILE__, __LINE__);
 				abort();
 			}
@@ -138,18 +138,18 @@ int main(void) {
 	Array.ArrPtr[0] = Array.ArrPtr[1023] = String;
 	{
 		// Test failure when Array.ArrCap == NewCap.
-		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(Array.ArrPtr[0]), 1024 * 2, -EINVAL, BIFROST_MEM_ZERO_RANGE);
+		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), 1024 * 2, -EINVAL, BIFROST_MEM_ZERO_RANGE);
 
 		// Test failure when Array.ArrCap < NewCap.
-		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(Array.ArrPtr[0]), 1024, -EINVAL, BIFROST_MEM_ZERO_RANGE);
+		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), 1024, -EINVAL, BIFROST_MEM_ZERO_RANGE);
 
 		// Test failure when NewCap >= PTRDIFF_MAX.
-		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(Array.ArrPtr[0]), PTRDIFF_MAX, -EINVAL, BIFROST_MEM_ZERO_RANGE);
+		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), PTRDIFF_MAX, -EINVAL, BIFROST_MEM_ZERO_RANGE);
 
 		// Test failure when (NewCap * Offset) >= PTRDIFF_MAX.
-		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(Array.ArrPtr[0]), PTRDIFF_MAX / 8, -ERANGE, BIFROST_MEM_ZERO_RANGE);
+		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), PTRDIFF_MAX / 8, -ERANGE, BIFROST_MEM_ZERO_RANGE);
 
-		if (memcmp(&Array.ArrPtr[0], &String, sizeof(Array.ArrPtr[0])) != 0 || memcmp(&Array.ArrPtr[1023], &String, sizeof(Array.ArrPtr[0])) != 0) {
+		if (memcmp(&Array.ArrPtr[0], &String, sizeof(*Array.ArrPtr)) != 0 || memcmp(&Array.ArrPtr[1023], &String, sizeof(*Array.ArrPtr)) != 0) {
 			fprintf(stderr, "\n[-] TEST FAILED: Fatal error detected in '%s', Line: '%d'\n", __FILE__, __LINE__);
 			abort();
 		}

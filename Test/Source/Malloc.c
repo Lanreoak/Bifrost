@@ -102,32 +102,32 @@ int main(void) {
 
 	struct BifrostString String = { 0 };
 	{
-		BifrostTestMalloc__((void **)&String.StrPtr, &String.StrCap, sizeof(String.StrPtr[0]), 1024 * 1024 * 5, 0, 0);
+		BifrostTestMalloc__((void **)&String.StrPtr, &String.StrCap, sizeof(*String.StrPtr), 1024 * 1024 * 5, 0, 0);
 		free(String.StrPtr);
 
-		BifrostTestMalloc__((void **)&String.StrPtr, &String.StrCap, sizeof(String.StrPtr[0]), 1024, 0, BIFROST_MEM_ZERO_RANGE);
+		BifrostTestMalloc__((void **)&String.StrPtr, &String.StrCap, sizeof(*String.StrPtr), 1024, 0, BIFROST_MEM_ZERO_RANGE);
 		free(String.StrPtr);
 
 		// Test failure when NewCap >= PTRDIFF_MAX.
-		BifrostTestMalloc__((void **)&String.StrPtr, &String.StrCap, sizeof(String.StrPtr[0]), PTRDIFF_MAX, -EINVAL, 0);
+		BifrostTestMalloc__((void **)&String.StrPtr, &String.StrCap, sizeof(*String.StrPtr), PTRDIFF_MAX, -EINVAL, 0);
 
 		// Test failure when (NewCap * Offset) >= PTRDIFF_MAX.
-		BifrostTestMalloc__((void **)&String.StrPtr, &String.StrCap, sizeof(String.StrPtr[0]), PTRDIFF_MAX / 8, -ENOMEM, 0);
+		BifrostTestMalloc__((void **)&String.StrPtr, &String.StrCap, sizeof(*String.StrPtr), PTRDIFF_MAX / 8, -ENOMEM, 0);
 	};
 
 	struct Array { struct BifrostString *ArrPtr; size_t ArrCap; } Array = { 0 };
 	{
-		BifrostTestMalloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(Array.ArrPtr[0]), 1024 * 4, 0, BIFROST_MEM_ZERO_RANGE);
+		BifrostTestMalloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), 1024 * 4, 0, BIFROST_MEM_ZERO_RANGE);
 		free(Array.ArrPtr);
 
-		BifrostTestMalloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(Array.ArrPtr[0]), 1024 * 2, 0, 0);
+		BifrostTestMalloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), 1024 * 2, 0, 0);
 		free(Array.ArrPtr);
 
 		// Test failure when NewCap >= PTRDIFF_MAX.
-		BifrostTestMalloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(Array.ArrPtr[0]), PTRDIFF_MAX, -EINVAL, 0);
+		BifrostTestMalloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), PTRDIFF_MAX, -EINVAL, 0);
 
 		// Test failure when (NewCap * Offset) >= PTRDIFF_MAX.
-		BifrostTestMalloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(Array.ArrPtr[0]), PTRDIFF_MAX / 8, -ERANGE, BIFROST_MEM_ZERO_RANGE);
+		BifrostTestMalloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), PTRDIFF_MAX / 8, -ERANGE, BIFROST_MEM_ZERO_RANGE);
 	};
 
 	return EXIT_SUCCESS;
