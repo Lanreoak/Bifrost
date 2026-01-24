@@ -42,17 +42,23 @@
 //| * Both BufCap and (BufCap * Offset) must be < than PTRDIFF_MAX.                                             |
 //| * Per the requirements of free(), Buffer must have been allocated by a previous call to malloc().           |
 //+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function has no return value.                                                                          |
+//+=============================================================================================================+
 void BifrostFree(void **Buffer, size_t BufCap, size_t Offset, int Flag) {
-	if (*Buffer != NULL) {
-		if ((Flag & BIFROST_MEM_ZERO_RANGE) == BIFROST_MEM_ZERO_RANGE) {
-			(void)BifrostMemSet(*Buffer, 0, BufCap * Offset);
-		}
+	if (*Buffer == NULL) {
+		return;
+	}
 
-		free(*Buffer);
+	if ((Flag & BIFROST_MEM_ZERO_RANGE) == BIFROST_MEM_ZERO_RANGE) {
+		(void)BifrostMemSet(*Buffer, 0, BufCap * Offset);
+	}
 
-		if ((Flag & BIFROST_MEM_NULL_AFTER) == BIFROST_MEM_NULL_AFTER) {
-			*Buffer = NULL;
-		}
+	free(*Buffer);
+
+	if ((Flag & BIFROST_MEM_NULL_AFTER) == BIFROST_MEM_NULL_AFTER) {
+		*Buffer = NULL;
 	}
 }
 
