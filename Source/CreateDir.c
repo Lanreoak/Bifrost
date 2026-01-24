@@ -133,7 +133,7 @@ static int BifrostMkdir__(const char *PathBuf, unsigned int Mode, int Flag) {
 //+=============================================================================================================+
 static int BifrostExitCreateDir__(struct BifrostString ToCreate, int RetVal) {
 	if (ToCreate.StrCap > BIFROST_BUFFER_SIZE) {
-		free(ToCreate.StrPtr);
+		BifrostFree((void **)&ToCreate.StrPtr, ToCreate.StrCap, sizeof(*ToCreate.StrPtr), BIFROST_MEM_ZERO_RANGE);
 	}
 
 	return RetVal;

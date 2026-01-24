@@ -112,6 +112,6 @@ int main(void) {
 		(void)BifrostTestStringConcat__(&String, TestArgs.RetVal, TestArgs.ExpStr, TestArgs.ExpLen, TestArgs.ExpCap, TestArgs.ExpRet);
 	};
 
-	free(String.StrPtr);
+	BifrostFree((void **)&String.StrPtr, String.StrCap, sizeof(*String.StrPtr), BIFROST_MEM_ZERO_RANGE);
 	return EXIT_SUCCESS;
 }

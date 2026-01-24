@@ -99,8 +99,8 @@ int main(void) {
 		);
 	#endif
 
-	free(Process.StdErr->StrPtr);
-	free(Process.StdOut->StrPtr);
+	BifrostFree((void **)&Process.StdErr->StrPtr, Process.StdErr->StrCap, sizeof(char), BIFROST_MEM_ZERO_RANGE | BIFROST_MEM_NULL_AFTER);
+	BifrostFree((void **)&Process.StdOut->StrPtr, Process.StdOut->StrCap, sizeof(char), BIFROST_MEM_ZERO_RANGE | BIFROST_MEM_NULL_AFTER);
 
 	return EXIT_SUCCESS;
 }

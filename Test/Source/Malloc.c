@@ -103,10 +103,14 @@ int main(void) {
 	struct BifrostString String = { 0 };
 	{
 		BifrostTestMalloc__((void **)&String.StrPtr, &String.StrCap, sizeof(*String.StrPtr), 1024 * 1024 * 5, 0, 0);
-		free(String.StrPtr);
+		{
+			BifrostFree((void **)&String.StrPtr, String.StrCap, sizeof(*String.StrPtr), BIFROST_MEM_NULL_AFTER);
+		};
 
 		BifrostTestMalloc__((void **)&String.StrPtr, &String.StrCap, sizeof(*String.StrPtr), 1024, 0, BIFROST_MEM_ZERO_RANGE);
-		free(String.StrPtr);
+		{
+			BifrostFree((void **)&String.StrPtr, String.StrCap, sizeof(*String.StrPtr), BIFROST_MEM_NULL_AFTER);
+		};
 
 		// Test failure when NewCap >= PTRDIFF_MAX.
 		BifrostTestMalloc__((void **)&String.StrPtr, &String.StrCap, sizeof(*String.StrPtr), PTRDIFF_MAX, -EINVAL, 0);
@@ -118,10 +122,14 @@ int main(void) {
 	struct Array { struct BifrostString *ArrPtr; size_t ArrCap; } Array = { 0 };
 	{
 		BifrostTestMalloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), 1024 * 4, 0, BIFROST_MEM_ZERO_RANGE);
-		free(Array.ArrPtr);
+		{
+			BifrostFree((void **)&Array.ArrPtr, Array.ArrCap, sizeof(*Array.ArrPtr), BIFROST_MEM_NULL_AFTER);
+		};
 
 		BifrostTestMalloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), 1024 * 2, 0, 0);
-		free(Array.ArrPtr);
+		{
+			BifrostFree((void **)&Array.ArrPtr, Array.ArrCap, sizeof(*Array.ArrPtr), BIFROST_MEM_NULL_AFTER);
+		};
 
 		// Test failure when NewCap >= PTRDIFF_MAX.
 		BifrostTestMalloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), PTRDIFF_MAX, -EINVAL, 0);

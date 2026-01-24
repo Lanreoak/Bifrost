@@ -1639,6 +1639,6 @@ int main(void) {
 		(void)BifrostTestNormalizePath__(&Source, Path, TestArgs[Index].Prefix, Exp, TestArgs[Index].ExpRet);
 	}
 
-	free(Source.StrPtr);
+	BifrostFree((void **)&Source.StrPtr, Source.StrCap, sizeof(*Source.StrPtr), BIFROST_MEM_ZERO_RANGE);
 	return EXIT_SUCCESS;
 }

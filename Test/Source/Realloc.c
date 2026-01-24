@@ -100,10 +100,7 @@ int main(void) {
 		"+===============================================================================================================+\n"
 	);
 
-	struct Array {
-		struct BifrostString *ArrPtr;
-		size_t ArrCap;
-	} Array = { 0 };
+	struct Array { struct BifrostString *ArrPtr; size_t ArrCap; } Array = { 0 };
 
 	struct BifrostString String = {
 		.StrPtr = (char []) { "I want to believe" },
@@ -155,6 +152,6 @@ int main(void) {
 		}
 	};
 
-	free(Array.ArrPtr);
+	BifrostFree((void **)&Array.ArrPtr, Array.ArrCap, sizeof(*Array.ArrPtr), 0);
 	return EXIT_SUCCESS;
 }

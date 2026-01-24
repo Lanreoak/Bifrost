@@ -243,7 +243,7 @@ static void BifrostProcessUncPrefix__(const char **PathBuf, size_t *PathLen, cha
 //+=============================================================================================================+
 static int BifrostExitNormalizePath__(struct BifrostString *Source, char **StrPtr, size_t *StrLen, size_t *Prefix, size_t PrefixLen, int RetVal) {
 	if (Source != NULL) {
-		free(Source->StrPtr);
+		BifrostFree((void **)&Source->StrPtr, Source->StrCap, sizeof(*Source->StrPtr), BIFROST_MEM_ZERO_RANGE);
 	}
 
 	if (*StrLen == 0) {

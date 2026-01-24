@@ -263,7 +263,7 @@ int main(void) {
 	}
 
 	(void)fclose(FilePtr);
-	free(Source.StrPtr);
+	BifrostFree((void **)&Source.StrPtr, Source.StrCap, sizeof(*Source.StrPtr), BIFROST_MEM_ZERO_RANGE);
 
 	return EXIT_SUCCESS;
 }
