@@ -22,6 +22,41 @@
 #include <string.h>
 
 //+=============================================================================================================+
+//| Frees / deallocates the memory referred to by Buffer.                                                       |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| * Buffer is the pointer to the pointer of the buffer to deallocate.                                         |
+//| * BufCap is the amount of memory allocated to Buffer.                                                       |
+//| * Flag                                                                                                      |
+//|   BIFROST_MEM_ZERO_RANGE                                                                                    |
+//|   Memset the memory range referred to by Buffer to 0 before deallocating it.                                |
+//|                                                                                                             |
+//|   BIFROST_MEM_NULL_AFTER                                                                                    |
+//|   Set the pointer to NULL after deallocating the memory it refers to.                                       |
+//+=============================================================================================================+
+//| PRECONDITIONS                                                                                               |
+//+=============================================================================================================+
+//| * Buffer must be a non-NULL pointer to a valid pointer.                                                     |
+//| * BufCap must be the total amount of memory allocated for Buffer.                                           |
+//| * Both BufCap and (BufCap * Offset) must be < than PTRDIFF_MAX.                                             |
+//| * Per the requirements of free(), Buffer must have been allocated by a previous call to malloc().           |
+//+=============================================================================================================+
+void BifrostFree(void **Buffer, size_t BufCap, size_t Offset, int Flag) {
+	if (*Buffer != NULL) {
+		if ((Flag & BIFROST_MEM_ZERO_RANGE) == BIFROST_MEM_ZERO_RANGE) {
+			(void)BifrostMemSet(*Buffer, 0, BufCap * Offset);
+		}
+
+		free(*Buffer);
+
+		if ((Flag & BIFROST_MEM_NULL_AFTER) == BIFROST_MEM_NULL_AFTER) {
+			*Buffer = NULL;
+		}
+	}
+}
+
+//+=============================================================================================================+
 //| Allocates memory for the provided buffer, handling integer overflows and updating the capacity on           |
 //| successful allocations.                                                                                     |
 //+=============================================================================================================+
@@ -65,10 +100,38 @@ int BifrostMalloc(void **Buffer, size_t *BufCap, size_t Offset, size_t NewCap, i
 	*BufCap = NewCap;
 
 	if ((Flag & BIFROST_MEM_ZERO_RANGE) == BIFROST_MEM_ZERO_RANGE) {
-		(void)memset((char *)(*Buffer), 0, NewSize);
+		(void)BifrostMemSet((char *)(*Buffer), 0, NewSize);
 	}
 
 	return 0;
+}
+
+//+=============================================================================================================+
+//| Securely fills the memory referred to by Buffer with the specified Constant byte.                           |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| * Buffer is the pointer to the memory to fill.                                                              |
+//| * Constant is the value to fill into Buffer.                                                                |
+//| * Length is the range / amount of memory to fill with Constant.                                             |
+//+=============================================================================================================+
+//| PRECONDITIONS                                                                                               |
+//+=============================================================================================================+
+//| * Buffer must be a non-NULL pointer.                                                                        |
+//| * Length must refer to a size within the range of memory allocated to Buffer.                               |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function returns a pointer to Buffer.                                                                  |
+//+=============================================================================================================+
+void *BifrostMemSet(void *Buffer, unsigned char Constant, size_t Length) {
+	volatile unsigned char *TmpPtr = (volatile unsigned char *)Buffer;
+
+	for (size_t Index = 0; Index < Length; Index += 1) {
+		TmpPtr[Index] = Constant;
+	}
+
+	return Buffer;
 }
 
 //+=============================================================================================================+
@@ -116,7 +179,7 @@ int BifrostRealloc(void **Buffer, size_t *BufCap, size_t Offset, size_t NewCap, 
 	};
 
 	if ((Flag & BIFROST_MEM_ZERO_RANGE) == BIFROST_MEM_ZERO_RANGE) {
-		(void)memset((char *)NewBuf + (*BufCap * Offset), 0, NewSize - (*BufCap * Offset));
+		(void)BifrostMemSet((char *)NewBuf + (*BufCap * Offset), 0, NewSize - (*BufCap * Offset));
 	}
 
 	*Buffer = NewBuf;
