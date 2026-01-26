@@ -370,7 +370,8 @@ int BifrostNormalizePath(const char *PathBuf, size_t PathLen, size_t *Prefix, ch
 			}
 
 			if (*StrLen == 0) {
-				ADD_PARENT_DIRECTORY: {
+				ADD_PARENT_DIRECTORY:
+				{
 					(*StrPtr)[*StrLen + 0] = (*StrPtr)[*StrLen + 1] = '.';
 					(*StrPtr)[*StrLen + 2] = BIFROST_PATH_SEPERATOR;
 					*StrLen += ((Cursor != PathLen) ? 3 : 2);
@@ -405,7 +406,8 @@ int BifrostNormalizePath(const char *PathBuf, size_t PathLen, size_t *Prefix, ch
 		(void)memcpy(*StrPtr + *StrLen, &PathBuf[Cursor - CompLen], (Cursor != PathLen) ? CompLen + 1 : CompLen);
 		*StrLen += ((Cursor != PathLen) ? CompLen + 1 : CompLen);
 
-		RESUME_PARSING: {
+		RESUME_PARSING:
+		{
 			CompLen = 0;
 			continue;
 		};
@@ -523,7 +525,8 @@ int BifrostNormalizePath(const char *PathBuf, size_t PathLen, size_t *Prefix, ch
 			}
 
 			if (*StrLen == 0) {
-				ADD_PARENT_DIRECTORY: {
+				ADD_PARENT_DIRECTORY:
+				{
 					(*StrPtr)[*StrLen + 0] = (*StrPtr)[*StrLen + 1] = '.';
 					(*StrPtr)[*StrLen + 2] = BIFROST_PATH_SEPERATOR;
 					*StrLen += ((Cursor != PathLen) ? 3 : 2);
@@ -558,7 +561,8 @@ int BifrostNormalizePath(const char *PathBuf, size_t PathLen, size_t *Prefix, ch
 		(void)memcpy(*StrPtr + *StrLen, &PathBuf[Cursor - CompLen], (Cursor != PathLen) ? CompLen + 1 : CompLen);
 		*StrLen += ((Cursor != PathLen) ? CompLen + 1 : CompLen);
 
-		RESUME_PARSING: {
+		RESUME_PARSING:
+		{
 			CompLen = 0;
 			continue;
 		};

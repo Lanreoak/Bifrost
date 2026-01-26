@@ -48,11 +48,13 @@ int BifrostMapError(unsigned int ErrNum) {
 
 int BifrostMapError(unsigned int ErrNum) {
 	switch (ErrNum) {
-		case 0: {
+		case 0:
+		{
 			return 0;
 		};
 
-		case ERROR_BAD_ENVIRONMENT: {
+		case ERROR_BAD_ENVIRONMENT:
+		{
 			return E2BIG;
 		};
 
@@ -63,7 +65,8 @@ int BifrostMapError(unsigned int ErrNum) {
 		case ERROR_LOCK_VIOLATION:
 		case ERROR_NETWORK_ACCESS_DENIED:
 		case ERROR_NOT_LOCKED:
-		case ERROR_SHARING_VIOLATION: {
+		case ERROR_SHARING_VIOLATION:
+		{
 			return EACCES;
 		};
 
@@ -73,13 +76,15 @@ int BifrostMapError(unsigned int ErrNum) {
 		case ERROR_PIPE_BUSY:
 		case ERROR_REDIR_PAUSED:
 		case ERROR_SHARING_PAUSED:
-		case ERROR_TOO_MANY_CMDS: {
+		case ERROR_TOO_MANY_CMDS:
+		{
 			return EAGAIN;
 		};
 
 		case ERROR_DIRECT_ACCESS_HANDLE:
 		case ERROR_INVALID_HANDLE:
-		case ERROR_INVALID_TARGET_HANDLE: {
+		case ERROR_INVALID_TARGET_HANDLE:
+		{
 			return EBADF;
 		};
 
@@ -87,23 +92,27 @@ int BifrostMapError(unsigned int ErrNum) {
 		case ERROR_NOT_READY:
 		case ERROR_OUT_OF_PAPER:
 		case ERROR_PRINTQ_FULL:
-		case ERROR_REM_NOT_LIST: {
+		case ERROR_REM_NOT_LIST:
+		{
 			return EBUSY;
 		};
 
 		case ERROR_CHILD_NOT_COMPLETE:
-		case ERROR_WAIT_NO_CHILDREN: {
+		case ERROR_WAIT_NO_CHILDREN:
+		{
 			return ECHILD;
 		};
 
 		case ERROR_ALREADY_ASSIGNED:
 		case ERROR_ALREADY_EXISTS:
 		case ERROR_DUP_NAME:
-		case ERROR_FILE_EXISTS: {
+		case ERROR_FILE_EXISTS:
+		{
 			return EEXIST;
 		};
 
-		case ERROR_DIR_NOT_EMPTY: {
+		case ERROR_DIR_NOT_EMPTY:
+		{
 			return ENOTEMPTY;
 		};
 
@@ -119,31 +128,37 @@ int BifrostMapError(unsigned int ErrNum) {
 		case ERROR_READ_FAULT:
 		case ERROR_TOO_MANY_SESS:
 		case ERROR_UNEXP_NET_ERR:
-		case ERROR_WRITE_FAULT: {
+		case ERROR_WRITE_FAULT:
+		{
 			return EIO;
 		};
 
 		case ERROR_NO_MORE_SEARCH_HANDLES:
-		case ERROR_TOO_MANY_OPEN_FILES: {
+		case ERROR_TOO_MANY_OPEN_FILES:
+		{
 			return EMFILE;
 		};
 
 		case ERROR_BUFFER_OVERFLOW:
-		case ERROR_FILENAME_EXCED_RANGE: {
+		case ERROR_FILENAME_EXCED_RANGE:
+		{
 			return ENAMETOOLONG;
 		};
 
 		case ERROR_SHARING_BUFFER_EXCEEDED:
-		case ERROR_TOO_MANY_NAMES: {
+		case ERROR_TOO_MANY_NAMES:
+		{
 			return ENFILE;
 		};
 
 		case ERROR_BAD_DEV_TYPE:
-		case ERROR_DEV_NOT_EXIST: {
+		case ERROR_DEV_NOT_EXIST:
+		{
 			return ENODEV;
 		};
 
-		case ERROR_NOT_SUPPORTED: {
+		case ERROR_NOT_SUPPORTED:
+		{
 			return EOPNOTSUPP;
 		};
 
@@ -157,71 +172,85 @@ int BifrostMapError(unsigned int ErrNum) {
 		case ERROR_NO_MORE_FILES:
 		case ERROR_OPEN_FAILED:
 		case ERROR_PATH_NOT_FOUND:
-		case ERROR_PRINT_CANCELLED: {
+		case ERROR_PRINT_CANCELLED:
+		{
 			return ENOENT;
 		};
 
-		case ERROR_BAD_FORMAT: {
+		case ERROR_BAD_FORMAT:
+		{
 			return ENOEXEC;
 		};
 
 		case ERROR_OUT_OF_STRUCTURES:
 		case ERROR_ARENA_TRASHED:
 		case ERROR_INVALID_BLOCK:
-		case ERROR_NOT_ENOUGH_MEMORY: {
+		case ERROR_NOT_ENOUGH_MEMORY:
+		{
 			return ENOMEM;
 		};
 
 		case ERROR_CANNOT_MAKE:
 		case ERROR_DISK_FULL:
 		case ERROR_HANDLE_DISK_FULL:
-		case ERROR_NO_SPOOL_SPACE: {
+		case ERROR_NO_SPOOL_SPACE:
+		{
 			return ENOSPC;
 		};
 
-		case ERROR_DIRECTORY: {
+		case ERROR_DIRECTORY:
+		{
 			return ENOTDIR;
 		};
 
 		case ERROR_BAD_UNIT:
 		case ERROR_SECTOR_NOT_FOUND:
-		case ERROR_WRONG_DISK: {
+		case ERROR_WRONG_DISK:
+		{
 			return ENXIO;
 		};
 
-		case ERROR_INVALID_PASSWORD: {
+		case ERROR_INVALID_PASSWORD:
+		{
 			return EPERM;
 		};
 
 		case ERROR_BAD_PIPE:
 		case ERROR_BROKEN_PIPE:
-		case ERROR_PIPE_NOT_CONNECTED: {
+		case ERROR_PIPE_NOT_CONNECTED:
+		{
 			return EPIPE;
 		};
 
-		case ERROR_WRITE_PROTECT: {
+		case ERROR_WRITE_PROTECT:
+		{
 			return EROFS;
 		};
 
 		case ERROR_SEEK:
-		case ERROR_SEEK_ON_DEVICE: {
+		case ERROR_SEEK_ON_DEVICE:
+		{
 			return ESPIPE;
 		};
 
-		case ERROR_PROC_NOT_FOUND: {
+		case ERROR_PROC_NOT_FOUND:
+		{
 			return ESRCH;
 		};
 
 		case ERROR_DISK_CHANGE:
-		case ERROR_NOT_SAME_DEVICE: {
+		case ERROR_NOT_SAME_DEVICE:
+		{
 			return EXDEV;
 		};
 
-		case ERROR_CANT_RESOLVE_FILENAME: {
+		case ERROR_CANT_RESOLVE_FILENAME:
+		{
 			return ELOOP;
 		};
 
-		default: {
+		default:
+		{
 			return EINVAL;
 		};
 	}
