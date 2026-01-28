@@ -133,8 +133,10 @@ int BifrostMalloc(void **Buffer, size_t *BufCap, size_t Offset, size_t NewCap, i
 void *BifrostMemSet(void *Buffer, unsigned char Constant, size_t Length) {
 	volatile unsigned char *TmpPtr = (volatile unsigned char *)Buffer;
 
-	for (size_t Index = 0; Index < Length; Index += 1) {
-		TmpPtr[Index] = Constant;
+	while (Length > 0) {
+		TmpPtr[0] = Constant;
+		TmpPtr += 1;
+		Length -= 1;
 	}
 
 	return Buffer;
