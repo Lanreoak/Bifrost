@@ -37,7 +37,7 @@
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * Process, Process->StdOut, Process->StdErr, Command, OutStr, ErrStr must be non-NULL pointers.             |
+//| * Process, Process->StdOut, Process->StdErr, Command, ExpOut, ExpErr must be non-NULL pointers.             |
 //| * Command must be a non-empty, NUL terminated string.                                                       |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
