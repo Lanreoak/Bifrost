@@ -68,9 +68,12 @@ int BifrostStringConcat(struct BifrostString *String, int Flag, const char *Form
 		}
 
 		if (RetVal == 0) {
-			RetVal = (vsnprintf(String->StrPtr + String->StrLen, String->StrCap - String->StrLen, Format, Args) == ReqLen)
-				? (String->StrPtr[(String->StrLen += (size_t)ReqLen)] = '\0')
-				: -errno;
+			if (vsnprintf(String->StrPtr + String->StrLen, String->StrCap - String->StrLen, Format, Args) != ReqLen) {
+				RetVal = -errno;
+			}
+			else {
+				String->StrPtr[(String->StrLen += (size_t)ReqLen)] = '\0';
+			}
 		}
 	}
 
