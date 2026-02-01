@@ -19,7 +19,6 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 
 //+=============================================================================================================+
 //| Where to store the resulting binary files.                                                                  |
@@ -76,10 +75,7 @@ const char *GetFilename__(const char *PathBuf, size_t PathLen) {
 }
 
 static int RunCommand__(struct BifrostString *String, struct BifrostProcess *Process) {
-	Process->StdOut->StrLen = 0;
-	Process->StdErr->StrLen = 0;
-
-	int RetVal = BifrostExec(Process, String->StrPtr, NULL, 0);
+	int RetVal = BifrostExec(Process, String->StrPtr, NULL, 0, BIFROST_STRING_ZERO_LENGTH);
 
 	if (RetVal < 0) {
 		(void)fprintf(stderr, "[ERROR]: '%s': %s\n", String->StrPtr, BifrostStrError(-RetVal));
@@ -146,9 +142,9 @@ int main(int Argc, char *Argv[]) {
 
 	RetVal = BuildStaticLib__(&String, &Process, (Argc < 2) ? CC : Argv[1], (Argc < 3) ? Ar : Argv[2]);
 
-	free(String.StrPtr);
-	free(Process.StdOut->StrPtr);
-	free(Process.StdErr->StrPtr);
+	BifrostFree((void **)&String.StrPtr, String.StrCap, sizeof(char), BIFROST_MEM_ZERO_RANGE);
+	BifrostFree((void **)&Process.StdErr->StrPtr, Process.StdErr->StrCap, sizeof(char), BIFROST_MEM_ZERO_RANGE);
+	BifrostFree((void **)&Process.StdOut->StrPtr, Process.StdOut->StrCap, sizeof(char), BIFROST_MEM_ZERO_RANGE);
 
 	return (RetVal < 0) ? EXIT_FAILURE : EXIT_SUCCESS;
 }

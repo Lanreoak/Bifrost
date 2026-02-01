@@ -46,10 +46,7 @@
 //| test condition failures.                                                                                    |
 //+=============================================================================================================+
 int BifrostExecTest(struct BifrostProcess *Process, const char *Command, const char *InpPtr, const char *ExpOut, const char *ExpErr, int ExpRet) {
-	Process->StdOut->StrLen = 0;
-	Process->StdErr->StrLen = 0;
-
-	int RetVal = BifrostExec(Process, Command, InpPtr, (InpPtr == NULL) ? 0 : strlen(InpPtr));
+	int RetVal = BifrostExec(Process, Command, InpPtr, (InpPtr == NULL) ? 0 : strlen(InpPtr), BIFROST_STRING_ZERO_LENGTH);
 
 	if (RetVal != 0) {
 		(void)fprintf(

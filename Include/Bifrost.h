@@ -230,7 +230,7 @@ struct BifrostProcess {
 	int RetVal;
 
 	//+=====================================================================================================+
-	// Explicit padding bytes. Reserved.                                                                    |
+	//| Explicit padding bytes. Reserved.                                                                   |
 	//+=====================================================================================================+
 	char Padding__[sizeof(void *) - sizeof(int)];
 };
@@ -308,7 +308,7 @@ const char *BifrostStrError(int ErrNum);
 //+=============================================================================================================+
 //| Refer to Source/Exec.c.                                                                                     |
 //+=============================================================================================================+
-int BifrostExec(struct BifrostProcess *Process, const char *Command, const char *InpPtr, size_t InpLen);
+int BifrostExec(struct BifrostProcess *Process, const char *Command, const char *InpPtr, size_t InpLen, int Flag);
 
 //+=============================================================================================================+
 //| Executes the provided command as a child process, waits for it to finish then collects and compares the     |

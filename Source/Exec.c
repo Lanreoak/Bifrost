@@ -109,7 +109,7 @@ static int BifrostCreatePipes__(struct BifrostProcess *Process, const char *InpP
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
-static int BifrostProcessStreamData__(struct BifrostProcess *Process, const char *InpPtr, size_t InpLen, HANDLE *StdInpPipe, HANDLE *StdOutPipe, HANDLE *StdErrPipe) {
+static int BifrostProcessStreamData__(struct BifrostProcess *Process, const char *InpPtr, size_t InpLen, HANDLE *StdInpPipe, HANDLE *StdOutPipe, HANDLE *StdErrPipe, int Flag) {
 	int FileNo = 0;
 
 	if (InpPtr != NULL) {
@@ -129,6 +129,10 @@ static int BifrostProcessStreamData__(struct BifrostProcess *Process, const char
 	}
 
 	if (Process->StdOut != NULL) {
+		if ((Flag & BIFROST_STRING_ZERO_LENGTH) == BIFROST_STRING_ZERO_LENGTH) {
+			Process->StdOut->StrLen = 0;
+		}
+
 		if ((FileNo = _open_osfhandle((intptr_t)StdOutPipe[BIFROST_PIPE_RD_END], _O_WRONLY)) == -1) {
 			return -errno;
 		}
@@ -145,6 +149,10 @@ static int BifrostProcessStreamData__(struct BifrostProcess *Process, const char
 	}
 
 	if (Process->StdErr != NULL) {
+		if ((Flag & BIFROST_STRING_ZERO_LENGTH) == BIFROST_STRING_ZERO_LENGTH) {
+			Process->StdErr->StrLen = 0;
+		}
+
 		if ((FileNo = _open_osfhandle((intptr_t)StdErrPipe[BIFROST_PIPE_RD_END], _O_WRONLY)) == -1) {
 			return -errno;
 		}
@@ -213,6 +221,9 @@ static int BifrostExitExec__(HANDLE *StdInpPipe, HANDLE *StdOutPipe, HANDLE *Std
 //| * InpPtr is the string containing the arguments to pass to the standard input of the child process. This    |
 //|   parameter can be NULL if interaction with the standard input stream is not needed.                        |
 //| * InpLen is the number of bytes stored in InpPtr. This value will be ignored if InpPtr is NULL.             |
+//| * Flag                                                                                                      |
+//|   BIFROST_STRING_ZERO_LENGTH                                                                                |
+//|   Set StdOut.StrLen and StdErr.StrLen to 0 before storing any data in their respective StrPtr fields.       |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
@@ -226,7 +237,7 @@ static int BifrostExitExec__(HANDLE *StdInpPipe, HANDLE *StdOutPipe, HANDLE *Std
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
-int BifrostExec(struct BifrostProcess *Process, const char *Command, const char *InpPtr, size_t InpLen) {
+int BifrostExec(struct BifrostProcess *Process, const char *Command, const char *InpPtr, size_t InpLen, int Flag) {
 	HANDLE StdInpPipe[2] = { NULL, NULL };
 	HANDLE StdOutPipe[2] = { NULL, NULL };
 	HANDLE StdErrPipe[2] = { NULL, NULL };
@@ -253,7 +264,7 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, const char 
 	}
 
 	(void)CloseHandle(ProcessInfo.hThread);
-	RetVal = BifrostProcessStreamData__(Process, InpPtr, InpLen, StdInpPipe, StdOutPipe, StdErrPipe);
+	RetVal = BifrostProcessStreamData__(Process, InpPtr, InpLen, StdInpPipe, StdOutPipe, StdErrPipe, Flag);
 
 	if (RetVal == 0) {
 		if (WaitForSingleObject(ProcessInfo.hProcess, INFINITE) == WAIT_FAILED || GetExitCodeProcess(ProcessInfo.hProcess, (void *)&Process->RetVal) == 0) {
@@ -370,7 +381,7 @@ static int BifrostDuplicatePipes__(struct BifrostProcess *Process, const char *I
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
-static int BifrostProcessStreamData__(struct BifrostProcess *Process, const char *InpPtr, size_t InpLen, int *StdInpPipe, int *StdOutPipe, int *StdErrPipe) {
+static int BifrostProcessStreamData__(struct BifrostProcess *Process, const char *InpPtr, size_t InpLen, int *StdInpPipe, int *StdOutPipe, int *StdErrPipe, int Flag) {
 	if (InpPtr != NULL) {
 		(void)close(StdInpPipe[BIFROST_PIPE_RD_END]);
 		int RetVal = BifrostWrite(InpPtr, InpLen, StdInpPipe[BIFROST_PIPE_WR_END], 0);
@@ -384,6 +395,10 @@ static int BifrostProcessStreamData__(struct BifrostProcess *Process, const char
 	}
 
 	if (Process->StdOut != NULL) {
+		if ((Flag & BIFROST_STRING_ZERO_LENGTH) == BIFROST_STRING_ZERO_LENGTH) {
+			Process->StdOut->StrLen = 0;
+		}
+
 		(void)close(StdOutPipe[BIFROST_PIPE_WR_END]);
 		int RetVal = BifrostRead(&Process->StdOut->StrPtr, &Process->StdOut->StrLen, &Process->StdOut->StrCap, 0, StdOutPipe[BIFROST_PIPE_RD_END], BIFROST_IO_NULLBYTE);
 
@@ -396,6 +411,10 @@ static int BifrostProcessStreamData__(struct BifrostProcess *Process, const char
 	}
 
 	if (Process->StdErr != NULL) {
+		if ((Flag & BIFROST_STRING_ZERO_LENGTH) == BIFROST_STRING_ZERO_LENGTH) {
+			Process->StdErr->StrLen = 0;
+		}
+
 		(void)close(StdErrPipe[BIFROST_PIPE_WR_END]);
 		int RetVal = BifrostRead(&Process->StdErr->StrPtr, &Process->StdErr->StrLen, &Process->StdErr->StrCap, 0, StdErrPipe[BIFROST_PIPE_RD_END], BIFROST_IO_NULLBYTE);
 
@@ -460,6 +479,9 @@ static int BifrostExitExec__(int *StdInpPipe, int *StdOutPipe, int *StdErrPipe, 
 //| * InpPtr is the string containing the arguments to pass to the standard input of the child process. This    |
 //|   parameter can be NULL if interaction with the standard input stream is not needed.                        |
 //| * InpLen is the number of bytes stored in InpPtr. This value will be ignored if InpPtr is NULL.             |
+//| * Flag                                                                                                      |
+//|   BIFROST_STRING_ZERO_LENGTH                                                                                |
+//|   Set StdOut.StrLen and StdErr.StrLen to 0 before storing any data in their respective StrPtr fields.       |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
@@ -473,7 +495,7 @@ static int BifrostExitExec__(int *StdInpPipe, int *StdOutPipe, int *StdErrPipe, 
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
-int BifrostExec(struct BifrostProcess *Process, const char *Command, const char *InpPtr, size_t InpLen) {
+int BifrostExec(struct BifrostProcess *Process, const char *Command, const char *InpPtr, size_t InpLen, int Flag) {
 	int StdInpPipe[2] = { -1, -1 };
 	int StdOutPipe[2] = { -1, -1 };
 	int StdErrPipe[2] = { -1, -1 };
@@ -496,7 +518,7 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, const char 
 		}
 	}
 
-	int RetVal = BifrostProcessStreamData__(Process, InpPtr, InpLen, StdInpPipe, StdOutPipe, StdErrPipe);
+	int RetVal = BifrostProcessStreamData__(Process, InpPtr, InpLen, StdInpPipe, StdOutPipe, StdErrPipe, Flag);
 	errno = 0;
 
 	if (RetVal == 0 && waitpid(ChildPid, &Process->RetVal, 0) != -1) {
