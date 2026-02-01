@@ -81,13 +81,15 @@ int BifrostFread(char **StrPtr, size_t *StrLen, size_t *StrCap, size_t Length, F
 			return -errno;
 		}
 
-		size_t NewCap = *StrLen + 1 + ((SizeHint <= 0)
-			? ((Length == 0)
-				? BIFROST_BUFFER_SIZE
-				: BIFROST_MIN(BIFROST_BUFFER_SIZE, Length))
-			: ((Length == 0)
-				? (size_t)SizeHint
-				: BIFROST_MIN((size_t)SizeHint, Length)));
+		size_t NewCap = *StrLen + 1;
+		{
+			if (SizeHint <= 0) {
+				NewCap += ((Length == 0) ? BIFROST_BUFFER_SIZE : BIFROST_MIN(BIFROST_BUFFER_SIZE, Length));
+			}
+			else {
+				NewCap += ((Length == 0) ? (size_t)SizeHint : BIFROST_MIN((size_t)SizeHint, Length));
+			}
+		};
 
 		if (NewCap > *StrCap && (RetVal = BifrostRealloc((void **)StrPtr, StrCap, sizeof(**StrPtr), NewCap, 0)) < 0) {
 			return RetVal;
@@ -96,13 +98,15 @@ int BifrostFread(char **StrPtr, size_t *StrLen, size_t *StrCap, size_t Length, F
 
 	for (size_t TmpLen = Length;;) {
 		if (*StrLen == *StrCap) {
-			size_t NewCap = 1 + ((*StrCap == 0)
-				? ((Length == 0)
-					? BIFROST_BUFFER_SIZE
-					: BIFROST_MIN(BIFROST_BUFFER_SIZE, Length))
-				: ((Length == 0)
-					? *StrCap + (*StrCap / 2)
-					: BIFROST_MIN(*StrCap + (*StrCap / 2), *StrCap + Length)));
+			size_t NewCap = 1;
+			{
+				if (*StrCap == 0) {
+					NewCap += ((Length == 0) ? BIFROST_BUFFER_SIZE : BIFROST_MIN(BIFROST_BUFFER_SIZE, Length));
+				}
+				else {
+					NewCap += ((Length == 0) ? *StrCap + (*StrCap / 2) : BIFROST_MIN(*StrCap + (*StrCap / 2), *StrCap + Length));
+				}
+			};
 
 			if ((RetVal = BifrostRealloc((void **)StrPtr, StrCap, sizeof(**StrPtr), NewCap, 0)) < 0) {
 				return RetVal;
@@ -174,13 +178,15 @@ int BifrostRead(char **StrPtr, size_t *StrLen, size_t *StrCap, size_t Length, in
 	if ((Flag & BIFROST_IO_SIZEHINT) == BIFROST_IO_SIZEHINT) {
 		struct stat StatBuf = { 0 };
 
-		size_t NewCap = *StrLen + 1 + ((fstat(FileNo, &StatBuf) == -1 || StatBuf.st_size == 0)
-			? ((Length == 0)
-				? BIFROST_BUFFER_SIZE
-				: BIFROST_MIN(BIFROST_BUFFER_SIZE, Length))
-			: ((Length == 0)
-				? (size_t)StatBuf.st_size
-				: BIFROST_MIN((size_t)StatBuf.st_size, Length)));
+		size_t NewCap = *StrLen + 1;
+		{
+			if (fstat(FileNo, &StatBuf) == -1 || StatBuf.st_size == 0) {
+				NewCap += ((Length == 0) ? BIFROST_BUFFER_SIZE : BIFROST_MIN(BIFROST_BUFFER_SIZE, Length));
+			}
+			else {
+				NewCap += ((Length == 0) ? (size_t)StatBuf.st_size : BIFROST_MIN((size_t)StatBuf.st_size, Length));
+			}
+		};
 
 		if (NewCap > *StrCap && (RetVal = BifrostRealloc((void **)StrPtr, StrCap, sizeof(**StrPtr), NewCap, 0)) < 0) {
 			return RetVal;
@@ -189,13 +195,15 @@ int BifrostRead(char **StrPtr, size_t *StrLen, size_t *StrCap, size_t Length, in
 
 	for (size_t TmpLen = Length;;) {
 		if (*StrLen == *StrCap) {
-			size_t NewCap = 1 + ((*StrCap == 0)
-				? ((Length == 0)
-					? BIFROST_BUFFER_SIZE
-					: BIFROST_MIN(BIFROST_BUFFER_SIZE, Length))
-				: ((Length == 0)
-					? *StrCap + (*StrCap / 2)
-					: BIFROST_MIN(*StrCap + (*StrCap / 2), *StrCap + Length)));
+			size_t NewCap = 1;
+			{
+				if (*StrCap == 0) {
+					NewCap += ((Length == 0) ? BIFROST_BUFFER_SIZE : BIFROST_MIN(BIFROST_BUFFER_SIZE, Length));
+				}
+				else {
+					NewCap += ((Length == 0) ? *StrCap + (*StrCap / 2) : BIFROST_MIN(*StrCap + (*StrCap / 2), *StrCap + Length));
+				}
+			};
 
 			if ((RetVal = BifrostRealloc((void **)StrPtr, StrCap, sizeof(**StrPtr), NewCap, 0)) < 0) {
 				return RetVal;
