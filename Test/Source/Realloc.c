@@ -20,13 +20,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void BifrostTestRealloc__(void **Buffer, size_t *BufCap, size_t Offset, size_t NewCap, int ExpRet, int Flag) {
-	struct Memory {
-		void *Buffer;
-		size_t BufCap;
-	} OldPtr = { .Buffer = *Buffer, .BufCap = *BufCap };
+static void BifrostTestRealloc__(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int ExpRet, int Flag) {
+	struct Memory { void *Ptr; size_t Cap; } Old = {
+		.Ptr = *Ptr,
+		.Cap = *Cap,
+	};
 
-	int RetVal = BifrostRealloc(Buffer, BufCap, Offset, NewCap, Flag);
+	int RetVal = BifrostRealloc(Ptr, Cap, Offset, NewCap, Flag);
 
 	if (ExpRet != RetVal) {
 		(void)fprintf(
@@ -40,21 +40,21 @@ static void BifrostTestRealloc__(void **Buffer, size_t *BufCap, size_t Offset, s
 			"| Actual Result.                                                                                                |\n"
 			"+===============================================================================================================+\n"
 			"ErrNum: '%03d', Description: '%s'\n\n",
-			OldPtr.BufCap, NewCap, Offset, -ExpRet, BifrostStrError(-ExpRet), -RetVal, BifrostStrError(-RetVal)
+			Old.Cap, NewCap, Offset, -ExpRet, strerror(-ExpRet), -RetVal, strerror(-RetVal)
 		);
 		abort();
 	}
 
-	if (RetVal < 0) {
-		if (*BufCap != NewCap || *BufCap == OldPtr.BufCap) {
-			(void)fprintf(
-				stderr,
-				"[+] TEST PASSED: Reallocating OldCap: '%zu', NewCap: '%zu' Offset: '%zu' failed as expected\n",
-				OldPtr.BufCap, NewCap, Offset
-			);
-			return;
-		}
+	if (RetVal < 0 && (*Cap != NewCap || *Cap == Old.Cap)) {
+		(void)fprintf(
+			stderr,
+			"[+] TEST PASSED: Reallocating OldCap: '%zu', NewCap: '%zu' Offset: '%zu' failed as expected\n",
+			Old.Cap, NewCap, Offset
+		);
+		return;
+	}
 
+	if (RetVal < 0 || *Cap != NewCap) {
 		(void)fprintf(
 			stderr,
 			"\n[-] TEST FAILED: OldCap: '%zu', NewCap: '%zu', Offset: '%zu'\n"
@@ -66,29 +66,12 @@ static void BifrostTestRealloc__(void **Buffer, size_t *BufCap, size_t Offset, s
 			"| Actual Result.                                                                                                |\n"
 			"+===============================================================================================================+\n"
 			"Buffer: '%p', BufCap: '%zu'\n\n",
-			OldPtr.BufCap, NewCap, Offset, OldPtr.Buffer, OldPtr.BufCap, *Buffer, *BufCap
+			Old.Cap, NewCap, Offset, Old.Ptr, Old.Cap, *Ptr, *Cap
 		);
 		abort();
 	}
 
-	if (*BufCap != NewCap) {
-		(void)fprintf(
-			stderr,
-			"\n[-] TEST FAILED: OldCap: '%zu', NewCap: '%zu', Offset: '%zu'\n"
-			"+===============================================================================================================+\n"
-			"| Expected Result.                                                                                              |\n"
-			"+===============================================================================================================+\n"
-			"BufCap: '%zu'\n"
-			"+===============================================================================================================+\n"
-			"| Actual Result.                                                                                                |\n"
-			"+===============================================================================================================+\n"
-			"BufCap: '%zu'\n\n",
-			OldPtr.BufCap, NewCap, Offset, NewCap, *BufCap
-		);
-		abort();
-	}
-
-	(void)fprintf(stderr, "[+] TEST PASSED: Allocated memory OldCap: '%zu', 'NewCap: '%zu', Offset: '%zu'\n", OldPtr.BufCap, NewCap, Offset);
+	(void)fprintf(stderr, "[+] TEST PASSED: Reallocated OldCap: '%zu', 'NewCap: '%zu', Offset: '%zu'\n", Old.Cap, NewCap, Offset);
 }
 
 int main(void) {
@@ -100,58 +83,58 @@ int main(void) {
 		"+===============================================================================================================+\n"
 	);
 
-	struct Array { struct BifrostString *ArrPtr; size_t ArrCap; } Array = { 0 };
+	struct Array { struct BifrostString *Ptr; size_t Cap; } Array = { 0 };
 
 	struct BifrostString String = {
-		.StrPtr = (char []) { "I want to believe" },
-		.StrLen = strlen(String.StrPtr),
-		.StrCap = String.StrLen + 1,
+		.Ptr = (char []) { "I want to believe" },
+		.Len = strlen(String.Ptr),
+		.Cap = String.Len + 1,
 	};
 
-	BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), 1024, 0, 0);
+	BifrostTestRealloc__((void **)&Array.Ptr, &Array.Cap, sizeof(*Array.Ptr), 1024, 0, 0);
 	{
-		Array.ArrPtr[0] = Array.ArrPtr[1023] = String;
+		Array.Ptr[0] = Array.Ptr[1023] = String;
 
 		// Test zeroing only the newly allocated range.
-		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), 1024 * 2, 0, BIFROST_MEM_ZERO_RANGE);
+		BifrostTestRealloc__((void **)&Array.Ptr, &Array.Cap, sizeof(*Array.Ptr), 1024 * 2, 0, BIFROST_MEM_ERASE);
 		{
-			if (memcmp(&Array.ArrPtr[0], &String, sizeof(*Array.ArrPtr)) != 0 || memcmp(&Array.ArrPtr[1023], &String, sizeof(*Array.ArrPtr)) != 0) {
+			if (memcmp(&Array.Ptr[0], &String, sizeof(*Array.Ptr)) != 0 || memcmp(&Array.Ptr[1023], &String, sizeof(*Array.Ptr)) != 0) {
 				fprintf(stderr, "\n[-] TEST FAILED: Fatal error detected in '%s', Line: '%d'\n", __FILE__, __LINE__);
 				abort();
 			}
 		};
 
 		// Test zeroing the entire block.
-		Array.ArrCap = 0;
-		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), 1024 * 2, 0, BIFROST_MEM_ZERO_RANGE);
+		Array.Cap = 0;
+		BifrostTestRealloc__((void **)&Array.Ptr, &Array.Cap, sizeof(*Array.Ptr), 1024 * 2, 0, BIFROST_MEM_ERASE);
 		{
-			if (memcmp(&Array.ArrPtr[0], &String, sizeof(*Array.ArrPtr)) == 0 || memcmp(&Array.ArrPtr[1023], &String, sizeof(*Array.ArrPtr)) == 0) {
+			if (memcmp(&Array.Ptr[0], &String, sizeof(*Array.Ptr)) == 0 || memcmp(&Array.Ptr[1023], &String, sizeof(*Array.Ptr)) == 0) {
 				fprintf(stderr, "\n[-] TEST FAILED: Fatal error detected in '%s', Line: '%d'\n", __FILE__, __LINE__);
 				abort();
 			}
 		};
 	};
 
-	Array.ArrPtr[0] = Array.ArrPtr[1023] = String;
+	Array.Ptr[0] = Array.Ptr[1023] = String;
 	{
 		// Test failure when Array.ArrCap == NewCap.
-		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), 1024 * 2, -EINVAL, BIFROST_MEM_ZERO_RANGE);
+		BifrostTestRealloc__((void **)&Array.Ptr, &Array.Cap, sizeof(*Array.Ptr), 1024 * 2, -EINVAL, BIFROST_MEM_ERASE);
 
 		// Test failure when Array.ArrCap < NewCap.
-		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), 1024, -EINVAL, BIFROST_MEM_ZERO_RANGE);
+		BifrostTestRealloc__((void **)&Array.Ptr, &Array.Cap, sizeof(*Array.Ptr), 1024, -EINVAL, BIFROST_MEM_ERASE);
 
 		// Test failure when NewCap >= PTRDIFF_MAX.
-		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), PTRDIFF_MAX, -EINVAL, BIFROST_MEM_ZERO_RANGE);
+		BifrostTestRealloc__((void **)&Array.Ptr, &Array.Cap, sizeof(*Array.Ptr), PTRDIFF_MAX, -EINVAL, BIFROST_MEM_ERASE);
 
 		// Test failure when (NewCap * Offset) >= PTRDIFF_MAX.
-		BifrostTestRealloc__((void **)&Array.ArrPtr, &Array.ArrCap, sizeof(*Array.ArrPtr), PTRDIFF_MAX / 8, -ERANGE, BIFROST_MEM_ZERO_RANGE);
+		BifrostTestRealloc__((void **)&Array.Ptr, &Array.Cap, sizeof(*Array.Ptr), PTRDIFF_MAX / 8, -ERANGE, BIFROST_MEM_ERASE);
 
-		if (memcmp(&Array.ArrPtr[0], &String, sizeof(*Array.ArrPtr)) != 0 || memcmp(&Array.ArrPtr[1023], &String, sizeof(*Array.ArrPtr)) != 0) {
+		if (memcmp(&Array.Ptr[0], &String, sizeof(*Array.Ptr)) != 0 || memcmp(&Array.Ptr[1023], &String, sizeof(*Array.Ptr)) != 0) {
 			fprintf(stderr, "\n[-] TEST FAILED: Fatal error detected in '%s', Line: '%d'\n", __FILE__, __LINE__);
 			abort();
 		}
 	};
 
-	BifrostFree((void **)&Array.ArrPtr, Array.ArrCap, sizeof(*Array.ArrPtr), 0);
+	BifrostFree(Array.Ptr, Array.Cap, sizeof(*Array.Ptr), 0);
 	return EXIT_SUCCESS;
 }

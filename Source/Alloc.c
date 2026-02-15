@@ -22,72 +22,62 @@
 #include <string.h>
 
 //+=============================================================================================================+
-//| Frees / deallocates the memory referred to by Buffer.                                                       |
+//| Frees / deallocates the memory referred to by Ptr.                                                          |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Buffer is the pointer to the pointer of the buffer to deallocate.                                         |
-//| * BufCap is the amount of memory allocated to Buffer.                                                       |
+//| * Ptr is the pointer to the memory to deallocate.                                                           |
+//| * Cap is the total amount of allocated memory.                                                              |
+//| * Offset is the size of the type of the objects in *Ptr.                                                    |
 //| * Flag                                                                                                      |
-//|   BIFROST_MEM_ZERO_RANGE                                                                                    |
-//|   Memset the memory range referred to by Buffer to 0 before deallocating it.                                |
-//|                                                                                                             |
-//|   BIFROST_MEM_NULL_AFTER                                                                                    |
-//|   Set the pointer to NULL after deallocating the memory it refers to.                                       |
+//|   BIFROST_MEM_ERASE                                                                                         |
+//|   Memset the memory range referred to by Ptr to 0 before deallocating it.                                   |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * Buffer must be a non-NULL pointer to a valid pointer.                                                     |
-//| * BufCap must be the total amount of memory allocated for Buffer.                                           |
-//| * Both BufCap and (BufCap * Offset) must be < than PTRDIFF_MAX.                                             |
-//| * Per the requirements of free(), Buffer must have been allocated by a previous call to malloc().           |
+//| * Ptr must be a non-NULL pointer. Additionally, Cap must be the total amount of memory allocated to Ptr.    |
+//| * Cap, (Cap * Offset) must be < than PTRDIFF_MAX.                                                           |
+//| * Per the requirements of free(3), Ptr must have been allocated by a previous call to malloc(3).            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function has no return value.                                                                          |
 //+=============================================================================================================+
-void BifrostFree(void **Buffer, size_t BufCap, size_t Offset, int Flag) {
-	if (*Buffer == NULL) {
-		return;
-	}
+void BifrostFree(void *Ptr, size_t Cap, size_t Offset, int Flag) {
+	if (Ptr != NULL) {
+		if ((Flag & BIFROST_MEM_ERASE) == BIFROST_MEM_ERASE) {
+			BifrostMemSet(Ptr, 0, Cap * Offset);
+		}
 
-	if ((Flag & BIFROST_MEM_ZERO_RANGE) == BIFROST_MEM_ZERO_RANGE) {
-		(void)BifrostMemSet(*Buffer, 0, BufCap * Offset);
-	}
-
-	free(*Buffer);
-
-	if ((Flag & BIFROST_MEM_NULL_AFTER) == BIFROST_MEM_NULL_AFTER) {
-		*Buffer = NULL;
+		free(Ptr);
 	}
 }
 
 //+=============================================================================================================+
-//| Allocates memory for the provided buffer, handling integer overflows and updating the capacity on           |
-//| successful allocations.                                                                                     |
+//| Allocates memory to *Ptr, handles integer overflows in allocation logic and updates *Cap on success         |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Buffer is the pointer to the pointer of the buffer to allocate.                                           |
-//| * BufCap is the pointer to the integer to store the amount of allocated memory.                             |
-//| * Offset is the size of the type of the element(s) in Buffer.                                               |
-//| * NewCap is the number of items / elements the buffer should be able to contain after allocation.           |
+//| * Ptr is the pointer to the pointer of the memory to allocate.                                              |
+//| * Cap is the pointer to the integer to store the amount of allocated memory.                                |
+//| * Offset is the size of the type of the objects in *Ptr.                                                    |
+//| * NewCap is the number of objects that *Ptr should be able to contain on success.                           |
 //| * Flag                                                                                                      |
-//|   BIFROST_MEM_ZERO_RANGE                                                                                    |
+//|   BIFROST_MEM_ERASE                                                                                         |
 //|   Memset the newly allocated memory range to 0.                                                             |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * Buffer must be a non-NULL pointer to a NULL pointer.                                                      |
-//| * BufCap must be a non-NULL pointer. Additionally, NewCap and Offset must be > 0.                           |
-//| * Per the requirements of malloc(), both NewCap and (NewCap * Offset) must be < than PTRDIFF_MAX.           |
+//| * Ptr, Cap must be non-NULL pointers. Additionally *Ptr must be a NULL pointer.                             |
+//| * NewCap, Offset must be > 0.                                                                               |
+//| * Per the requirements of malloc(3), NewCap, (NewCap * Offset) must be < than PTRDIFF_MAX.                  |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
-int BifrostMalloc(void **Buffer, size_t *BufCap, size_t Offset, size_t NewCap, int Flag) {
+int BifrostMalloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int Flag) {
 	if (NewCap >= PTRDIFF_MAX) {
 		return -EINVAL;
 	}
@@ -96,79 +86,73 @@ int BifrostMalloc(void **Buffer, size_t *BufCap, size_t Offset, size_t NewCap, i
 		return -ERANGE;
 	}
 
-	size_t NewSize = NewCap * Offset;
-	errno = 0;
-
-	if ((*Buffer = malloc(NewSize)) == NULL) {
-		return (errno == 0) ? -ENOMEM : -errno;
+	if ((*Ptr = malloc(NewCap * Offset)) == NULL) {
+		return -errno;
 	}
 
-	*BufCap = NewCap;
+	*Cap = NewCap;
 
-	if ((Flag & BIFROST_MEM_ZERO_RANGE) == BIFROST_MEM_ZERO_RANGE) {
-		(void)BifrostMemSet((char *)(*Buffer), 0, NewSize);
+	if ((Flag & BIFROST_MEM_ERASE) == BIFROST_MEM_ERASE) {
+		BifrostMemSet((char *)*Ptr, 0, NewCap * Offset);
 	}
 
 	return 0;
 }
 
 //+=============================================================================================================+
-//| Securely fills the memory referred to by Buffer with the specified Constant byte.                           |
+//| Securely fills the memory referred to by Ptr with Byte.                                                     |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Buffer is the pointer to the memory to fill.                                                              |
-//| * Constant is the value to fill into Buffer.                                                                |
-//| * Length is the range / amount of memory to fill with Constant.                                             |
+//| * Ptr is the pointer to the memory to fill.                                                                 |
+//| * Byte is the value to fill Ptr with.                                                                       |
+//| * Len is the range / amount of memory to fill with Byte.                                                    |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * Buffer must be a non-NULL pointer.                                                                        |
-//| * Length must refer to a size within the range of memory allocated to Buffer.                               |
+//| * Ptr must be a non-NULL pointer.                                                                           |
+//| * Len must be a size within the memory range referred to by Ptr.                                            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function returns a pointer to Buffer.                                                                  |
+//| This function has no return value.                                                                          |
 //+=============================================================================================================+
-void *BifrostMemSet(void *Buffer, unsigned char Constant, size_t Length) {
-	volatile unsigned char *TmpPtr = (volatile unsigned char *)Buffer;
+void BifrostMemSet(void *Ptr, unsigned char Byte, size_t Len) {
+	volatile unsigned char *Tmp = (volatile unsigned char *)Ptr;
 
-	while (Length > 0) {
-		TmpPtr[0] = Constant;
-		TmpPtr += 1;
-		Length -= 1;
+	while (Len > 0) {
+		Tmp[0] = Byte;
+		Tmp += 1;
+		Len -= 1;
 	}
-
-	return Buffer;
 }
 
 //+=============================================================================================================+
-//| (Re)allocates memory for the provided buffer, handling integer overflows and updating the capacity on       |
-//| successful (re)allocations.                                                                                 |
+//| (Re)allocates memory to *Ptr, handles integer overflows in allocation logic and updates *Cap on success     |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Buffer is the pointer to the pointer of the buffer to (re)allocate.                                       |
-//| * BufCap is the pointer to the integer containing the amount of memory currently allocated to Buffer.       |
-//| * Offset is the size of the type of the element(s) in Buffer.                                               |
-//| * NewCap is the number of items / elements the buffer should be able to contain after (re)allocation.       |
+//| * Ptr is the pointer to the pointer of the memory to (re)allocate.                                          |
+//| * Cap is the pointer to the integer containing the amount of memory currently allocated to *Ptr.            |
+//| * Offset is the size of the type of the objects in *Ptr.                                                    |
+//| * NewCap is the number of objects that *Ptr should be able to contain on success.                           |
 //| * Flag                                                                                                      |
-//|   BIFROST_MEM_ZERO_RANGE                                                                                    |
+//|   BIFROST_MEM_ERASE                                                                                         |
 //|   Memset the newly allocated memory range to 0.                                                             |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * Buffer and BufCap must be non-NULL pointers. Additionally, NewCap must be > BufCap and Offset must be     |
-//|   > 0.                                                                                                      |
-//| * Per the requirements of realloc(), both NewCap and (NewCap * Offset) must be < than PTRDIFF_MAX.          |
+//| * Ptr, Cap must be non-NULL pointers.                                                                       |
+//| * NewCap, Offset must be > 0.                                                                               |
+//| * Per the requirements of realloc(3), NewCap, (NewCap * Offset) must be < than PTRDIFF_MAX.                 |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
-int BifrostRealloc(void **Buffer, size_t *BufCap, size_t Offset, size_t NewCap, int Flag) {
-	if (NewCap >= PTRDIFF_MAX || *BufCap >= NewCap) {
+int BifrostRealloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int Flag) {
+	if (NewCap >= PTRDIFF_MAX || *Cap >= NewCap) {
 		return -EINVAL;
 	}
 
@@ -176,22 +160,18 @@ int BifrostRealloc(void **Buffer, size_t *BufCap, size_t Offset, size_t NewCap, 
 		return -ERANGE;
 	}
 
-	size_t NewSize = NewCap * Offset;
-	errno = 0;
+	void *NewPtr = realloc(*Ptr, NewCap * Offset);
 
-	void *NewBuf = realloc(*Buffer, NewSize);
-	{
-		if (NewBuf == NULL) {
-			return (errno == 0) ? -ENOMEM : -errno;
-		}
-	};
-
-	if ((Flag & BIFROST_MEM_ZERO_RANGE) == BIFROST_MEM_ZERO_RANGE) {
-		(void)BifrostMemSet((char *)NewBuf + (*BufCap * Offset), 0, NewSize - (*BufCap * Offset));
+	if (NewPtr == NULL) {
+		return -errno;
 	}
 
-	*Buffer = NewBuf;
-	*BufCap = NewCap;
+	if ((Flag & BIFROST_MEM_ERASE) == BIFROST_MEM_ERASE) {
+		BifrostMemSet((char *)NewPtr + (*Cap * Offset), 0, (NewCap * Offset) - (*Cap * Offset));
+	}
+
+	*Ptr = NewPtr;
+	*Cap = NewCap;
 
 	return 0;
 }

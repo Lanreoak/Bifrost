@@ -20,16 +20,14 @@
 #include <stdarg.h>
 
 //+=============================================================================================================+
-//| Appends the specified string to the BifrostString structure, updating the StrLen field, (re)allocating      |
-//| memory and updating the StrCap field as required.                                                           |
+//| Appends the specified string to the BifrostString structure, (re)allocating String->Ptr and updating        |
+//| String->Len and String->Cap as required.                                                                    |
+//| Note that this function adds a NUL terminating byte to String->Ptr.                                         |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * String is the pointer to the structure to append the provided string to.                                  |
+//| * String is the pointer to the BifrostString structure to append the provided string to.                    |
 //| * Format is the printf style format string to use for parsing the variadic arguments.                       |
-//| * Flag                                                                                                      |
-//|   BIFROST_STRING_ZERO_LENGTH                                                                                |
-//|   Set the StrLen field of the BifrostString structure to 0 before appending the provided string.            |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
@@ -41,7 +39,7 @@
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
-int BifrostStringConcat(struct BifrostString *String, int Flag, const char *Format, ...) {
+int BifrostStringConcat(struct BifrostString *String, const char *Format, ...) {
 	int RetVal = 0;
 	va_list Args; va_start(Args, Format);
 
@@ -57,22 +55,18 @@ int BifrostStringConcat(struct BifrostString *String, int Flag, const char *Form
 	};
 
 	if (RetVal == 0) {
-		if ((Flag & BIFROST_STRING_ZERO_LENGTH) == BIFROST_STRING_ZERO_LENGTH) {
-			String->StrLen = 0;
-		}
+		size_t Cap = (size_t)ReqLen + String->Len + 1;
 
-		size_t NewCap = (size_t)ReqLen + String->StrLen + 1;
-
-		if (String->StrCap < NewCap) {
-			RetVal = BifrostRealloc((void **)&String->StrPtr, &String->StrCap, sizeof(*String->StrPtr), NewCap, 0);
+		if (String->Cap < Cap) {
+			RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, sizeof(*String->Ptr), Cap, 0);
 		}
 
 		if (RetVal == 0) {
-			if (vsnprintf(String->StrPtr + String->StrLen, String->StrCap - String->StrLen, Format, Args) != ReqLen) {
+			if (vsnprintf(&String->Ptr[String->Len], String->Cap - String->Len, Format, Args) != ReqLen) {
 				RetVal = -errno;
 			}
 			else {
-				String->StrPtr[(String->StrLen += (size_t)ReqLen)] = '\0';
+				String->Ptr[String->Len += (size_t)ReqLen] = '\0';
 			}
 		}
 	}

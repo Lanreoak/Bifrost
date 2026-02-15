@@ -26,13 +26,25 @@
 #include <string.h>
 #include <sys/stat.h>
 
-static int BifrostTestCreateDir__(const char *PathBuf, size_t PathLen, unsigned int Mode, unsigned int ExpMode, int ExpRet, int Flag) {
-	int RetVal = BifrostCreateDir(PathBuf, PathLen, Mode, Flag);
+struct TestArgs {
+	const char *Ptr;
+	unsigned int Mode;
+	int RetVal;
+	int Flag;
+};
 
-	if (ExpRet != RetVal) {
+static int BifrostTestCreateDir__(struct TestArgs Args, unsigned int ExpMode) {
+	struct BifrostSlice Path = {
+		.Ptr = Args.Ptr,
+		.Len = strlen(Args.Ptr)
+	};
+
+	int RetVal = BifrostCreateDir(Path, Args.Mode, Args.Flag);
+
+	if (Args.RetVal != RetVal) {
 		(void)fprintf(
 			stderr,
-			"\n[-] TEST FAILED: PathBuf: '%s', PathLen: '%zu', Mode: '%o'\n"
+			"\n[-] TEST FAILED: Ptr: '%s', Len: '%zu', Mode: '%o'\n"
 			"+===============================================================================================================+\n"
 			"| Expected Result.                                                                                              |\n"
 			"+===============================================================================================================+\n"
@@ -41,26 +53,22 @@ static int BifrostTestCreateDir__(const char *PathBuf, size_t PathLen, unsigned 
 			"| Actual Result.                                                                                                |\n"
 			"+===============================================================================================================+\n"
 			"ErrNum: '%03d', Description: '%s'\n\n",
-			PathBuf, PathLen, Mode, -ExpRet, BifrostStrError(-ExpRet), -RetVal, BifrostStrError(-RetVal)
+			Path.Ptr, Path.Len, Args.Mode, -Args.RetVal, strerror(-Args.RetVal), -RetVal, strerror(-RetVal)
 		);
 		return -1;
 	}
 
 	if (RetVal < 0) {
-		(void)fprintf(
-			stderr,
-			"[+] TEST PASSED: Creating PathBuf: '%s', PathLen: '%zu', Mode: '%o' failed as expected\n",
-			PathBuf, PathLen, Mode
-		);
+		(void)fprintf(stderr, "[+] TEST PASSED: Creating Ptr: '%s', Len: '%zu', Mode: '%o' failed as expected\n", Path.Ptr, Path.Len, Args.Mode);
 		return 0;
 	}
 
 	struct stat StatBuf = { 0 };
 
-	if (stat(PathBuf, &StatBuf) == -1 || (StatBuf.st_mode & ~((mode_t)S_IFMT)) != ExpMode) {
+	if (stat(Path.Ptr, &StatBuf) == -1 || (StatBuf.st_mode & ~((mode_t)S_IFMT)) != ExpMode) {
 		(void)fprintf(
 			stderr,
-			"\n[-] TEST FAILED: PathBuf: '%s', PathLen: '%zu', Mode: '%o'\n"
+			"\n[-] TEST FAILED: Ptr: '%s', Len: '%zu', Mode: '%o'\n"
 			"+===============================================================================================================+\n"
 			"| Expected Result.                                                                                              |\n"
 			"+===============================================================================================================+\n"
@@ -69,12 +77,12 @@ static int BifrostTestCreateDir__(const char *PathBuf, size_t PathLen, unsigned 
 			"| Actual Result.                                                                                                |\n"
 			"+===============================================================================================================+\n"
 			"Mode: '%o'\n\n",
-			PathBuf, PathLen, Mode, ExpMode, (StatBuf.st_mode & ~((unsigned int)S_IFMT))
+			Path.Ptr, Path.Len, Args.Mode, ExpMode, (StatBuf.st_mode & ~((unsigned int)S_IFMT))
 		);
 		return -1;
 	}
 
-	(void)fprintf(stderr, "[+] TEST PASSED: Created PathBuf: '%s', PathLen: '%zu', Mode: '%o'\n", PathBuf, PathLen, Mode);
+	(void)fprintf(stderr, "[+] TEST PASSED: Created Ptr: '%s', Len: '%zu', Mode: '%o'\n", Path.Ptr, Path.Len, Args.Mode);
 	return 0;
 }
 
@@ -87,179 +95,167 @@ int main(void) {
 		"+===============================================================================================================+\n"
 	);
 
-	#if defined(_WIN32)
-		unsigned int CurrentMask = (unsigned int)umask(777);
-		umask((int)CurrentMask);
-	#else
-		unsigned int CurrentMask = umask(777);
-		umask(CurrentMask);
-	#endif
-
-	struct TestArgs {
-		const char *PathBuf;
-		unsigned int Mode;
-		int ExpRet;
-		int Flag;
-	};
+	mode_t Mask = umask(777);
+	umask(Mask);
 
 	#if defined(_WIN32)
 
-	struct TestArgs TestArgs[] = {
+	struct TestArgs Args[] = {
 		{
-			.PathBuf = "C:\\Windows\\System32\\explorer.exe",
+			.Ptr = "C:\\Windows\\System32\\explorer.exe",
 			.Mode = 0755,
-			.ExpRet = -ENOTDIR,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = -ENOTDIR,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "Does\\NewFolder",
+			.Ptr = "Does\\NewFolder",
 			.Mode = 0755,
-			.ExpRet = -ENOENT,
+			.RetVal = -ENOENT,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "Cannot/Possibly/Even/Begin/To/Exist/NewFolder",
+			.Ptr = "Cannot/Possibly/Even/Begin/To/Exist/NewFolder",
 			.Mode = 0755,
-			.ExpRet = -ENOENT,
+			.RetVal = -ENOENT,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "z:\\Does",
+			.Ptr = "z:\\Does",
 			.Mode = 0755,
-			.ExpRet = -EACCES,
+			.RetVal = -EACCES,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "Z:\\bin",
+			.Ptr = "Z:\\bin",
 			.Mode = 0755,
-			.ExpRet = -ENOTDIR,
+			.RetVal = -ENOTDIR,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "Z:\\bin",
+			.Ptr = "Z:\\bin",
 			.Mode = 0755,
-			.ExpRet = -EEXIST,
-			.Flag = BIFROST_PATH_FOLLOW_SYMLINKS,
+			.RetVal = -EEXIST,
+			.Flag = BIFROST_PATH_FOLLOW,
 		},
 		{
-			.PathBuf = "Z:\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\bin\\\\\\\\\\\\\\\\\\\\\\",
+			.Ptr = "Z:\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\bin\\\\\\\\\\\\\\\\\\\\\\",
 			.Mode = 0755,
-			.ExpRet = -EEXIST,
-			.Flag = BIFROST_PATH_FOLLOW_SYMLINKS,
+			.RetVal = -EEXIST,
+			.Flag = BIFROST_PATH_FOLLOW,
 		},
 		{
-			.PathBuf = "Z://////////////\\\\\\\\\\\\\\\\\\//////////////////////////bin\\\\\\\\//////\\\\\\\\",
+			.Ptr = "Z://////////////\\\\\\\\\\\\\\\\\\//////////////////////////bin\\\\\\\\//////\\\\\\\\",
 			.Mode = 0755,
-			.ExpRet = -EEXIST,
-			.Flag = BIFROST_PATH_FOLLOW_SYMLINKS,
+			.RetVal = -EEXIST,
+			.Flag = BIFROST_PATH_FOLLOW,
 		},
 		{
-			.PathBuf = "z:/Does/Not/Exist",
+			.Ptr = "z:/Does/Not/Exist",
 			.Mode = 0755,
-			.ExpRet = -EACCES,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = -EACCES,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "z:\\Does\\NewFolder",
+			.Ptr = "z:\\Does\\NewFolder",
 			.Mode = 0755,
-			.ExpRet = -ENOENT,
+			.RetVal = -ENOENT,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "z:\\/usr/bin",
+			.Ptr = "z:\\/usr/bin",
 			.Mode = 0755,
-			.ExpRet = -EEXIST,
+			.RetVal = -EEXIST,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "Z://bin///Cannot\\Create",
+			.Ptr = "Z://bin///Cannot\\Create",
 			.Mode = 0755,
-			.ExpRet = -ENOENT,
+			.RetVal = -ENOENT,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "z:/bin/Cannot/Create",
+			.Ptr = "z:/bin/Cannot/Create",
 			.Mode = 0755,
-			.ExpRet = -ENOTDIR,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = -ENOTDIR,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "z:\\bin\\Cannot\\Create",
+			.Ptr = "z:\\bin\\Cannot\\Create",
 			.Mode = 0755,
-			.ExpRet = -ENOENT,
-			.Flag = BIFROST_PATH_FOLLOW_SYMLINKS,
+			.RetVal = -ENOENT,
+			.Flag = BIFROST_PATH_FOLLOW,
 		},
 		{
-			.PathBuf = "z:\\bin\\Cannot\\Create",
+			.Ptr = "z:\\bin\\Cannot\\Create",
 			.Mode = 0755,
-			.ExpRet = -EACCES,
-			.Flag = BIFROST_PATH_FOLLOW_SYMLINKS | BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = -EACCES,
+			.Flag = BIFROST_PATH_FOLLOW | BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "z:///bin///Cannot//",
+			.Ptr = "z:///bin///Cannot//",
 			.Mode = 0755,
-			.ExpRet = -EACCES,
+			.RetVal = -EACCES,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "z:/bin/Cannot",
+			.Ptr = "z:/bin/Cannot",
 			.Mode = 0755,
-			.ExpRet = -EACCES,
-			.Flag = BIFROST_PATH_FOLLOW_SYMLINKS,
+			.RetVal = -EACCES,
+			.Flag = BIFROST_PATH_FOLLOW,
 		},
 		{
-			.PathBuf = "z:/bin/Cannot",
+			.Ptr = "z:/bin/Cannot",
 			.Mode = 0755,
-			.ExpRet = -ENOTDIR,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = -ENOTDIR,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "Z:/bin/Cannot",
+			.Ptr = "Z:/bin/Cannot",
 			.Mode = 0755,
-			.ExpRet = -EACCES,
-			.Flag = BIFROST_PATH_FOLLOW_SYMLINKS | BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = -EACCES,
+			.Flag = BIFROST_PATH_FOLLOW | BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "Does/Not/Exist",
+			.Ptr = "Does/Not/Exist",
 			.Mode = 0777,
-			.ExpRet = 0,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = 0,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "Does/Not/Exist",
+			.Ptr = "Does/Not/Exist",
 			.Mode = 0755,
-			.ExpRet = -EEXIST,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = -EEXIST,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "Does/Not//////////Exist////At////All",
+			.Ptr = "Does/Not//////////Exist////At////All",
 			.Mode = 0777,
-			.ExpRet = 0,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = 0,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "Does/Not//////////Exist////At////All",
+			.Ptr = "Does/Not//////////Exist////At////All",
 			.Mode = 0777,
-			.ExpRet = -EEXIST,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = -EEXIST,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "Testing/",
+			.Ptr = "Testing/",
 			.Mode = 0777,
-			.ExpRet = 0,
+			.RetVal = 0,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "Testing",
+			.Ptr = "Testing",
 			.Mode = 0755,
-			.ExpRet = -EEXIST,
+			.RetVal = -EEXIST,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "Does/Not/Exist/In/This/Location",
+			.Ptr = "Does/Not/Exist/In/This/Location",
 			.Mode = 0777,
-			.ExpRet = 0,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = 0,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 	};
 
@@ -268,137 +264,137 @@ int main(void) {
 	//+=====================================================================================================+
 	#else
 
-	struct TestArgs TestArgs[] = {
+	struct TestArgs Args[] = {
 		{
-			.PathBuf = "/Does/Not/Exist",
+			.Ptr = "/Does/Not/Exist",
 			.Mode = 0755,
-			.ExpRet = -EACCES,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = -EACCES,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "/Does",
+			.Ptr = "/Does",
 			.Mode = 0777,
-			.ExpRet = -EACCES,
+			.RetVal = -EACCES,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "Does/NewFolder",
+			.Ptr = "Does/NewFolder",
 			.Mode = 0755,
-			.ExpRet = -ENOENT,
+			.RetVal = -ENOENT,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "/bin",
+			.Ptr = "/bin",
 			.Mode = 0755,
-			.ExpRet = -ENOTDIR,
+			.RetVal = -ENOTDIR,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "/bin",
+			.Ptr = "/bin",
 			.Mode = 0755,
-			.ExpRet = -EEXIST,
-			.Flag = BIFROST_PATH_FOLLOW_SYMLINKS,
+			.RetVal = -EEXIST,
+			.Flag = BIFROST_PATH_FOLLOW,
 		},
 		{
-			.PathBuf = "/bin////////////////////////////////////////////////////////////////////////////////",
+			.Ptr = "/bin////////////////////////////////////////////////////////////////////////////////",
 			.Mode = 0755,
-			.ExpRet = -EEXIST,
-			.Flag = BIFROST_PATH_FOLLOW_SYMLINKS,
+			.RetVal = -EEXIST,
+			.Flag = BIFROST_PATH_FOLLOW,
 		},
 		{
-			.PathBuf = "//bin",
+			.Ptr = "//bin",
 			.Mode = 0755,
-			.ExpRet = -EEXIST,
-			.Flag = BIFROST_PATH_FOLLOW_SYMLINKS,
+			.RetVal = -EEXIST,
+			.Flag = BIFROST_PATH_FOLLOW,
 		},
 		{
-			.PathBuf = "/usr/bin",
+			.Ptr = "/usr/bin",
 			.Mode = 0755,
-			.ExpRet = -EEXIST,
+			.RetVal = -EEXIST,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "/bin/Cannot/Create",
+			.Ptr = "/bin/Cannot/Create",
 			.Mode = 0755,
-			.ExpRet = -ENOENT,
+			.RetVal = -ENOENT,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "/bin/Cannot/Create",
+			.Ptr = "/bin/Cannot/Create",
 			.Mode = 0755,
-			.ExpRet = -ENOTDIR,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = -ENOTDIR,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "/bin/Cannot/Create",
+			.Ptr = "/bin/Cannot/Create",
 			.Mode = 0755,
-			.ExpRet = -ENOENT,
-			.Flag = BIFROST_PATH_FOLLOW_SYMLINKS,
+			.RetVal = -ENOENT,
+			.Flag = BIFROST_PATH_FOLLOW,
 		},
 		{
-			.PathBuf = "/bin/Cannot/Create",
+			.Ptr = "/bin/Cannot/Create",
 			.Mode = 0755,
-			.ExpRet = -EACCES,
-			.Flag = BIFROST_PATH_FOLLOW_SYMLINKS | BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = -EACCES,
+			.Flag = BIFROST_PATH_FOLLOW | BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "/bin/Cannot",
+			.Ptr = "/bin/Cannot",
 			.Mode = 0755,
-			.ExpRet = -EACCES,
+			.RetVal = -EACCES,
 			.Flag = 0,
 		},
 		{
-			.PathBuf = "/bin/Cannot",
+			.Ptr = "/bin/Cannot",
 			.Mode = 0755,
-			.ExpRet = -EACCES,
-			.Flag = BIFROST_PATH_FOLLOW_SYMLINKS,
+			.RetVal = -EACCES,
+			.Flag = BIFROST_PATH_FOLLOW,
 		},
 		{
-			.PathBuf = "/bin/Cannot",
+			.Ptr = "/bin/Cannot",
 			.Mode = 0755,
-			.ExpRet = -ENOTDIR,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = -ENOTDIR,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "/bin/Cannot",
+			.Ptr = "/bin/Cannot",
 			.Mode = 0755,
-			.ExpRet = -EACCES,
-			.Flag = BIFROST_PATH_FOLLOW_SYMLINKS | BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = -EACCES,
+			.Flag = BIFROST_PATH_FOLLOW | BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "Does/Not/Exist",
+			.Ptr = "Does/Not/Exist",
 			.Mode = 0755,
-			.ExpRet = 0,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = 0,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "Does/Not/Exist",
+			.Ptr = "Does/Not/Exist",
 			.Mode = 0777,
-			.ExpRet = -EEXIST,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = -EEXIST,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "Does/Not/Exist/In/This/Location/Yet",
+			.Ptr = "Does/Not/Exist/In/This/Location/Yet",
 			.Mode = 0777,
-			.ExpRet = 0,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = 0,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "Does/Not//////////Exist////At////All",
+			.Ptr = "Does/Not//////////Exist////At////All",
 			.Mode = 0700,
-			.ExpRet = 0,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = 0,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "Testing/",
+			.Ptr = "Testing/",
 			.Mode = 0711,
-			.ExpRet = 0,
-			.Flag = BIFROST_PATH_PROCESS_PARENTS,
+			.RetVal = 0,
+			.Flag = BIFROST_PATH_CREATE,
 		},
 		{
-			.PathBuf = "Testing",
+			.Ptr = "Testing",
 			.Mode = 0755,
-			.ExpRet = -EEXIST,
+			.RetVal = -EEXIST,
 			.Flag = 0,
 		},
 	};
@@ -408,9 +404,8 @@ int main(void) {
 	//+=====================================================================================================+
 	#endif
 
-	for (size_t Index = 0; Index < BIFROST_ARRAY_SIZE(TestArgs); Index += 1) {
-		const char *PathBuf = TestArgs[Index].PathBuf;
-		(void)BifrostTestCreateDir__(PathBuf, strlen(PathBuf), TestArgs[Index].Mode, TestArgs[Index].Mode & ~CurrentMask, TestArgs[Index].ExpRet, TestArgs[Index].Flag);
+	for (size_t Index = 0; Index < BIFROST_ARRLEN(Args); Index += 1) {
+		(void)BifrostTestCreateDir__(Args[Index], Args[Index].Mode & ~(unsigned int)Mask);
 	}
 
 	return EXIT_SUCCESS;

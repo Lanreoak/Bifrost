@@ -20,14 +20,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-struct Path {
-	const char *StrPtr;
-	size_t StrLen;
-};
-
-static int BifrostTestNormalizePath__(struct BifrostString *Source, struct Path Path, size_t *Prefix, struct Path Exp, int ExpRet) {
+static int BifrostTestNormPath__(struct BifrostString *String, struct BifrostSlice Path, size_t *Prefix, struct BifrostSlice Exp, int ExpRet) {
 	size_t PrefixLen = 0;
-	int RetVal = BifrostNormalizePath(Path.StrPtr, Path.StrLen, (Prefix == NULL) ? NULL : &PrefixLen, &Source->StrPtr, &Source->StrLen, &Source->StrCap);
+	int RetVal = BifrostNormPath(Path, (Prefix == NULL) ? NULL : &PrefixLen, String);
 
 	if (RetVal != ExpRet) {
 		(void)fprintf(
@@ -41,32 +36,31 @@ static int BifrostTestNormalizePath__(struct BifrostString *Source, struct Path 
 			"| Actual Result.                                                                                                |\n"
 			"+===============================================================================================================+\n"
 			"ErrNum: '%03d', Description: '%s'\n\n",
-			Path.StrPtr, Path.StrLen, -ExpRet, BifrostStrError(-ExpRet), -RetVal, BifrostStrError(-RetVal)
+			Path.Ptr, Path.Len, -ExpRet, strerror(-ExpRet), -RetVal, strerror(-RetVal)
 		);
 		return -1;
 	}
 
-	if (strcmp(Source->StrPtr, Exp.StrPtr) != 0 || Source->StrLen != Exp.StrLen || (Prefix != NULL && *Prefix != PrefixLen)) {
+	if (strcmp(String->Ptr, Exp.Ptr) != 0 || String->Len != Exp.Len || (Prefix != NULL && *Prefix != PrefixLen)) {
 		(void)fprintf(
 			stderr,
 			"\n[-] TEST FAILED: PathBuf: '%s', PathLen '%zu'\n"
 			"+===============================================================================================================+\n"
 			"| Expected Result.                                                                                              |\n"
 			"+===============================================================================================================+\n"
-			"StrPtr: '%s', StrLen: '%zu', PrefixLen: '%zu'\n"
+			"Ptr: '%s', Len: '%zu', PrefixLen: '%zu'\n"
 			"+===============================================================================================================+\n"
 			"| Actual Result.                                                                                                |\n"
 			"+===============================================================================================================+\n"
-			"StrPtr: '%s', StrLen: '%zu', PrefixLen: '%zu'\n\n",
-			Path.StrPtr, Path.StrLen, Exp.StrPtr, Exp.StrLen, (Prefix == NULL) ? 0 : *Prefix, Source->StrPtr, Source->StrLen, PrefixLen
+			"Ptr: '%s', Len: '%zu', PrefixLen: '%zu'\n\n",
+			Path.Ptr, Path.Len, Exp.Ptr, Exp.Len, (Prefix == NULL) ? 0 : *Prefix, String->Ptr, String->Len, PrefixLen
 		);
 		return -1;
 	}
 
 	(void)fprintf(
 		stderr,
-		"[+] TEST PASSED: PathBuf: '%s', PathLen: '%zu' -> StrPtr: '%s', StrLen: '%zu'\n",
-		Path.StrPtr, Path.StrLen, Source->StrPtr, Source->StrLen
+		"[+] TEST PASSED: PathBuf: '%s', PathLen: '%zu' -> Ptr: '%s', Len: '%zu'\n", Path.Ptr, Path.Len, String->Ptr, String->Len
 	);
 	return 0;
 }
@@ -76,11 +70,11 @@ int main(void) {
 		stderr,
 		"\n"
 		"+===============================================================================================================+\n"
-		"| Running BifrostNormalizePath() tests.                                                                         |\n"
+		"| Running BifrostNormPath() tests.                                                                              |\n"
 		"+===============================================================================================================+\n"
 	);
 
-	struct BifrostString Source = { 0 };
+	struct BifrostString String = { 0 };
 
 	struct TestArgs {
 		size_t *Prefix;
@@ -1106,6 +1100,36 @@ int main(void) {
 			.Prefix = &(size_t) { 0 },
 			.ExpRet = 0,
 		},
+		{
+			.PathBuf = "a",
+			.ExpStr = "a",
+			.Prefix = &(size_t) { 0 },
+			.ExpRet = 0,
+		},
+		{
+			.PathBuf = "../a",
+			.ExpStr = "..\\a",
+			.Prefix = &(size_t) { 0 },
+			.ExpRet = 0,
+		},
+		{
+			.PathBuf = "a/..",
+			.ExpStr = ".",
+			.Prefix = &(size_t) { 0 },
+			.ExpRet = 0,
+		},
+		{
+			.PathBuf = "..\\a",
+			.ExpStr = "..\\a",
+			.Prefix = &(size_t) { 0 },
+			.ExpRet = 0,
+		},
+		{
+			.PathBuf = "a\\..",
+			.ExpStr = ".",
+			.Prefix = &(size_t) { 0 },
+			.ExpRet = 0,
+		},
 	};
 
 	//+=====================================================================================================+
@@ -1618,6 +1642,24 @@ int main(void) {
 			.Prefix = &(size_t) { 0 },
 			.ExpRet = 0,
 		},
+		{
+			.PathBuf = "a",
+			.ExpStr = "a",
+			.Prefix = &(size_t) { 0 },
+			.ExpRet = 0,
+		},
+		{
+			.PathBuf = "../a",
+			.ExpStr = "../a",
+			.Prefix = &(size_t) { 0 },
+			.ExpRet = 0,
+		},
+		{
+			.PathBuf = "a/..",
+			.ExpStr = ".",
+			.Prefix = &(size_t) { 0 },
+			.ExpRet = 0,
+		},
 	};
 
 	//+=====================================================================================================+
@@ -1625,20 +1667,20 @@ int main(void) {
 	//+=====================================================================================================+
 	#endif
 
-	for (size_t Index = 0; Index < BIFROST_ARRAY_SIZE(TestArgs); Index += 1) {
-		struct Path Path = {
-			.StrPtr = TestArgs[Index].PathBuf,
-			.StrLen = strlen(TestArgs[Index].PathBuf),
+	for (size_t Index = 0; Index < BIFROST_ARRLEN(TestArgs); Index += 1) {
+		struct BifrostSlice Path = {
+			.Ptr = TestArgs[Index].PathBuf,
+			.Len = strlen(TestArgs[Index].PathBuf),
 		};
 
-		struct Path Exp = {
-			.StrPtr = TestArgs[Index].ExpStr,
-			.StrLen = strlen(TestArgs[Index].ExpStr),
+		struct BifrostSlice Exp = {
+			.Ptr = TestArgs[Index].ExpStr,
+			.Len = strlen(TestArgs[Index].ExpStr),
 		};
 
-		(void)BifrostTestNormalizePath__(&Source, Path, TestArgs[Index].Prefix, Exp, TestArgs[Index].ExpRet);
+		(void)BifrostTestNormPath__(&String, Path, TestArgs[Index].Prefix, Exp, TestArgs[Index].ExpRet);
 	}
 
-	BifrostFree((void **)&Source.StrPtr, Source.StrCap, sizeof(*Source.StrPtr), BIFROST_MEM_ZERO_RANGE);
+	BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), BIFROST_MEM_ERASE);
 	return EXIT_SUCCESS;
 }

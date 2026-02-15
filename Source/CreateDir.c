@@ -31,49 +31,53 @@
 #endif
 
 //+=============================================================================================================+
-//| Checks if the provided file path refers to a directory.                                                     |
+//| Checks if the provided filepath refers to an existing directory.                                            |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * PathBuf is the string containing the file path to check.                                                  |
+//| * Ptr is the string containing the filepath to check.                                                       |
 //| * Flag                                                                                                      |
-//|   BIFROST_PATH_FOLLOW_SYMLINKS                                                                              |
-//|   Check the file referenced by the link, if the provided file path is a symbolic link.                      |
+//|   BIFROST_PATH_FOLLOW                                                                                       |
+//|   Follow symbolic links encountered while resolving the filepath to the specified directory.                |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * PathBuf must be a non-NULL, non-empty string, NUL terminated string.                                      |
+//| * Ptr must be a non-NULL, non-empty, NUL terminated string.                                                 |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and if an error is detected or if the provided path is not a        |
 //| directory, this function will return a negative number that corresponds to the detected error.              |
 //+=============================================================================================================+
-static int BifrostIsDir__(const char *PathBuf, int Flag) {
-	if ((Flag & BIFROST_PATH_FOLLOW_SYMLINKS) == BIFROST_PATH_FOLLOW_SYMLINKS) {
+static int BifrostIsDir__(const char *Ptr, int Flag) {
+	if ((Flag & BIFROST_PATH_FOLLOW) == BIFROST_PATH_FOLLOW) {
 		struct stat StatBuf = { 0 };
 		errno = 0;
 
-		if (stat(PathBuf, &StatBuf) == -1 || (StatBuf.st_mode & S_IFMT) != S_IFDIR) {
+		if (stat(Ptr, &StatBuf) == -1 || (StatBuf.st_mode & S_IFMT) != S_IFDIR) {
 			return (errno == 0) ? -ENOTDIR : -errno;
 		}
 	}
 	else {
 		#if defined(_WIN32)
-			DWORD RetVal = GetFileAttributes(PathBuf);
+			DWORD RetVal = GetFileAttributes(Ptr);
 
 			if (RetVal == INVALID_FILE_ATTRIBUTES) {
 				return -BifrostMapError(GetLastError());
 			}
 
-			if ((RetVal & FILE_ATTRIBUTE_DIRECTORY) != FILE_ATTRIBUTE_DIRECTORY || (RetVal & FILE_ATTRIBUTE_REPARSE_POINT) == FILE_ATTRIBUTE_REPARSE_POINT) {
+			if ((RetVal & FILE_ATTRIBUTE_DIRECTORY) != FILE_ATTRIBUTE_DIRECTORY) {
+				return -ENOTDIR;
+			}
+
+			if ((RetVal & FILE_ATTRIBUTE_REPARSE_POINT) == FILE_ATTRIBUTE_REPARSE_POINT) {
 				return -ENOTDIR;
 			}
 		#else
 			struct stat StatBuf = { 0 };
 			errno = 0;
 
-			if (lstat(PathBuf, &StatBuf) == -1 || (StatBuf.st_mode & S_IFMT) != S_IFDIR) {
+			if (lstat(Ptr, &StatBuf) == -1 || (StatBuf.st_mode & S_IFMT) != S_IFDIR) {
 				return (errno == 0) ? -ENOTDIR : -errno;
 			}
 		#endif
@@ -83,130 +87,109 @@ static int BifrostIsDir__(const char *PathBuf, int Flag) {
 }
 
 //+=============================================================================================================+
-//| Creates a new directory with the specified permissions. The specified permissions will be masked with       |
-//| the umask of the calling process.                                                                           |
+//| Creates a new directory with the specified permissions. The specified permissions will be implicitly        |
+//| masked with the umask of the calling process.                                                               |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * PathBuf is the string containing the directory to create.                                                 |
-//| * Mode is the integer containing the file permission bits to set when creating the directory.               |
+//| * Ptr is the string containing the directory to create.                                                     |
+//| * Mode is the file permission bit to set when creating the directory.                                       |
 //| * Flag                                                                                                      |
-//|   BIFROST_PATH_FOLLOW_SYMLINKS                                                                              |
-//|   Check the file referenced by the link, if the provided file path is a symbolic link.                      |
+//|   BIFROST_PATH_FOLLOW                                                                                       |
+//|   Follow symbolic links encountered while resolving the filepath to the specified directory.                |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * PathBuf must be a non-NULL, non-empty, NUL terminated string.                                             |
+//| * Ptr must be a non-NULL, non-empty, NUL terminated string.                                                 |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
-static int BifrostMkdir__(const char *PathBuf, unsigned int Mode, int Flag) {
+static int BifrostMkdir__(const char *Ptr, unsigned int Mode, int Flag) {
 	#if defined(_WIN32)
 		(void)Mode;
-		int RetVal = (mkdir(PathBuf) == -1) ? -errno : 0;
+		int RetVal = (mkdir(Ptr) == -1) ? -errno : 0;
 	#else
-		int RetVal = (mkdir(PathBuf, Mode) == -1) ? -errno : 0;
+		int RetVal = (mkdir(Ptr, Mode) == -1) ? -errno : 0;
 	#endif
 
-	return (RetVal == -EEXIST && (RetVal = BifrostIsDir__(PathBuf, Flag)) == 0) ? -EEXIST : RetVal;
-}
-
-//+=============================================================================================================+
-//| Frees all memory allocated by BifrostCreateDir() and returns the provided error code.                       |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * ToCreate is the BifrostString structure containing the file path.                                         |
-//| * RetVal is the value to return from this function.                                                         |
-//+=============================================================================================================+
-//| PRECONDITIONS                                                                                               |
-//+=============================================================================================================+
-//| * ToCreate.StrPtr must be a non-NULL pointer. Additionally, if ToCreate.StrPtr was heap allocated,          |
-//|   ToCreate.StrCap must be > BIFROST_BUFFER_SIZE.                                                            |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return whatever value was provided for RetVal.                                           |
-//+=============================================================================================================+
-static int BifrostExitCreateDir__(struct BifrostString ToCreate, int RetVal) {
-	if (ToCreate.StrCap > BIFROST_BUFFER_SIZE) {
-		BifrostFree((void **)&ToCreate.StrPtr, ToCreate.StrCap, sizeof(*ToCreate.StrPtr), BIFROST_MEM_ZERO_RANGE);
-	}
-
-	return RetVal;
+	return (RetVal == -EEXIST && (RetVal = BifrostIsDir__(Ptr, Flag)) == 0) ? -EEXIST : RetVal;
 }
 
 //+=============================================================================================================+
 //| Creates a new directory in the specified path. Note that by default, this function does not follow any      |
-//| encountered symbolic links.                                                                                 |
+//| symbolic links encountered while resolving the filepath.                                                    |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * PathBuf is the string containing the directory to create.                                                 |
-//| * PathLen is the number of bytes stored in PathBuf.                                                         |
-//| * Mode is the file permission bits to set when creating the directory.                                      |
+//| * Path is the BifrostSlice containing the filepath of the directory to create.                              |
+//| * Mode is the file permission bit to set when creating the directory.                                       |
 //| * Flag                                                                                                      |
-//|   BIFROST_PATH_PROCESS_PARENTS                                                                              |
-//|   Create all the missing parent components while creating the specified directory.                          |
+//|   BIFROST_PATH_CREATE                                                                                       |
+//|   Create all the missing parent directories before creating the specified directory.                        |
 //|                                                                                                             |
-//|   BIFROST_PATH_FOLLOW_SYMLINKS                                                                              |
-//|   Follow symbolic links encountered while creating the specified directory.                                 |
+//|   BIFROST_PATH_FOLLOW                                                                                       |
+//|   Follow symbolic links encountered while resolving the filepath to the specified directory.                |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * PathBuf must be a non-NULL, non-empty string and PathLen must be the exact length of that string,         |
-//|   excluding the terminating NUL byte.                                                                       |
-//| * Per the requirements of BifrostMalloc(), (PathLen + 1) must be < (PTRDIFF_MAX - 1).                       |
+//| * Path.Ptr must be a non-empty, (optionally) NUL terminated string and Path.Len must be the exact lenth     |
+//|   of that string, excluding the terminating NUL byte.                                                       |
+//| * Per the requirements of BifrostMalloc(), (Path.Len + 1) must be < (PTRDIFF_MAX - 1).                      |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
-int BifrostCreateDir(const char *PathBuf, size_t PathLen, unsigned int Mode, int Flag) {
-	char TmpBuf[BIFROST_BUFFER_SIZE];
-	int RetVal = 0;
+int BifrostCreateDir(struct BifrostSlice Path, unsigned int Mode, int Flag) {
+	char Ptr[BIFROST_BUFSIZE];
 
-	struct BifrostString ToCreate = { 0 }; size_t Prefix = 0;
-	{
-		if (PathLen < BIFROST_BUFFER_SIZE) {
-			ToCreate.StrPtr = TmpBuf;
-			ToCreate.StrLen = 0;
-			ToCreate.StrCap = BIFROST_BUFFER_SIZE;
-		}
+	struct BifrostString String = { 0 };
+	size_t Prefix = 0;
 
-		if ((RetVal = BifrostNormalizePath(PathBuf, PathLen, &Prefix, &ToCreate.StrPtr, &ToCreate.StrLen, &ToCreate.StrCap)) < 0) {
-			return BifrostExitCreateDir__(ToCreate, RetVal);
-		}
-
-		if (ToCreate.StrPtr[ToCreate.StrLen - 1] == BIFROST_PATH_SEPERATOR) {
-			ToCreate.StrLen -= 1;
-			ToCreate.StrPtr[ToCreate.StrLen] = '\0';
-		}
-	};
-
-	if ((Flag & BIFROST_PATH_PROCESS_PARENTS) != BIFROST_PATH_PROCESS_PARENTS) {
-		return BifrostExitCreateDir__(ToCreate, BifrostMkdir__(ToCreate.StrPtr, Mode, Flag));
+	if (Path.Len + 1 <= BIFROST_BUFSIZE) {
+		String.Ptr = Ptr;
+		String.Cap = BIFROST_BUFSIZE;
 	}
 
-	for (size_t Cursor = Prefix; Cursor < ToCreate.StrLen + 1; Cursor += 1) {
-		if (ToCreate.StrPtr[Cursor] != BIFROST_PATH_SEPERATOR && Cursor != ToCreate.StrLen) {
-			continue;
+	int RetVal = BifrostNormPath(Path, &Prefix, &String);
+
+	if (RetVal == 0) {
+		// Remove trailing path seperator. BifrostNormPath() guarantees only one trailing path seperator
+		// can be present, and that String.Len will always be >= 1.
+		if (String.Len > 1 && String.Ptr[String.Len - 1] == BIFROST_PATHSEP) {
+			String.Ptr[String.Len -= 1] = '\0';
 		}
 
-		ToCreate.StrPtr[Cursor] = '\0';
-
-		if ((RetVal = BifrostMkdir__(ToCreate.StrPtr, Mode, Flag)) < 0 && RetVal != -EEXIST) {
-			return BifrostExitCreateDir__(ToCreate, RetVal);
+		if ((Flag & BIFROST_PATH_CREATE) != BIFROST_PATH_CREATE) {
+			RetVal = BifrostMkdir__(String.Ptr, Mode, Flag);
 		}
+		else {
+			while (Prefix < String.Len + 1) {
+				if (String.Ptr[Prefix] == BIFROST_PATHSEP || Prefix == String.Len) {
+					String.Ptr[Prefix] = '\0';
+					RetVal = BifrostMkdir__(String.Ptr, Mode, Flag);
 
-		if (Cursor != ToCreate.StrLen) {
-			ToCreate.StrPtr[Cursor] = BIFROST_PATH_SEPERATOR;
+					if (RetVal < 0 && RetVal != -EEXIST) {
+						break;
+					}
+
+					if (Prefix != String.Len) {
+						String.Ptr[Prefix] = BIFROST_PATHSEP;
+					}
+				}
+
+				Prefix += 1;
+			}
 		}
 	}
 
-	return BifrostExitCreateDir__(ToCreate, RetVal);
+	if (Path.Len + 1 > BIFROST_BUFSIZE) {
+		BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), BIFROST_MEM_ERASE);
+	}
+
+	return RetVal;
 }

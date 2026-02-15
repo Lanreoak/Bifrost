@@ -19,6 +19,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <stdlib.h>
+#include <string.h>
 
 static int BifrostTestParseInt__(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_t TypeMax, int Base, void *Result, int ExpRet) {
 	int RetVal = BifrostParseInt(InpPtr, OutPtr, TypeMin, TypeMax, Base);
@@ -35,7 +36,7 @@ static int BifrostTestParseInt__(const char *InpPtr, void *OutPtr, intmax_t Type
 			"| Actual Result.                                                                                                |\n"
 			"+===============================================================================================================+\n"
 			"ErrNum: '%03d', Description: '%s'\n\n",
-			InpPtr, -ExpRet, BifrostStrError(-ExpRet), -RetVal, BifrostStrError(-RetVal)
+			InpPtr, -ExpRet, strerror(-ExpRet), -RetVal, strerror(-RetVal)
 		);
 		return -1;
 	}
@@ -100,12 +101,8 @@ int main(void) {
 
 	struct TestArgs {
 		const char *InpPtr;
-		union {
-			uintmax_t U; intmax_t I;
-		} OutPtr;
-		union {
-			uintmax_t U; intmax_t I;
-		} Result;
+		union { uintmax_t U; intmax_t I; } OutPtr;
+		union { uintmax_t U; intmax_t I; } Result;
 		intmax_t TypeMin;
 		uintmax_t TypeMax;
 		int Base;
@@ -243,6 +240,9 @@ int main(void) {
 		{ .InpPtr = "0o100755",  .OutPtr.U = 0, .Result.U = 0, .TypeMin = 0, .TypeMax = USHRT_MAX, .Base = 0,  .ExpRet = -EINVAL },
 		{ .InpPtr = "0o100755",  .OutPtr.U = 0, .Result.U = 0, .TypeMin = 0, .TypeMax = USHRT_MAX, .Base = 8,  .ExpRet = -EINVAL },
 		{ .InpPtr = "233A",      .OutPtr.U = 0, .Result.U = 0, .TypeMin = 0, .TypeMax = USHRT_MAX, .Base = 10, .ExpRet = -EINVAL },
+		{ .InpPtr = "233A",      .OutPtr.U = 0, .Result.U = 0, .TypeMin = 0, .TypeMax = 200,       .Base = 10, .ExpRet = -EINVAL },
+		{ .InpPtr = "233 ",      .OutPtr.U = 0, .Result.U = 0, .TypeMin = 0, .TypeMax = 200,       .Base = 10, .ExpRet = -EINVAL },
+		{ .InpPtr = " 233",      .OutPtr.U = 0, .Result.U = 0, .TypeMin = 0, .TypeMax = 200,       .Base = 10, .ExpRet = -EINVAL },
 
 		//+=============================================================================================+
 		//| Test large unsigned integer parsing failure.                                                |
@@ -271,7 +271,7 @@ int main(void) {
 		{ .InpPtr = "-2323232333333333333333333333333333333333333",    .OutPtr.I = 0, .Result.I = 0, .TypeMin = INTMAX_MIN, .TypeMax = INTMAX_MAX, .Base = 10, .ExpRet = -ERANGE },
 	};
 
-	for (size_t Index = 0; Index < BIFROST_ARRAY_SIZE(TestArgs); Index += 1) {
+	for (size_t Index = 0; Index < BIFROST_ARRLEN(TestArgs); Index += 1) {
 		if (TestArgs[Index].TypeMin < 0) {
 			intmax_t OutPtr = TestArgs[Index].OutPtr.I;
 			intmax_t Result = TestArgs[Index].Result.I;
@@ -286,4 +286,3 @@ int main(void) {
 
 	return EXIT_SUCCESS;
 }
-

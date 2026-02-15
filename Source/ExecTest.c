@@ -20,14 +20,14 @@
 #include <string.h>
 
 //+=============================================================================================================+
-//| Executes the provided command as a child process, waits for it to finish then collects and compares the     |
-//| contents of its standard streams and exit code with the provided values. Note that in the output            |
-//| structure, Process, the StdOut and StdErr fields have their StrLen field reset to 0 before executing the    |
-//| child process.                                                                                              |
+//| Executes Command as a child process, waits for it to finish then collects and compares the results of its   |
+//| standard streams and exit code with the provided values. Note that Process->{ StdOut, StdErr }->Len is      |
+//| reset to 0 before executing the child process.                                                              |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Process is the structure to collect the result of the execution of the child process into.                |
+//| * Process is the pointer to the BifrostProcess structure containing the execution context of the child      |
+//|   process.                                                                                                  |
 //| * Command is the program to run / execute in the child process.                                             |
 //| * InpPtr is the string containing the arguments to pass to the standard input of the child process. This    |
 //|   parameter can be NULL if interaction with the standard input stream is not needed.                        |
@@ -38,6 +38,7 @@
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
 //| * Process, Process->StdOut, Process->StdErr, Command, ExpOut, ExpErr must be non-NULL pointers.             |
+//| * If InpPtr is non-NULL, it must refer to a non-empty, NUL terminated string.                               |
 //| * Command must be a non-empty, NUL terminated string.                                                       |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -46,55 +47,55 @@
 //| test condition failures.                                                                                    |
 //+=============================================================================================================+
 int BifrostExecTest(struct BifrostProcess *Process, const char *Command, const char *InpPtr, const char *ExpOut, const char *ExpErr, int ExpRet) {
-	int RetVal = BifrostExec(Process, Command, InpPtr, (InpPtr == NULL) ? 0 : strlen(InpPtr), BIFROST_STRING_ZERO_LENGTH);
+	struct BifrostSlice *StdInp = (InpPtr == NULL) ? NULL : &(struct BifrostSlice) { .Ptr = InpPtr, .Len = strlen(InpPtr) };
+
+	Process->StdOut->Len = 0;
+	Process->StdErr->Len = 0;
+
+	int RetVal = BifrostExec(Process, Command, StdInp);
 
 	if (RetVal != 0) {
 		(void)fprintf(
 			stderr,
 			"\n[-] TEST FAILED: '%s'\n"
 			"+===============================================================================================================+\n"
-			"| Expected Result.                                                                                              |\n"
+			"| BifrostExec return value.                                                                                     |\n"
 			"+===============================================================================================================+\n"
-			"ErrNum: '%03d', Description: '%s'\n"
-			"+===============================================================================================================+\n"
-			"| Actual Result.                                                                                                |\n"
-			"+===============================================================================================================+\n"
-			"ErrNum: '%03d', Description: '%s'\n\n",
-			Command, 0, BifrostStrError(0), -RetVal, BifrostStrError(-RetVal)
+			"ErrNum: '%d', Description: '%s'\n\n", Command, -RetVal, strerror(-RetVal)
 		);
 		return -1;
 	}
 
-	if ((ExpOut[0] == '\0' && Process->StdOut->StrLen != 0) || (ExpOut[0] != '\0' && strcmp(ExpOut, Process->StdOut->StrPtr) != 0)) {
+	if ((ExpOut[0] == '\0' && Process->StdOut->Len != 0) || (ExpOut[0] != '\0' && strcmp(ExpOut, Process->StdOut->Ptr) != 0)) {
 		(void)fprintf(
 			stderr,
 			"\n[-] TEST FAILED: '%s'\n"
 			"+===============================================================================================================+\n"
 			"| Expected standard output.                                                                                     |\n"
 			"+===============================================================================================================+\n"
-			"StrLen: '%zu', StrPtr: '%s'\n"
+			"Len: '%zu', Ptr:\n'%s'\n"
 			"+===============================================================================================================+\n"
 			"| Actual standard output.                                                                                       |\n"
 			"+===============================================================================================================+\n"
-			"StrLen: '%zu', StrPtr: '%s'\n\n",
-			Command, strlen(ExpOut), ExpOut, strlen(Process->StdOut->StrPtr), Process->StdOut->StrPtr
+			"Len: '%zu', Ptr:\n'%s'\n\n",
+			Command, strlen(ExpOut), ExpOut, Process->StdOut->Len, Process->StdOut->Ptr
 		);
 		return -1;
 	}
 
-	if ((ExpErr[0] == '\0' && Process->StdErr->StrLen != 0) || (ExpErr[0] != '\0' && strcmp(ExpErr, Process->StdErr->StrPtr) != 0)) {
+	if ((ExpErr[0] == '\0' && Process->StdErr->Len != 0) || (ExpErr[0] != '\0' && strcmp(ExpErr, Process->StdErr->Ptr) != 0)) {
 		(void)fprintf(
 			stderr,
 			"\n[-] TEST FAILED: '%s'\n"
 			"+===============================================================================================================+\n"
 			"| Expected standard error.                                                                                      |\n"
 			"+===============================================================================================================+\n"
-			"StrLen: '%zu', StrPtr: '%s'\n"
+			"Len: '%zu', Ptr:\n'%s'\n"
 			"+===============================================================================================================+\n"
 			"| Actual standard error.                                                                                        |\n"
 			"+===============================================================================================================+\n"
-			"StrLen: '%zu', StrPtr: '%s'\n\n",
-			Command, strlen(ExpErr), ExpErr, strlen(Process->StdErr->StrPtr), Process->StdErr->StrPtr
+			"Len: '%zu', Ptr:\n'%s'\n\n",
+			Command, strlen(ExpErr), ExpErr, Process->StdErr->Len, Process->StdErr->Ptr
 		);
 		return -1;
 	}

@@ -18,11 +18,13 @@
 #include <Bifrost.h>
 #include <errno.h>
 #include <stdlib.h>
+#include <string.h>
 
 static void BifrostTestFree__(size_t Capacity, int Flag) {
 	struct BifrostString String = { 0 };
 
-	int RetVal = BifrostMalloc((void **)&String.StrPtr, &String.StrCap, sizeof(*String.StrPtr), Capacity, 0);
+	int RetVal = BifrostMalloc((void **)&String.Ptr, &String.Cap, sizeof(*String.Ptr), Capacity, 0);
+	BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), Flag);
 
 	if (RetVal != 0) {
 		(void)fprintf(
@@ -36,20 +38,8 @@ static void BifrostTestFree__(size_t Capacity, int Flag) {
 			"| Actual Result.                                                                                                |\n"
 			"+===============================================================================================================+\n"
 			"ErrNum: '%03d', Description: '%s'\n\n",
-			Capacity, 0, BifrostStrError(0), -RetVal, BifrostStrError(-RetVal)
+			Capacity, 0, strerror(0), -RetVal, strerror(-RetVal)
 		);
-		abort();
-	}
-
-	BifrostFree((void **)&String.StrPtr, String.StrCap, sizeof(*String.StrPtr), Flag);
-
-	if ((Flag & BIFROST_MEM_NULL_AFTER) == BIFROST_MEM_NULL_AFTER && String.StrPtr != NULL) {
-		(void)fprintf(stderr, "\n[-] TEST FAILED: Capacity: '%zu', Expected NULL pointer, Actual '%p'\n\n", Capacity, String.StrPtr);
-		abort();
-	}
-
-	if ((Flag & BIFROST_MEM_NULL_AFTER) != BIFROST_MEM_NULL_AFTER && String.StrPtr == NULL) {
-		(void)fprintf(stderr, "\n[-] TEST FAILED: Capacity: '%zu', Expected non-NULL pointer, Actual '%p'\n\n", Capacity, String.StrPtr);
 		abort();
 	}
 
@@ -68,19 +58,19 @@ int main(void) {
 	struct TestArgs { size_t Capacity; int Flags; } TestArgs[] = {
 		{
 			.Capacity = 1024,
-			.Flags = BIFROST_MEM_ZERO_RANGE
+			.Flags = BIFROST_MEM_ERASE
 		},
 		{
 			.Capacity = 1024 * 1024 * 5,
-			.Flags = BIFROST_MEM_ZERO_RANGE | BIFROST_MEM_NULL_AFTER
+			.Flags = BIFROST_MEM_ERASE
 		},
 		{
 			.Capacity = 512,
-			.Flags = BIFROST_MEM_NULL_AFTER
+			.Flags = 0
 		},
 	};
 
-	for (size_t Index = 0; Index < BIFROST_ARRAY_SIZE(TestArgs); Index += 1) {
+	for (size_t Index = 0; Index < BIFROST_ARRLEN(TestArgs); Index += 1) {
 		BifrostTestFree__(TestArgs[Index].Capacity, TestArgs[Index].Flags);
 	}
 

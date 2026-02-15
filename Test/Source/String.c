@@ -33,29 +33,29 @@ static int BifrostTestStringConcat__(const struct BifrostString *String, int Ret
 			"| Actual Result.                                                                                                |\n"
 			"+===============================================================================================================+\n"
 			"ErrNum: '%03d', Description: '%s'\n\n",
-			ExpStr, -ExpRet, BifrostStrError(-ExpRet), -RetVal, BifrostStrError(-RetVal)
+			ExpStr, -ExpRet, strerror(-ExpRet), -RetVal, strerror(-RetVal)
 		);
 		return -1;
 	}
 
-	if (strcmp(String->StrPtr, ExpStr) != 0 || String->StrLen != ExpLen || String->StrCap != ExpCap) {
+	if (strcmp(String->Ptr, ExpStr) != 0 || String->Len != ExpLen || String->Cap != ExpCap) {
 		(void)fprintf(
 			stderr,
 			"\n[-] TEST FAILED: '%s'\n"
 			"+===============================================================================================================+\n"
 			"| Expected Result.                                                                                              |\n"
 			"+===============================================================================================================+\n"
-			"StrLen: '%zu', StrCap: '%zu', StrPtr: '%s'\n"
+			"Len: '%zu', Cap: '%zu', Ptr: '%s'\n"
 			"+===============================================================================================================+\n"
 			"| Actual Result.                                                                                                |\n"
 			"+===============================================================================================================+\n"
-			"StrLen: '%zu', StrCap: '%zu', StrPtr: '%s'\n\n",
-			ExpStr, ExpLen, ExpCap, ExpStr, String->StrLen, String->StrCap, String->StrPtr
+			"Len: '%zu', Cap: '%zu', Ptr: '%s'\n\n",
+			ExpStr, ExpLen, ExpCap, ExpStr, String->Len, String->Cap, String->Ptr
 		);
 		return -1;
 	}
 
-	(void)fprintf(stderr, "[+] TEST PASSED: StrLen: '%zu', StrCap: '%zu', StrPtr: '%s'\n", String->StrLen, String->StrCap, String->StrPtr);
+	(void)fprintf(stderr, "[+] TEST PASSED: Len: '%zu', Cap: '%zu', Ptr: '%s'\n", String->Len, String->Cap, String->Ptr);
 	return 0;
 }
 
@@ -83,7 +83,7 @@ int main(void) {
 			.ExpStr = "TestStr: '0;38;2;71;128;97', TestInt: '232323'",
 			.ExpLen = strlen(TestArgs.ExpStr),
 			.ExpCap = TestArgs.ExpLen + 1,
-			.RetVal = BifrostStringConcat(&String, 0, "TestStr: '%s', TestInt: '%zu'", "0;38;2;71;128;97", (size_t)232323),
+			.RetVal = BifrostStringConcat(&String, "TestStr: '%s', TestInt: '%zu'", "0;38;2;71;128;97", (size_t)232323),
 			.ExpRet = 0,
 		};
 
@@ -94,24 +94,26 @@ int main(void) {
 			.ExpStr = "TestStr: '0;38;2;71;128;97', TestInt: '232323' Testing 124, TestStr: '0;38;2;71;128;97', TestInt: '232323'",
 			.ExpLen = strlen(TestArgs.ExpStr),
 			.ExpCap = TestArgs.ExpLen + 1,
-			.RetVal = BifrostStringConcat(&String, 0, " Testing 124, TestStr: '%s', TestInt: '%d'", "0;38;2;71;128;97", 232323),
+			.RetVal = BifrostStringConcat(&String, " Testing 124, TestStr: '%s', TestInt: '%d'", "0;38;2;71;128;97", 232323),
 			.ExpRet = 0,
 		};
 
 		(void)BifrostTestStringConcat__(&String, TestArgs.RetVal, TestArgs.ExpStr, TestArgs.ExpLen, TestArgs.ExpCap, TestArgs.ExpRet);
 	};
 	{
+		String.Len = 0;
+
 		struct TestArgs TestArgs = {
-			.ExpStr = "Testing 124, TestStr: '0;38;2;71;128;97', TestInt: '232323'\r\r",
+			.ExpStr = "Testing 124, TestStr: '0;38;2;71;128;97', TestInt: '232323'\r\n",
 			.ExpLen = strlen(TestArgs.ExpStr),
-			.ExpCap = String.StrCap,
-			.RetVal = BifrostStringConcat(&String, BIFROST_STRING_ZERO_LENGTH, "Testing 124, TestStr: '%s', TestInt: '%d'\r\r", "0;38;2;71;128;97", 232323),
+			.ExpCap = String.Cap,
+			.RetVal = BifrostStringConcat(&String, "Testing 124, TestStr: '%s', TestInt: '%d'\r\n", "0;38;2;71;128;97", 232323),
 			.ExpRet = 0,
 		};
 
 		(void)BifrostTestStringConcat__(&String, TestArgs.RetVal, TestArgs.ExpStr, TestArgs.ExpLen, TestArgs.ExpCap, TestArgs.ExpRet);
 	};
 
-	BifrostFree((void **)&String.StrPtr, String.StrCap, sizeof(*String.StrPtr), BIFROST_MEM_ZERO_RANGE);
+	BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), BIFROST_MEM_ERASE);
 	return EXIT_SUCCESS;
 }

@@ -40,36 +40,12 @@ static int BifrostTestMapError__(unsigned int WinErr, int ExpRet) {
 			"| Actual Result.                                                                                                |\n"
 			"+===============================================================================================================+\n"
 			"ErrNum: '%03d', Description: '%s'\n\n",
-			WinErr, ExpRet, BifrostStrError(ExpRet), RetVal, BifrostStrError(RetVal)
+			WinErr, ExpRet, strerror(ExpRet), RetVal, strerror(RetVal)
 		);
 		return -1;
 	}
 
-	(void)fprintf(stderr, "[+] TEST PASSED: WinErr '%u' -> ExpRet '%d'\n", WinErr, RetVal);
-	return 0;
-}
-
-static int BifrostTestStrError__(int ExpRet, const char *ErrStr) {
-	const char *RetVal = BifrostStrError(ExpRet);
-
-	if (strcmp(RetVal, ErrStr) != 0) {
-		(void)fprintf(
-			stderr,
-			"\n[-] TEST FAILED: ExpRet: %d\n"
-			"+===============================================================================================================+\n"
-			"| Expected Result.                                                                                              |\n"
-			"+===============================================================================================================+\n"
-			"ErrNum: '%03d', Description: '%s'\n"
-			"+===============================================================================================================+\n"
-			"| Actual Result.                                                                                                |\n"
-			"+===============================================================================================================+\n"
-			"ErrNum: '%03d', Description: '%s'\n\n",
-			ExpRet, ExpRet, ErrStr, ExpRet, RetVal
-		);
-		return -1;
-	}
-
-	(void)fprintf(stderr, "[+] TEST PASSED: ExpRet: '%d', StrError: '%s'\n", ExpRet, RetVal);
+	(void)fprintf(stderr, "[+] TEST PASSED: WinErr '%u' -> errno '%d'\n", WinErr, RetVal);
 	return 0;
 }
 
@@ -112,50 +88,8 @@ int main(void) {
 		#endif
 	};
 
-	for (size_t Index = 0; Index < BIFROST_ARRAY_SIZE(Array); Index += 1) {
+	for (size_t Index = 0; Index < BIFROST_ARRLEN(Array); Index += 1) {
 		(void)BifrostTestMapError__((unsigned int)Array[Index][0], Array[Index][1]);
-	}
-
-	(void)fprintf(
-		stderr,
-		"\n"
-		"+===============================================================================================================+\n"
-		"| Running BifrostStrError() tests.                                                                              |\n"
-		"+===============================================================================================================+\n"
-	);
-
-	struct Error { const char *Desc; int ExpRet; } Error[] = {
-		{
-			.Desc = "Success",
-			.ExpRet = 0,
-		},
-		{
-			.Desc = "Invalid argument",
-			.ExpRet = EINVAL,
-		},
-		{
-			.Desc = "Unknown error number",
-			.ExpRet = 255,
-		},
-		{
-			.Desc = "Unknown error number",
-			.ExpRet = -1,
-		},
-		#if defined(_WIN32)
-		{
-			.Desc = "Too many symbolic links encountered",
-			.ExpRet = BifrostMapError(ERROR_CANT_RESOLVE_FILENAME),
-		},
-		#else
-		{
-			.Desc = "Invalid argument",
-			.ExpRet = BifrostMapError(ERANGE),
-		},
-		#endif
-	};
-
-	for (size_t Index = 0; Index < BIFROST_ARRAY_SIZE(Error); Index += 1) {
-		(void)BifrostTestStrError__(Error[Index].ExpRet, Error[Index].Desc);
 	}
 
 	return EXIT_SUCCESS;

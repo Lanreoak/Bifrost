@@ -20,9 +20,9 @@
 #include <errno.h>
 
 //+=============================================================================================================+
-//| Parses and converts a string into a (un)signed integer within the specified range. Note that unlike the     |
-//| strto family of functions, this function will error when provided with strings beginning or ending with     |
-//| whitespace.                                                                                                 |
+//| Parses and converts the provided string into an (un)signed integer within the specified range. Note that    |
+//| unlike the strto family of functions, this function will error when provided with a string that starts or   |
+//| ends with whitespace.                                                                                       |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
@@ -50,7 +50,7 @@ int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_
 		return -EINVAL;
 	}
 
-	union PtrType { uintmax_t *U; intmax_t *I; } PtrType = { .I = OutPtr };
+	union PtrType { uintmax_t *U; intmax_t *I; } PtrType = { OutPtr };
 
 	errno = 0;
 	char *TmpStr = NULL;
@@ -60,6 +60,10 @@ int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_
 
 		if (errno != 0) {
 			return -errno;
+		}
+
+		if (TmpStr != NULL && TmpStr[0] != '\0') {
+			return -EINVAL;
 		}
 
 		if (*PtrType.I < TypeMin || *PtrType.I > (intmax_t)TypeMax) {
@@ -73,10 +77,14 @@ int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_
 			return -errno;
 		}
 
+		if (TmpStr != NULL && TmpStr[0] != '\0') {
+			return -EINVAL;
+		}
+
 		if (*PtrType.U < (uintmax_t)TypeMin || *PtrType.U > TypeMax) {
 			return -ERANGE;
 		}
 	}
 
-	return (TmpStr != NULL && TmpStr[0] != '\0') ? -EINVAL : 0;
+	return 0;
 }
