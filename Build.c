@@ -22,6 +22,9 @@
 #include <string.h>
 #include <unistd.h>
 
+//+=============================================================================================================+
+//| Version guards.                                                                                             |
+//+=============================================================================================================+
 #if defined(APOLLO_VERSION)
 	#if (APOLLO_VERSION_MAJOR != 3 || APOLLO_VERSION_MINOR != 0 || APOLLO_VERSION_PATCH != 0)
 		#error "Only libApollo version 3.0.0 is currently supported"
@@ -76,124 +79,247 @@ static const char Version[] = {
 };
 
 //+=============================================================================================================+
-//| Structure for declaring source files and their resulting binary file name.                                  |
+//| The filename of the static lib .a file to create.                                                           |
 //+=============================================================================================================+
-struct SourceBin {
-	//+=====================================================================================================+
-	//| The source file.                                                                                    |
-	//+=====================================================================================================+
-	const char *SrcFile;
-
-	//+=====================================================================================================+
-	//| The name of the output binary file.                                                                 |
-	//+=====================================================================================================+
-	const char *BinFile;
-};
+#define STATIC_LIB "libBifrost.a"
 
 //+=============================================================================================================+
-//| Flags to control compilation.                                                                               |
+//| The directory to store all the compiled objects into.                                                       |
 //+=============================================================================================================+
-struct BuildUserOpt {
-	//+=====================================================================================================+
-	//| The buffer used for string manipulation.                                                            |
-	//+=====================================================================================================+
-	struct BifrostString String;
+#define BUILD_DIR "Build"
 
-	//+=====================================================================================================+
-	//| The execution context of the child process.                                                         |
-	//+=====================================================================================================+
-	struct BifrostProcess Process;
+//+=============================================================================================================+
+//| The default compiler to use if '--compiler' is not specified.                                               |
+//+=============================================================================================================+
+#define COMPILER "/usr/bin/gcc"
 
-	//+=====================================================================================================+
-	//| Array containing the source files.                                                                  |
-	//+=====================================================================================================+
-	struct SourceBin *Source;
+//+=============================================================================================================+
+//| The default ar to use if '--archive' is not specified.                                                      |
+//+=============================================================================================================+
+#define ARCHIVE "/usr/bin/ar"
 
-	//+=====================================================================================================+
-	//| Array containing the test source files.                                                             |
-	//+=====================================================================================================+
-	struct SourceBin *Test;
+//+=============================================================================================================+
+//| Compiler flags.                                                                                             |
+//+=============================================================================================================+
+#define FLAGS "-O3 -std=c99 -Wall -Wextra -Wpedantic -Wvla -Wshadow -Winline -I Include"
 
+//+=============================================================================================================+
+//| Structure used to process user options.                                                                     |
+//+=============================================================================================================+
+struct UserOpt {
 	//+=====================================================================================================+
-	//| The absolute filepath to the compiler to use for building.                                          |
+	//| '--compiler' / '-c'.                                                                                |
 	//+=====================================================================================================+
 	const char *Compiler;
 
 	//+=====================================================================================================+
-	//| The compiler flags.                                                                                 |
-	//+=====================================================================================================+
-	const char *Flags;
-
-	//+=====================================================================================================+
-	//| The absolute filepath to the ar to use for building.                                                |
+	//| '--archive' / '-a'.                                                                                 |
 	//+=====================================================================================================+
 	const char *Archive;
 
 	//+=====================================================================================================+
-	//| The directory to store all the compiled object into.                                                |
-	//+=====================================================================================================+
-	const char *BuildDir;
-
-	//+=====================================================================================================+
-	//| The file name of the static lib .a file to create.                                                  |
-	//+=====================================================================================================+
-	const char *StaticLib;
-
-	//+=====================================================================================================+
 	//| '--test' / '-t'.                                                                                    |
 	//+=====================================================================================================+
-	size_t BuildTest;
+	int BuildTest;
+
+	//+=====================================================================================================+
+	//| Explicit padding bytes. Reserved.                                                                   |
+	//+=====================================================================================================+
+	char Padding__[sizeof(void *) - sizeof(int)];
 };
 
-static int RunCommand__(struct BuildUserOpt *UserOpt) {
-	UserOpt->Process.StdOut->Len = 0;
-	UserOpt->Process.StdErr->Len = 0;
+//+=============================================================================================================+
+//| Structure for registering source files and their resulting binaries.                                        |
+//+=============================================================================================================+
+struct SourceBin {
+	//+=====================================================================================================+
+	//| The relative / absolute path to the source file.                                                    |
+	//+=====================================================================================================+
+	const char *Src;
 
-	int RetVal = BifrostExec(&UserOpt->Process, UserOpt->String.Ptr, NULL);
+	//+=====================================================================================================+
+	//| The name of the output binary file.                                                                 |
+	//+=====================================================================================================+
+	const char *Bin;
+};
+
+//+=============================================================================================================+
+//| Source files for libBifrost.                                                                                |
+//+=============================================================================================================+
+static struct SourceBin Source[] = {
+	{
+		.Src = "Source/Alloc.c",
+		.Bin = "Alloc.o"
+	},
+	{
+		.Src = "Source/CreateDir.c",
+		.Bin = "CreateDir.o"
+	},
+	{
+		.Src = "Source/Error.c",
+		.Bin = "Error.o"
+	},
+	{
+		.Src = "Source/Exec.c",
+		.Bin = "Exec.o"
+	},
+	{
+		.Src = "Source/ExecTest.c",
+		.Bin = "ExecTest.o"
+	},
+	{
+		.Src = "Source/ParseInt.c",
+		.Bin = "ParseInt.o"
+	},
+	{
+		.Src = "Source/Path.c",
+		.Bin = "Path.o"
+	},
+	{
+		.Src = "Source/Read.c",
+		.Bin = "Read.o"
+	},
+	{
+		.Src = "Source/String.c",
+		.Bin = "String.o"
+	},
+	{
+		.Src = "Source/Write.c",
+		.Bin = "Write.o"
+	},
+};
+
+//+=============================================================================================================+
+//| Source files for libBifrost tests.                                                                          |
+//+=============================================================================================================+
+static struct SourceBin TestSource[] = {
+	{
+		.Src = "Test/Source/CreateDir.c",
+		.Bin = "CreateDir"
+	},
+	{
+		.Src = "Test/Source/Error.c",
+		.Bin = "Error"
+	},
+	{
+		.Src = "Test/Source/Exec.c",
+		.Bin = "Exec"
+	},
+	{
+		.Src = "Test/Source/Fread.c",
+		.Bin = "Fread"
+	},
+	{
+		.Src = "Test/Source/Free.c",
+		.Bin = "Free"
+	},
+	{
+		.Src = "Test/Source/Fwrite.c",
+		.Bin = "Fwrite"
+	},
+	{
+		.Src = "Test/Source/Malloc.c",
+		.Bin = "Malloc"
+	},
+	{
+		.Src = "Test/Source/ParseInt.c",
+		.Bin = "ParseInt"
+	},
+	{
+		.Src = "Test/Source/Path.c",
+		.Bin = "Path"
+	},
+	{
+		.Src = "Test/Source/Read.c",
+		.Bin = "Read"
+	},
+	{
+		.Src = "Test/Source/Realloc.c",
+		.Bin = "Realloc"
+	},
+	{
+		.Src = "Test/Source/String.c",
+		.Bin = "String"
+	},
+	{
+		.Src = "Test/Source/Write.c",
+		.Bin = "Write"
+	},
+};
+
+//+=============================================================================================================+
+//| The buffer used for string manipulation.                                                                    |
+//+=============================================================================================================+
+struct BifrostString String = { 0 };
+
+//+=============================================================================================================+
+//| The execution context of the child process used for compilation.                                            |
+//+=============================================================================================================+
+struct BifrostProcess Process = {
+	.StdOut = &(struct BifrostString) { 0 },
+	.StdErr = &(struct BifrostString) { 0 },
+	.RetVal = -1,
+	.Length = 5 * 1024 * 1024
+};
+
+static int RunCommand__() {
+	Process.StdOut->Len = 0;
+	Process.StdErr->Len = 0;
+
+	int RetVal = BifrostExec(&Process, String.Ptr, NULL);
 
 	if (RetVal < 0) {
-		(void)fprintf(stderr, "%s: Failed to run command '%s': %s\n", PROGRAM, UserOpt->String.Ptr, strerror(-RetVal));
+		(void)fprintf(stderr, "%s: Failed to run command '%s': %s\n", PROGRAM, String.Ptr, strerror(-RetVal));
 		abort();
 	}
 
-	(void)fprintf(stdout, "%s: '%s'\n", (UserOpt->Process.RetVal == 0) ? "[INFO]" : "[ERROR]", UserOpt->String.Ptr);
+	(void)fprintf(stdout, "%s: '%s'\n", (Process.RetVal == 0) ? "[INFO]" : "[ERROR]", String.Ptr);
 
-	if (UserOpt->Process.StdOut->Len != 0) {
-		(void)fprintf(stdout, "%s\n", UserOpt->Process.StdOut->Ptr);
+	if (Process.StdOut->Len != 0) {
+		(void)fprintf(
+			stdout,
+			"\n"
+			"+===============================================================================================================+\n"
+			"| Standard output.                                                                                              |\n"
+			"+===============================================================================================================+\n"
+			"%s\n", Process.StdOut->Ptr
+		);
 	}
 
-	if (UserOpt->Process.StdErr->Len != 0) {
-		(void)fprintf(stdout, "%s\n", UserOpt->Process.StdErr->Ptr);
+	if (Process.StdErr->Len != 0) {
+		(void)fprintf(
+			stdout,
+			"\n"
+			"+===============================================================================================================+\n"
+			"| Standard error.                                                                                               |\n"
+			"+===============================================================================================================+\n"
+			"%s\n", Process.StdErr->Ptr
+		);
 	}
 
-	return UserOpt->Process.RetVal;
+	return Process.RetVal;
 }
 
-int BuildStaticLib__(struct BuildUserOpt *UserOpt) {
-	for (size_t Index = 0; UserOpt->Source[Index].SrcFile != NULL; Index += 1) {
-		UserOpt->String.Len = 0;
-
-		int RetVal = BifrostStringConcat(
-			&UserOpt->String,
-			"%s %s -c %s -o %s/%s",
-			UserOpt->Compiler, UserOpt->Flags, UserOpt->Source[Index].SrcFile, UserOpt->BuildDir, UserOpt->Source[Index].BinFile
-		);
+static int BuildStaticLib__(struct UserOpt UserOpt) {
+	for (size_t Index = 0; Index < BIFROST_ARRLEN(Source); Index += 1) {
+		String.Len = 0;
+		int RetVal = BifrostStringConcat(&String, "%s %s -c %s -o %s/%s", UserOpt.Compiler, FLAGS, Source[Index].Src, BUILD_DIR, Source[Index].Bin);
 
 		if (RetVal < 0) {
 			(void)fprintf(stderr, "%s: Failed to build compiler arguments: %s\n", PROGRAM, strerror(-RetVal));
 			return RetVal;
 		}
 
-		if ((RetVal = RunCommand__(UserOpt)) < 0) {
+		if ((RetVal = RunCommand__()) < 0) {
 			return RetVal;
 		}
 	}
 
-	UserOpt->String.Len = 0;
-	(void)BifrostStringConcat(&UserOpt->String, "%s rcs %s/%s", UserOpt->Archive, UserOpt->BuildDir, UserOpt->StaticLib);
+	String.Len = 0;
+	(void)BifrostStringConcat(&String, "%s rcs %s/%s", UserOpt.Archive, BUILD_DIR, STATIC_LIB);
 
-	for (size_t Index = 0; UserOpt->Source[Index].BinFile != NULL; Index += 1) {
-		int RetVal = BifrostStringConcat(&UserOpt->String, " %s/%s", UserOpt->BuildDir, UserOpt->Source[Index].BinFile);
+	for (size_t Index = 0; Index < BIFROST_ARRLEN(Source); Index += 1) {
+		int RetVal = BifrostStringConcat(&String, " %s/%s", BUILD_DIR, Source[Index].Bin);
 
 		if (RetVal < 0) {
 			(void)fprintf(stderr, "%s: Failed to build ar arguments: %s\n", PROGRAM, strerror(-RetVal));
@@ -201,29 +327,24 @@ int BuildStaticLib__(struct BuildUserOpt *UserOpt) {
 		}
 	}
 
-	return RunCommand__(UserOpt);
+	return RunCommand__();
 }
 
-int BuildTest__(struct BuildUserOpt *UserOpt) {
+static int BuildTest__(struct UserOpt UserOpt) {
 	if (BuildStaticLib__(UserOpt) < 0) {
 		abort();
 	}
 
-	for (size_t Index = 0; UserOpt->Test[Index].SrcFile != NULL; Index += 1) {
-		UserOpt->String.Len = 0;
-
-		int RetVal = BifrostStringConcat(
-			&UserOpt->String,
-			"%s %s %s -o %s/%s %s/%s",
-			UserOpt->Compiler, UserOpt->Flags, UserOpt->Test[Index].SrcFile, UserOpt->BuildDir, UserOpt->Test[Index].BinFile, UserOpt->BuildDir, UserOpt->StaticLib
-		);
+	for (size_t Index = 0; Index < BIFROST_ARRLEN(TestSource); Index += 1) {
+		String.Len = 0;
+		int RetVal = BifrostStringConcat(&String, "%s %s %s -o %s/%s %s/%s", UserOpt.Compiler, FLAGS, TestSource[Index].Src, BUILD_DIR, TestSource[Index].Bin, BUILD_DIR, STATIC_LIB);
 
 		if (RetVal < 0) {
 			(void)fprintf(stderr, "%s: Failed to build compiler arguments: %s\n", PROGRAM, strerror(-RetVal));
 			return RetVal;
 		}
 
-		if ((RetVal = RunCommand__(UserOpt)) < 0) {
+		if ((RetVal = RunCommand__()) < 0) {
 			return RetVal;
 		}
 	}
@@ -261,7 +382,7 @@ int main(int Argc, char *Argv[]) {
 	};
 
 	struct Apollo Apollo = { 0 };
-	struct BuildUserOpt UserOpt = { 0 };
+	struct UserOpt UserOpt = { 0 };
 
 	while (ApolloParseOpt(Argc, Argv, &Apollo, OptList, APOLLO_ARRLEN(OptList), 0) == 0) {
 		if (ApolloOptCheck(&Apollo, "--archive", "-a") == 0) {
@@ -322,75 +443,21 @@ int main(int Argc, char *Argv[]) {
 		return EXIT_FAILURE;
 	}
 
-	// Compiler args
-	UserOpt.Archive   = (UserOpt.Archive  == NULL) ? "/usr/bin/ar"  : UserOpt.Archive;
-	UserOpt.Compiler  = (UserOpt.Compiler == NULL) ? "/usr/bin/gcc" : UserOpt.Compiler;
-	UserOpt.StaticLib = "libBifrost.a";
-	UserOpt.BuildDir  = "Build";
-	UserOpt.Flags = (const char *) {
-		"-O3 "
-		"-std=c99 "
-		"-Wall "
-		"-Wextra "
-		"-Wpedantic "
-		"-Wvla "
-		"-Wshadow "
-		"-Winline "
-		"-I Include"
-	};
+	UserOpt.Archive  = (UserOpt.Archive  == NULL) ? ARCHIVE  : UserOpt.Archive;
+	UserOpt.Compiler = (UserOpt.Compiler == NULL) ? COMPILER : UserOpt.Compiler;
 
-	// Buffers.
-	UserOpt.String  = (struct BifrostString) { 0 };
-	UserOpt.Process = (struct BifrostProcess) {
-		.StdOut = &(struct BifrostString) { 0 },
-		.StdErr = &(struct BifrostString) { 0 },
-		.RetVal = -1,
-		.Length = 5 * 1024 * 1024
-	};
-
-	// Source / Bin files.
-	UserOpt.Source = (struct SourceBin[]) {
-		{ "Source/Alloc.c",     "Alloc.o"     },
-		{ "Source/CreateDir.c", "CreateDir.o" },
-		{ "Source/Error.c",     "Error.o"     },
-		{ "Source/Exec.c",      "Exec.o"      },
-		{ "Source/ExecTest.c",  "ExecTest.o"  },
-		{ "Source/ParseInt.c",  "ParseInt.o"  },
-		{ "Source/Path.c",      "Path.o"      },
-		{ "Source/Read.c",      "Read.o"      },
-		{ "Source/String.c",    "String.o"    },
-		{ "Source/Write.c",     "Write.o"     },
-		{ NULL,                 NULL          },
-	};
-	UserOpt.Test = (struct SourceBin[]) {
-		{ "Test/Source/CreateDir.c", "CreateDir" },
-		{ "Test/Source/Error.c",     "Error"     },
-		{ "Test/Source/Exec.c",      "Exec"      },
-		{ "Test/Source/Fread.c",     "Fread"     },
-		{ "Test/Source/Free.c",      "Free"      },
-		{ "Test/Source/Fwrite.c",    "Fwrite"    },
-		{ "Test/Source/Malloc.c",    "Malloc"    },
-		{ "Test/Source/ParseInt.c",  "ParseInt"  },
-		{ "Test/Source/Path.c",      "Path"      },
-		{ "Test/Source/Read.c",      "Read"      },
-		{ "Test/Source/Realloc.c",   "Realloc"   },
-		{ "Test/Source/String.c",    "String"    },
-		{ "Test/Source/Write.c",     "Write"     },
-		{ NULL,                      NULL        },
-	};
-
-	int RetVal = BifrostCreateDir((struct BifrostSlice) { UserOpt.BuildDir, strlen(UserOpt.BuildDir) }, 0755, BIFROST_PATH_CREATE);
+	int RetVal = BifrostCreateDir((struct BifrostSlice) { BUILD_DIR, strlen(BUILD_DIR) }, 0755, BIFROST_PATH_CREATE);
 
 	if (RetVal < 0 && RetVal != -EEXIST) {
-		(void)fprintf(stderr, "%s: Failed to create build directory '%s': %s\n", PROGRAM, UserOpt.BuildDir, strerror(-RetVal));
+		(void)fprintf(stderr, "%s: Failed to create build directory '%s': %s\n", PROGRAM, BUILD_DIR, strerror(-RetVal));
 		return EXIT_FAILURE;
 	}
 
-	RetVal = (UserOpt.BuildTest == 1) ? BuildTest__(&UserOpt) : BuildStaticLib__(&UserOpt);
+	RetVal = (UserOpt.BuildTest == 1) ? BuildTest__(UserOpt) : BuildStaticLib__(UserOpt);
 
-	BifrostFree(UserOpt.String.Ptr,          UserOpt.String.Cap,          sizeof(char), BIFROST_MEM_ERASE);
-	BifrostFree(UserOpt.Process.StdErr->Ptr, UserOpt.Process.StdErr->Cap, sizeof(char), BIFROST_MEM_ERASE);
-	BifrostFree(UserOpt.Process.StdOut->Ptr, UserOpt.Process.StdOut->Cap, sizeof(char), BIFROST_MEM_ERASE);
+	BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), BIFROST_MEM_ERASE);
+	BifrostFree(Process.StdErr->Ptr, Process.StdErr->Cap, sizeof(*Process.StdErr->Ptr), BIFROST_MEM_ERASE);
+	BifrostFree(Process.StdOut->Ptr, Process.StdOut->Cap, sizeof(*Process.StdOut->Ptr), BIFROST_MEM_ERASE);
 
 	return (RetVal < 0) ? EXIT_FAILURE : EXIT_SUCCESS;
 }
