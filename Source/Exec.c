@@ -472,42 +472,44 @@ static int BifrostParseCommand__(struct BifrostArray *Array, const char *Command
 
 		Token.Ptr = &Slice.Ptr[Cursor - Token.Len];
 
-		for (size_t Index__ = 0; Index__ < Token.Len; Index__ += 1) {
-			if (Token.Ptr[Index__] != '\'' && Token.Ptr[Index__] != '"') {
+		for (size_t Index = 0; Index < Token.Len; Index += 1) {
+			if (Token.Ptr[Index] != '\'' && Token.Ptr[Index] != '"') {
 				continue;
 			}
 
-			char Quote = Token.Ptr[Index__];
+			char Quote = Token.Ptr[Index];
+			size_t Rem = Slice.Len - Cursor + Token.Len;
 
-			for (size_t Index = 0, Seen = 0; Cursor < Slice.Len + 1; Index += 1, Cursor += 1) {
-				// The starting quote does not have a matching ending quote.
-				if (Cursor == Slice.Len) {
-					Cursor -= Index;
-					goto AddToken;
-				}
-
-				if (Token.Ptr[Token.Len + Index] != Quote) {
+			for (size_t Index__ = Index + 1, Seen = 0; Index__ < Rem; Index__ += 1) {
+				if (Token.Ptr[Index__] != Quote) {
 					continue;
 				}
 
-				// Ensure the ending quote is followed by ' '.
-				if (Cursor + 1 < Slice.Len && (Token.Ptr[Token.Len + Index + 1] != ' ' || Seen != 0)) {
+				// A matching quote was found, but it's the start of a subquote.
+				if (Index__ + 1 < Rem && (Seen != 0 || Token.Ptr[Index__ + 1] != ' ')) {
 					Seen += 1;
 					continue;
 				}
 
-				Cursor += 1;
-				Token.Len += (Index + 1);
-				goto AddToken;
+				// Index__ will always be >= Token.Len because of the check above.
+				Cursor += (Index__ - Token.Len);
+
+				// Remove the leading and ending quotes.
+				if ((Token.Len = Index__ - 1) != 0) {
+					(void)memmove(&Token.Ptr[Index], &Token.Ptr[Index + 1], Token.Len - Index);
+				}
+
+				break;
 			}
+
+			break;
 		}
 
-		AddToken:
-			Token.Ptr[Token.Len] = '\0';
-			Token.Len = 0;
+		Token.Ptr[Token.Len] = '\0';
+		Token.Len = 0;
 
-			Array->Ptr[Array->Len] = Token.Ptr;
-			Array->Len += 1;
+		Array->Ptr[Array->Len] = Token.Ptr;
+		Array->Len += 1;
 	}
 
 	if (Array->Len >= INT_MAX) {
