@@ -26,8 +26,8 @@
 //| Version guards.                                                                                             |
 //+=============================================================================================================+
 #if defined(APOLLO_VERSION)
-	#if (APOLLO_VERSION_MAJOR != 3 || APOLLO_VERSION_MINOR != 0 || APOLLO_VERSION_PATCH != 0)
-		#error "Only libApollo version 3.0.0 is currently supported"
+	#if (APOLLO_VERSION_MAJOR != 3 || APOLLO_VERSION_MINOR != 1 || APOLLO_VERSION_PATCH != 0)
+		#error "Only libApollo version 3.1.0 is currently supported"
 	#endif
 #endif
 
@@ -60,7 +60,7 @@ static const char Help[] = {
 	"    -h, --help\n"
 	"          Display this help message and exit.\n\n"
 	"    -t, --test\n"
-	"          Build libBifrost and the test binaries specified in UserOpt.Test.\n\n"
+	"          Build libBifrost and the test binaries specified in TestSource[].\n\n"
 	"    -V, --version\n"
 	"          Display the version and license information of this program and exit.\n\n"
 	"Send your bug reports to /dev/null.\n"
