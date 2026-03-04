@@ -26,8 +26,8 @@
 //| Version guards.                                                                                             |
 //+=============================================================================================================+
 #if defined(APOLLO_VERSION)
-	#if (APOLLO_VERSION_MAJOR != 3 || APOLLO_VERSION_MINOR != 1 || APOLLO_VERSION_PATCH != 0)
-		#error "Only libApollo version 3.1.0 is currently supported"
+	#if (APOLLO_VERSION_MAJOR != 4 || APOLLO_VERSION_MINOR != 0 || APOLLO_VERSION_PATCH != 0)
+		#error "Only libApollo version 4.0.0 is currently supported"
 	#endif
 #endif
 
@@ -41,7 +41,7 @@
 //| Program information.                                                                                        |
 //+=============================================================================================================+
 #define PROGRAM "Cake"
-#define VERSION "1.0.0"
+#define VERSION "1.0.1"
 
 //+=============================================================================================================+
 //| Usage information.                                                                                          |
@@ -247,79 +247,64 @@ static struct SourceBin TestSource[] = {
 	},
 };
 
-//+=============================================================================================================+
-//| The buffer used for string manipulation.                                                                    |
-//+=============================================================================================================+
-struct BifrostString String = { 0 };
+static int RunCommand__(struct BifrostString *String, struct BifrostProcess *Process) {
+	Process->StdOut->Len = 0;
+	Process->StdErr->Len = 0;
 
-//+=============================================================================================================+
-//| The execution context of the child process used for compilation.                                            |
-//+=============================================================================================================+
-struct BifrostProcess Process = {
-	.StdOut = &(struct BifrostString) { 0 },
-	.StdErr = &(struct BifrostString) { 0 },
-	.RetVal = -1,
-	.Length = 5 * 1024 * 1024
-};
-
-static int RunCommand__() {
-	Process.StdOut->Len = 0;
-	Process.StdErr->Len = 0;
-
-	int RetVal = BifrostExec(&Process, String.Ptr, NULL);
+	int RetVal = BifrostExec(Process, String->Ptr, NULL);
 
 	if (RetVal < 0) {
-		(void)fprintf(stderr, "%s: Failed to run command '%s': %s\n", PROGRAM, String.Ptr, strerror(-RetVal));
+		(void)fprintf(stderr, "%s: Failed to run command '%s': %s\n", PROGRAM, String->Ptr, strerror(-RetVal));
 		abort();
 	}
 
-	(void)fprintf(stdout, "%s: '%s'\n", (Process.RetVal == 0) ? "[INFO]" : "[ERROR]", String.Ptr);
+	(void)fprintf(stdout, "%s: '%s'\n", (Process->RetVal == 0) ? "[INFO]" : "[ERROR]", String->Ptr);
 
-	if (Process.StdOut->Len != 0) {
+	if (Process->StdOut->Len != 0) {
 		(void)fprintf(
 			stdout,
 			"\n"
 			"+===============================================================================================================+\n"
 			"| Standard output.                                                                                              |\n"
 			"+===============================================================================================================+\n"
-			"%s\n", Process.StdOut->Ptr
+			"%s\n", Process->StdOut->Ptr
 		);
 	}
 
-	if (Process.StdErr->Len != 0) {
+	if (Process->StdErr->Len != 0) {
 		(void)fprintf(
 			stdout,
 			"\n"
 			"+===============================================================================================================+\n"
 			"| Standard error.                                                                                               |\n"
 			"+===============================================================================================================+\n"
-			"%s\n", Process.StdErr->Ptr
+			"%s\n", Process->StdErr->Ptr
 		);
 	}
 
-	return Process.RetVal;
+	return Process->RetVal;
 }
 
-static int BuildStaticLib__(struct UserOpt UserOpt) {
+static int BuildStaticLib__(struct UserOpt UserOpt, struct BifrostString *String, struct BifrostProcess *Process) {
 	for (size_t Index = 0; Index < BIFROST_ARRLEN(Source); Index += 1) {
-		String.Len = 0;
-		int RetVal = BifrostStringConcat(&String, "%s %s -c %s -o %s/%s", UserOpt.Compiler, FLAGS, Source[Index].Src, BUILD_DIR, Source[Index].Bin);
+		String->Len = 0;
+		int RetVal = BifrostStringConcat(String, "%s %s -c %s -o %s/%s", UserOpt.Compiler, FLAGS, Source[Index].Src, BUILD_DIR, Source[Index].Bin);
 
 		if (RetVal < 0) {
 			(void)fprintf(stderr, "%s: Failed to build compiler arguments: %s\n", PROGRAM, strerror(-RetVal));
 			return RetVal;
 		}
 
-		if ((RetVal = RunCommand__()) < 0) {
+		if ((RetVal = RunCommand__(String, Process)) < 0) {
 			return RetVal;
 		}
 	}
 
-	String.Len = 0;
-	(void)BifrostStringConcat(&String, "%s rcs %s/%s", UserOpt.Archive, BUILD_DIR, STATIC_LIB);
+	String->Len = 0;
+	(void)BifrostStringConcat(String, "%s rcs %s/%s", UserOpt.Archive, BUILD_DIR, STATIC_LIB);
 
 	for (size_t Index = 0; Index < BIFROST_ARRLEN(Source); Index += 1) {
-		int RetVal = BifrostStringConcat(&String, " %s/%s", BUILD_DIR, Source[Index].Bin);
+		int RetVal = BifrostStringConcat(String, " %s/%s", BUILD_DIR, Source[Index].Bin);
 
 		if (RetVal < 0) {
 			(void)fprintf(stderr, "%s: Failed to build ar arguments: %s\n", PROGRAM, strerror(-RetVal));
@@ -327,24 +312,20 @@ static int BuildStaticLib__(struct UserOpt UserOpt) {
 		}
 	}
 
-	return RunCommand__();
+	return RunCommand__(String, Process);
 }
 
-static int BuildTest__(struct UserOpt UserOpt) {
-	if (BuildStaticLib__(UserOpt) < 0) {
-		abort();
-	}
-
-	for (size_t Index = 0; Index < BIFROST_ARRLEN(TestSource); Index += 1) {
-		String.Len = 0;
-		int RetVal = BifrostStringConcat(&String, "%s %s %s -o %s/%s %s/%s", UserOpt.Compiler, FLAGS, TestSource[Index].Src, BUILD_DIR, TestSource[Index].Bin, BUILD_DIR, STATIC_LIB);
+static int BuildBin__(struct UserOpt UserOpt, struct SourceBin Ptr[], size_t Len, struct BifrostString *String, struct BifrostProcess *Process) {
+	for (size_t Index = 0; Index < Len; Index += 1) {
+		String->Len = 0;
+		int RetVal = BifrostStringConcat(String, "%s %s %s -o %s/%s %s/%s", UserOpt.Compiler, FLAGS, Ptr[Index].Src, BUILD_DIR, Ptr[Index].Bin, BUILD_DIR, STATIC_LIB);
 
 		if (RetVal < 0) {
 			(void)fprintf(stderr, "%s: Failed to build compiler arguments: %s\n", PROGRAM, strerror(-RetVal));
 			return RetVal;
 		}
 
-		if ((RetVal = RunCommand__()) < 0) {
+		if ((RetVal = RunCommand__(String, Process)) < 0) {
 			return RetVal;
 		}
 	}
@@ -352,31 +333,45 @@ static int BuildTest__(struct UserOpt UserOpt) {
 	return 0;
 }
 
+static inline void SingleArg(const char **UserOpt, struct Apollo *Apollo) {
+	if (*UserOpt != NULL) {
+		(void)fprintf(stderr, "%s: '%s' cannot be specified multiple times\n", PROGRAM, Apollo->Option);
+		exit(EXIT_FAILURE);
+	}
+
+	*UserOpt = Apollo->OptArg;
+}
+
 int main(int Argc, char *Argv[]) {
 	struct ApolloOptList OptList[] = {
 		{
 			.LongOpt = "--archive",
 			.ShortOpt = "-a",
+			.Ident = 'a',
 			.HasArg = APOLLO_ARG_REQUIRED
 		},
 		{
 			.LongOpt = "--compiler",
 			.ShortOpt ="-c",
+			.Ident = 'c',
 			.HasArg = APOLLO_ARG_REQUIRED
 		},
 		{
 			.LongOpt = "--help",
 			.ShortOpt = "-h",
+			.Ident = 'h',
 			.HasArg = APOLLO_ARG_NULLARGS
 		},
 		{
 			.LongOpt = "--test",
 			.ShortOpt = "-t",
+			.Ident = 't',
 			.HasArg = APOLLO_ARG_NULLARGS
 		},
 		{
 			.LongOpt = "--version",
 			.ShortOpt = "-V",
+			.Ident = 'V',
 			.HasArg = APOLLO_ARG_NULLARGS
 		},
 	};
@@ -385,54 +380,54 @@ int main(int Argc, char *Argv[]) {
 	struct UserOpt UserOpt = { 0 };
 
 	while (ApolloParseOpt(Argc, Argv, &Apollo, OptList, APOLLO_ARRLEN(OptList), 0) == 0) {
-		if (ApolloOptCheck(&Apollo, "--archive", "-a") == 0) {
-			if (UserOpt.Archive != NULL) {
-				(void)fprintf(stderr, "%s: '%s' cannot be specified multiple times\n", PROGRAM, Apollo.Option);
-				return EXIT_FAILURE;
-			}
+		switch (Apollo.Ident) {
+			case 'a':
+				SingleArg(&UserOpt.Archive, &Apollo);
+				break;
 
-			UserOpt.Archive = Apollo.OptArg;
-		}
-		else if (ApolloOptCheck(&Apollo, "--compiler", "-c") == 0) {
-			if (UserOpt.Compiler != NULL) {
-				(void)fprintf(stderr, "%s: '%s' cannot be specified multiple times\n", PROGRAM, Apollo.Option);
-				return EXIT_FAILURE;
-			}
+			case 'c':
+				SingleArg(&UserOpt.Compiler, &Apollo);
+				break;
 
-			UserOpt.Compiler = Apollo.OptArg;
-		}
-		else if (ApolloOptCheck(&Apollo, "--help", "-h") == 0) {
-			(void)BifrostWrite((struct BifrostSlice) { Help, strlen(Help) }, STDOUT_FILENO, 0);
-			return EXIT_SUCCESS;
-		}
-		else if (ApolloOptCheck(&Apollo, "--test", "-t") == 0) {
-			UserOpt.BuildTest = 1;
-		}
-		else if (ApolloOptCheck(&Apollo, "--version", "-V") == 0) {
-			(void)BifrostWrite((struct BifrostSlice) { Version, strlen(Version) }, STDOUT_FILENO, 0);
-			return EXIT_SUCCESS;
-		}
-		else {
-			(void)fprintf(stderr, "%s: Fatal error: Unhandled Option '%s'\n", PROGRAM, Apollo.Option);
-			return EXIT_FAILURE;
+			case 'h':
+				(void)BifrostWrite((struct BifrostSlice) { Help, strlen(Help) }, STDOUT_FILENO, 0);
+				return EXIT_SUCCESS;
+
+			case 't':
+				UserOpt.BuildTest = 1;
+				break;
+
+			case 'V':
+				(void)BifrostWrite((struct BifrostSlice) { Version, strlen(Version) }, STDOUT_FILENO, 0);
+				return EXIT_SUCCESS;
+
+			default:
+				(void)fprintf(stderr, "%s: Fatal error: Unhandled Option '%s'\n", PROGRAM, Apollo.Option);
+				return EXIT_FAILURE;
 		}
 	}
 
 	if (Apollo.ParserStatus != APOLLO_EXIT_NO_FAILURE) {
-		if (Apollo.ParserStatus == APOLLO_EXIT_INVALID_LNGOPT) {
-			(void)fprintf(stderr, "%s: Unrecognized option '%s'\n", PROGRAM, Apollo.Option);
-		}
-		else if (Apollo.ParserStatus == APOLLO_EXIT_INVALID_SHTOPT) {
-			(void)fprintf(stderr, "%s: Invalid option -- '%s'\n", PROGRAM, &Apollo.Option[1]);
-		}
-		else if (Apollo.ParserStatus == APOLLO_EXIT_MISSING_OPTARG) {
-			(void)fprintf(stderr, "%s: An argument is required for '%s' but none was supplied\n", PROGRAM, Apollo.Option);
-		}
-		else if (Apollo.ParserStatus == APOLLO_EXIT_INVALID_OPTARG) {
-			(void)fprintf(stderr, "%s: '%s' does not accept any arguments but '%s' was supplied\n", PROGRAM, Apollo.Option, Apollo.OptArg);
-		}
-		else {
-			(void)fprintf(stderr, "%s: Fatal error: API precondition violation\n", PROGRAM);
+		switch (Apollo.ParserStatus) {
+			case APOLLO_EXIT_INVALID_LNGOPT:
+				(void)fprintf(stderr, "%s: Unrecognized option '%s'\n", PROGRAM, Apollo.Option);
+				break;
+
+			case APOLLO_EXIT_INVALID_SHTOPT:
+				(void)fprintf(stderr, "%s: Invalid option -- '%s'\n", PROGRAM, &Apollo.Option[1]);
+				break;
+
+			case APOLLO_EXIT_MISSING_OPTARG:
+				(void)fprintf(stderr, "%s: An argument is required for '%s' but none was supplied\n", PROGRAM, Apollo.Option);
+				break;
+
+			case APOLLO_EXIT_INVALID_OPTARG:
+				(void)fprintf(stderr, "%s: '%s' does not accept any arguments but '%s' was supplied\n", PROGRAM, Apollo.Option, Apollo.OptArg);
+				break;
+
+			default:
+				(void)fprintf(stderr, "%s: Fatal error: API precondition violation\n", PROGRAM);
+				break;
 		}
 
 		return 2;
@@ -453,7 +448,20 @@ int main(int Argc, char *Argv[]) {
 		return EXIT_FAILURE;
 	}
 
-	RetVal = (UserOpt.BuildTest == 1) ? BuildTest__(UserOpt) : BuildStaticLib__(UserOpt);
+	struct BifrostString String = { 0 };
+
+	struct BifrostProcess Process = {
+		.StdOut = &(struct BifrostString) { 0 },
+		.StdErr = &(struct BifrostString) { 0 },
+		.RetVal = -1,
+		.Length = 5 * 1024 * 1024
+	};
+
+	RetVal = BuildStaticLib__(UserOpt, &String, &Process);
+
+	if (RetVal == 0 && UserOpt.BuildTest == 1) {
+		RetVal = BuildBin__(UserOpt, TestSource, BIFROST_ARRLEN(TestSource), &String, &Process);
+	}
 
 	BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), BIFROST_MEM_ERASE);
 	BifrostFree(Process.StdErr->Ptr, Process.StdErr->Cap, sizeof(*Process.StdErr->Ptr), BIFROST_MEM_ERASE);
