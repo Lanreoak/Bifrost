@@ -127,6 +127,30 @@ int main(void) {
 
 	struct TestArgs Args[] = {
 		{
+			.Ptr = "",
+			.Len = 0,
+			.RetVal = 0,
+			.Flag = 0
+		},
+		{
+			.Ptr = NULL,
+			.Len = 0,
+			.RetVal = 0,
+			.Flag = 0
+		},
+		{
+			.Ptr = "",
+			.Len = 0,
+			.RetVal = 0,
+			.Flag = BIFROST_IO_SYNCDATA
+		},
+		{
+			.Ptr = NULL,
+			.Len = 0,
+			.RetVal = 0,
+			.Flag = BIFROST_IO_SYNCDATA
+		},
+		{
 			.Ptr = Slice.Ptr,
 			.Len = Slice.Len,
 			.RetVal = 0,

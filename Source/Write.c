@@ -66,8 +66,8 @@ static int BifrostFsync__(int File) {
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * Slice.Ptr must be a non-empty, (optionally) NUL terminated string and Slice.Len must be the exact lenth   |
-//|   of that string, excluding the terminating NUL byte.                                                       |
+//| * Slice.Ptr must be an (optionally) non-empty and (optionally) NUL terminated string and Slice.Len must     |
+//|   be the exact length of that string, excluding the terminating NUL byte.                                   |
 //| * Slice.Len must be < SSIZE_MAX.                                                                            |
 //| * Per the requirements of setvbuf(3), if the value of Flag is BIFROST_IO_NOBUFFER, no IO operation should   |
 //|   have been performed on the FILE before calling this function.                                             |
@@ -115,8 +115,8 @@ int BifrostFwrite(struct BifrostSlice Slice, FILE *File, int Flag) {
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * Slice.Ptr must be a non-empty, (optionally) NUL terminated string and Slice.Len must be the exact lenth   |
-//|   of that string, excluding the terminating NUL byte.                                                       |
+//| * Slice.Ptr must be an (optionally) non-empty and (optionally) NUL terminated string and Slice.Len must     |
+//|   be the exact length of that string, excluding the terminating NUL byte.                                   |
 //| * Slice.Len must be < SSIZE_MAX.                                                                            |
 //| * File must refer to a file / stream already opened for writing.                                            |
 //+=============================================================================================================+

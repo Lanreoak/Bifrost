@@ -125,10 +125,34 @@ int main(void) {
 
 	struct TestArgs Args[] = {
 		{
+			.Ptr = "",
+			.Len = 0,
+			.RetVal = 0,
+			.Flag = BIFROST_IO_NOBUFFER
+		},
+		{
+			.Ptr = NULL,
+			.Len = 0,
+			.RetVal = 0,
+			.Flag = BIFROST_IO_NOBUFFER
+		},
+		{
+			.Ptr = "",
+			.Len = 0,
+			.RetVal = 0,
+			.Flag = 0
+		},
+		{
+			.Ptr = NULL,
+			.Len = 0,
+			.RetVal = 0,
+			.Flag = 0
+		},
+		{
 			.Ptr = Slice.Ptr,
 			.Len = Slice.Len,
 			.RetVal = 0,
-			.Flag = BIFROST_IO_NOBUFFER
+			.Flag = 0
 		},
 		{
 			.Ptr = Slice.Ptr + 21,
