@@ -17,12 +17,13 @@
 
 #include <Bifrost.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdarg.h>
 
 //+=============================================================================================================+
 //| Appends the specified string to the BifrostString structure, (re)allocating String->Ptr and updating        |
 //| String->Len and String->Cap as required.                                                                    |
-//| Note that this function adds a NUL terminating byte to String->Ptr.                                         |
+//| Note that this function adds a terminating NUL byte to String->Ptr.                                         |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
@@ -40,37 +41,30 @@
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
 int BifrostStringConcat(struct BifrostString *String, const char *Format, ...) {
-	int RetVal = 0;
-	va_list Args; va_start(Args, Format);
+	va_list Args;
+	va_start(Args, Format); int Len = vsnprintf(NULL, 0, Format, Args); va_end(Args);
 
-	int ReqLen = -1;
-	{
-		va_list Args__; va_copy(Args__, Args);
-
-		if ((ReqLen = vsnprintf(NULL, 0, Format, Args__)) < 0) {
-			RetVal = -errno;
+	if (Len > 0) {
+		if (String->Len >= SIZE_MAX - ((size_t)Len + 1)) {
+			return -ERANGE;
 		}
 
-		va_end(Args__);
-	};
-
-	if (RetVal == 0) {
-		size_t Cap = (size_t)ReqLen + String->Len + 1;
+		size_t Cap = (size_t)Len + String->Len + 1;
 
 		if (String->Cap < Cap) {
-			RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, sizeof(*String->Ptr), Cap, 0);
+			int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, sizeof(*String->Ptr), Cap, 0);
+
+			if (RetVal < 0) {
+				return RetVal;
+			}
 		}
 
-		if (RetVal == 0) {
-			if (vsnprintf(&String->Ptr[String->Len], String->Cap - String->Len, Format, Args) != ReqLen) {
-				RetVal = -errno;
-			}
-			else {
-				String->Ptr[String->Len += (size_t)ReqLen] = '\0';
-			}
+		va_start(Args, Format); int RetVal = vsnprintf(&String->Ptr[String->Len], String->Cap - String->Len, Format, Args); va_end(Args);
+
+		if (RetVal != Len) {
+			return -errno;
 		}
 	}
 
-	va_end(Args);
-	return RetVal;
+	return (Len < 0) ? -errno : (String->Ptr[String->Len += (size_t)Len] = '\0');
 }

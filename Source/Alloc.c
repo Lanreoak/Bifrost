@@ -121,9 +121,7 @@ void BifrostMemSet(void *Ptr, unsigned char Byte, size_t Len) {
 	volatile unsigned char *Tmp = (volatile unsigned char *)Ptr;
 
 	while (Len > 0) {
-		Tmp[0] = Byte;
-		Tmp += 1;
-		Len -= 1;
+		Tmp[Len -= 1] = Byte;
 	}
 }
 

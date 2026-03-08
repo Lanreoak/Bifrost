@@ -186,7 +186,7 @@ static int BifrostPrefixIsUncAbsolute__(const char *Ptr, size_t Len) {
 //+=============================================================================================================+
 //| This function will return 0 if the path begins with the matched prefix and -1 if not.                       |
 //+=============================================================================================================+
-static int BifrostPrefixIsRoot__(const char *Ptr, size_t Len) {
+static int BifrostPrefixIsFsystemRoot__(const char *Ptr, size_t Len) {
 	if (Len >= 1 && Ptr[0] == BIFROST_PATHSEP && (Len == 1 || Ptr[0] != Ptr[1])) {
 		return 0;
 	}
@@ -372,12 +372,13 @@ static int BifrostProcessPathPrefix__(struct BifrostSlice *Path, size_t *Prefix_
 		else if (BifrostPrefixIsUncAbsolute__(Path->Ptr, Path->Len) == 0) {
 			BifrostProcessUncPrefix__(Path, String);
 		}
-		else if (BifrostPrefixIsRoot__(Path->Ptr, Path->Len) == 0) {
+		else if (BifrostPrefixIsFsystemRoot__(Path->Ptr, Path->Len) == 0) {
 			String->Ptr[0] = BIFROST_PATHSEP;
 			String->Len = 1;
 		}
 		else {
-			String->Len = (*Prefix__ = 0);
+			// No filepath prefix.
+			String->Len = 0;
 		}
 	#else
 		if (Path->Len == 0 || Path->Ptr[0] != BIFROST_PATHSEP) {

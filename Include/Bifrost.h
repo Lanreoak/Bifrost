@@ -26,10 +26,7 @@
 //+=============================================================================================================+
 //| Version information.                                                                                        |
 //+=============================================================================================================+
-#define BIFROST_VERSION "4.0.0"
-#define BIFROST_VERSION_MAJOR (4)
-#define BIFROST_VERSION_MINOR (0)
-#define BIFROST_VERSION_PATCH (0)
+#define BIFROST_VERSION (20260308L)
 
 //+=============================================================================================================+
 //| Enable compile time format-string checks for printf like functions.                                         |
@@ -43,7 +40,7 @@
 //+=============================================================================================================+
 //| Miscellaneous constants.                                                                                    |
 //+=============================================================================================================+
-#if !defined(BIFROST_BUFSIZE)
+#if 1
 	//+=====================================================================================================+
 	//| Default size for stack buffer allocations.                                                          |
 	//+=====================================================================================================+
@@ -62,7 +59,7 @@
 //+=============================================================================================================+
 //| Pipe IO constants.                                                                                          |
 //+=============================================================================================================+
-#if !defined(BIFROST_PIPE_RDEND)
+#if 1
 	//+=====================================================================================================+
 	//| The read end of the pipe.                                                                           |
 	//+=====================================================================================================+
@@ -77,7 +74,7 @@
 //+=============================================================================================================+
 //| IO constants.                                                                                               |
 //+=============================================================================================================+
-#if !defined(BIFROST_IO_SIZEHINT)
+#if 1
 	//+=====================================================================================================+
 	//| Estimate the size of the provided file before reading from it.                                      |
 	//+=====================================================================================================+
@@ -97,7 +94,7 @@
 //+=============================================================================================================+
 //| Alloc constants.                                                                                            |
 //+=============================================================================================================+
-#if !defined(BIFROST_MEM_ERASE)
+#if 1
 	//+=====================================================================================================+
 	//| Memset the allocated memory range to 0.                                                             |
 	//+=====================================================================================================+
@@ -107,7 +104,7 @@
 //+=============================================================================================================+
 //| Path constants.                                                                                             |
 //+=============================================================================================================+
-#if !defined(BIFROST_PATH_CREATE)
+#if 1
 	//+=====================================================================================================+
 	//| Create missing parent directories before creating the specified file / directory.                   |
 	//+=====================================================================================================+
@@ -134,7 +131,7 @@
 //+=============================================================================================================+
 //| This macro will return a size_t containing the number of elements in the specified array.                   |
 //+=============================================================================================================+
-#define BIFROST_ARRLEN(Array__) (sizeof(Array__) / sizeof(Array__[0]))
+#define BIFROST_ARRLEN(Array__) (sizeof(Array__) / sizeof((Array__)[0]))
 
 //+=============================================================================================================+
 //| Compares and returns the lesser of the two integers.                                                        |
@@ -267,6 +264,10 @@ struct BifrostProcess {
 //+=============================================================================================================+
 //| This function has no return value.                                                                          |
 //+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/Alloc.c.                                                                                    |
+//+=============================================================================================================+
 void BifrostFree(void *Ptr, size_t Cap, size_t Offset, int Flag);
 
 //+=============================================================================================================+
@@ -293,6 +294,10 @@ void BifrostFree(void *Ptr, size_t Cap, size_t Offset, int Flag);
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/Alloc.c.                                                                                    |
+//+=============================================================================================================+
 int BifrostMalloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int Flag);
 
 //+=============================================================================================================+
@@ -312,6 +317,10 @@ int BifrostMalloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int Fla
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function has no return value.                                                                          |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/Alloc.c.                                                                                    |
 //+=============================================================================================================+
 void BifrostMemSet(void *Ptr, unsigned char Byte, size_t Len);
 
@@ -338,6 +347,10 @@ void BifrostMemSet(void *Ptr, unsigned char Byte, size_t Len);
 //+=============================================================================================================+
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/Alloc.c.                                                                                    |
 //+=============================================================================================================+
 int BifrostRealloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int Flag);
 
@@ -367,6 +380,10 @@ int BifrostRealloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int Fl
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/CreateDir.c.                                                                                |
+//+=============================================================================================================+
 int BifrostCreateDir(struct BifrostSlice Path, unsigned int Mode, int Flag);
 
 //+=============================================================================================================+
@@ -379,6 +396,10 @@ int BifrostCreateDir(struct BifrostSlice Path, unsigned int Mode, int Flag);
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return an errno value.                                                                   |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/Error.c.                                                                                    |
 //+=============================================================================================================+
 int BifrostMapError(unsigned int ErrNum);
 
@@ -410,6 +431,10 @@ int BifrostMapError(unsigned int ErrNum);
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/Exec.c.                                                                                     |
+//+=============================================================================================================+
 int BifrostExec(struct BifrostProcess *Process, const char *Command, struct BifrostSlice *StdInp);
 
 //+=============================================================================================================+
@@ -439,6 +464,10 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, struct Bifr
 //| This function will print a message to the standard error stream and will return 0 on success or -1 on       |
 //| test condition failures.                                                                                    |
 //+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/ExecTest.c.                                                                                 |
+//+=============================================================================================================+
 int BifrostExecTest(struct BifrostProcess *Process, const char *Command, const char *InpPtr, const char *ExpOut, const char *ExpErr, int ExpRet);
 
 //+=============================================================================================================+
@@ -467,6 +496,10 @@ int BifrostExecTest(struct BifrostProcess *Process, const char *Command, const c
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/ParseInt.c.                                                                                 |
+//+=============================================================================================================+
 int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_t TypeMax, int Base);
 
 //+=============================================================================================================+
@@ -493,6 +526,10 @@ int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_
 //+=============================================================================================================+
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/Path.c.                                                                                     |
 //+=============================================================================================================+
 int BifrostNormPath(struct BifrostSlice Path, size_t *Prefix, struct BifrostString *String);
 
@@ -529,6 +566,10 @@ int BifrostNormPath(struct BifrostSlice Path, size_t *Prefix, struct BifrostStri
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/Read.c.                                                                                     |
+//+=============================================================================================================+
 int BifrostFread(struct BifrostString *String, size_t Len, FILE *File, int Flag);
 
 //+=============================================================================================================+
@@ -559,12 +600,16 @@ int BifrostFread(struct BifrostString *String, size_t Len, FILE *File, int Flag)
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/Read.c.                                                                                     |
+//+=============================================================================================================+
 int BifrostRead(struct BifrostString *String, size_t Len, int File, int Flag);
 
 //+=============================================================================================================+
 //| Appends the specified string to the BifrostString structure, (re)allocating String->Ptr and updating        |
 //| String->Len and String->Cap as required.                                                                    |
-//| Note that this function adds a NUL terminating byte to String->Ptr.                                         |
+//| Note that this function adds a terminating NUL byte to String->Ptr.                                         |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
@@ -580,6 +625,10 @@ int BifrostRead(struct BifrostString *String, size_t Len, int File, int Flag);
 //+=============================================================================================================+
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/String.c.                                                                                   |
 //+=============================================================================================================+
 int BifrostStringConcat(struct BifrostString *String, const char *Format, ...) BIFROST_PRINT_ATTR__(2, 3);
 
@@ -610,6 +659,10 @@ int BifrostStringConcat(struct BifrostString *String, const char *Format, ...) B
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/Write.c.                                                                                    |
+//+=============================================================================================================+
 int BifrostFwrite(struct BifrostSlice Slice, FILE *File, int Flag);
 
 //+=============================================================================================================+
@@ -636,6 +689,10 @@ int BifrostFwrite(struct BifrostSlice Slice, FILE *File, int Flag);
 //+=============================================================================================================+
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/Write.c.                                                                                    |
 //+=============================================================================================================+
 int BifrostWrite(struct BifrostSlice Slice, int File, int Flag);
 

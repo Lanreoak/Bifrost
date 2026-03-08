@@ -61,8 +61,6 @@
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
 int BifrostFread(struct BifrostString *String, size_t Len, FILE *File, int Flag) {
-	size_t Offset = sizeof(*String->Ptr);
-
 	if ((Flag & BIFROST_IO_NOBUFFER) == BIFROST_IO_NOBUFFER) {
 		(void)setvbuf(File, NULL, _IONBF, 0);
 	}
@@ -86,7 +84,7 @@ int BifrostFread(struct BifrostString *String, size_t Len, FILE *File, int Flag)
 		};
 
 		if (Cap > String->Cap) {
-			int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, Offset, Cap, 0);
+			int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, sizeof(*String->Ptr), Cap, 0);
 
 			if (RetVal < 0) {
 				return RetVal;
@@ -102,22 +100,19 @@ int BifrostFread(struct BifrostString *String, size_t Len, FILE *File, int Flag)
 					Cap += ((Len == 0) ? BIFROST_BUFSIZE : BIFROST_MIN(BIFROST_BUFSIZE, Len));
 				}
 				else {
-					size_t Tmp = String->Cap + (String->Cap / 2);
-					Cap += ((Len == 0) ? Tmp : BIFROST_MIN(Tmp, String->Cap + Len));
+					Cap += ((Len == 0) ? String->Cap + (String->Cap / 2) : BIFROST_MIN(String->Cap + (String->Cap / 2), String->Cap + Len));
 				}
 			};
 
-			int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, Offset, Cap, 0);
+			int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, sizeof(*String->Ptr), Cap, 0);
 
 			if (RetVal < 0) {
 				return RetVal;
 			}
 		}
 
-		size_t Mem = String->Cap - String->Len;
-
 		errno = 0;
-		size_t ReadLen = fread(&String->Ptr[String->Len], Offset, (TmpLen == 0) ? Mem : BIFROST_MIN(Mem, Len), File);
+		size_t ReadLen = fread(&String->Ptr[String->Len], sizeof(*String->Ptr), (TmpLen == 0) ? String->Cap - String->Len : BIFROST_MIN(String->Cap - String->Len, Len), File);
 
 		if (errno != 0 && errno != EINTR) {
 			return -errno;
@@ -165,8 +160,6 @@ int BifrostFread(struct BifrostString *String, size_t Len, FILE *File, int Flag)
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
 int BifrostRead(struct BifrostString *String, size_t Len, int File, int Flag) {
-	size_t Offset = sizeof(*String->Ptr);
-
 	if ((Flag & BIFROST_IO_SIZEHINT) == BIFROST_IO_SIZEHINT) {
 		struct stat StatBuf = { 0 };
 
@@ -181,7 +174,7 @@ int BifrostRead(struct BifrostString *String, size_t Len, int File, int Flag) {
 		};
 
 		if (Cap > String->Cap) {
-			int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, Offset, Cap, 0);
+			int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, sizeof(*String->Ptr), Cap, 0);
 
 			if (RetVal < 0) {
 				return RetVal;
@@ -197,22 +190,19 @@ int BifrostRead(struct BifrostString *String, size_t Len, int File, int Flag) {
 					Cap += ((Len == 0) ? BIFROST_BUFSIZE : BIFROST_MIN(BIFROST_BUFSIZE, Len));
 				}
 				else {
-					size_t Tmp = String->Cap + (String->Cap / 2);
-					Cap += ((Len == 0) ? Tmp : BIFROST_MIN(Tmp, String->Cap + Len));
+					Cap += ((Len == 0) ? String->Cap + (String->Cap / 2) : BIFROST_MIN(String->Cap + (String->Cap / 2), String->Cap + Len));
 				}
 			};
 
-			int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, Offset, Cap, 0);
+			int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, sizeof(*String->Ptr), Cap, 0);
 
 			if (RetVal < 0) {
 				return RetVal;
 			}
 		}
 
-		size_t Mem = String->Cap - String->Len;
-
 		errno = 0;
-		ssize_t ReadLen = read(File, &String->Ptr[String->Len], BIFROST_CAST((TmpLen == 0) ? Mem : BIFROST_MIN(Mem, Len)));
+		ssize_t ReadLen = read(File, &String->Ptr[String->Len], BIFROST_CAST((TmpLen == 0) ? String->Cap - String->Len : BIFROST_MIN(String->Cap - String->Len, Len)));
 
 		if (errno != 0 && errno != EINTR) {
 			return -errno;

@@ -145,15 +145,13 @@ static int BifrostMkdir__(const char *Ptr, unsigned int Mode, int Flag) {
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
 int BifrostCreateDir(struct BifrostSlice Path, unsigned int Mode, int Flag) {
-	char Ptr[BIFROST_BUFSIZE];
-
-	struct BifrostString String = { 0 };
 	size_t Prefix = 0;
 
-	if (Path.Len + 1 <= BIFROST_BUFSIZE) {
-		String.Ptr = Ptr;
-		String.Cap = BIFROST_BUFSIZE;
-	}
+	struct BifrostString String = {
+		.Ptr = (Path.Len + 1 <= BIFROST_BUFSIZE) ? (char [BIFROST_BUFSIZE]) { 0 } : NULL,
+		.Len = 0,
+		.Cap = (Path.Len + 1 <= BIFROST_BUFSIZE) ? BIFROST_BUFSIZE : 0,
+	};
 
 	int RetVal = BifrostNormPath(Path, &Prefix, &String);
 
@@ -171,15 +169,12 @@ int BifrostCreateDir(struct BifrostSlice Path, unsigned int Mode, int Flag) {
 			while (Prefix < String.Len + 1) {
 				if (String.Ptr[Prefix] == BIFROST_PATHSEP || Prefix == String.Len) {
 					String.Ptr[Prefix] = '\0';
-					RetVal = BifrostMkdir__(String.Ptr, Mode, Flag);
 
-					if (RetVal < 0 && RetVal != -EEXIST) {
+					if ((RetVal = BifrostMkdir__(String.Ptr, Mode, Flag)) < 0 && RetVal != -EEXIST) {
 						break;
 					}
 
-					if (Prefix != String.Len) {
-						String.Ptr[Prefix] = BIFROST_PATHSEP;
-					}
+					String.Ptr[Prefix] = BIFROST_PATHSEP;
 				}
 
 				Prefix += 1;

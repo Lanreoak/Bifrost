@@ -26,14 +26,14 @@
 //| Version guards.                                                                                             |
 //+=============================================================================================================+
 #if defined(APOLLO_VERSION)
-	#if (APOLLO_VERSION_MAJOR != 4 || APOLLO_VERSION_MINOR != 0 || APOLLO_VERSION_PATCH != 0)
-		#error "Only libApollo version 4.0.0 is currently supported"
+	#if (APOLLO_VERSION < 20260308L)
+		#error "LibApollo is outdated. Update to the latest version to proceed."
 	#endif
 #endif
 
 #if defined(BIFROST_VERSION)
-	#if (BIFROST_VERSION_MAJOR != 4 || BIFROST_VERSION_MINOR != 0 || BIFROST_VERSION_PATCH != 0)
-		#error "Only libBifrost version 4.0.0 is currently supported"
+	#if (BIFROST_VERSION < 20260308L)
+		#error "LibBifrost is outdated. Update to the latest version to proceed."
 	#endif
 #endif
 
@@ -41,7 +41,7 @@
 //| Program information.                                                                                        |
 //+=============================================================================================================+
 #define PROGRAM "Cake"
-#define VERSION "1.0.1"
+#define VERSION "2026.03.08"
 
 //+=============================================================================================================+
 //| Usage information.                                                                                          |
