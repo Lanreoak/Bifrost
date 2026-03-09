@@ -59,7 +59,8 @@ void BifrostFree(void *Ptr, size_t Cap, size_t Offset, int Flag) {
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
 //| * Ptr is the pointer to the pointer of the memory to allocate.                                              |
-//| * Cap is the pointer to the integer to store the amount of allocated memory.                                |
+//| * Cap is the pointer to the integer to store the amount of allocated memory. This parameter can be NULL     |
+//|   if information about the amount of allocated memory is not needed.                                        |
 //| * Offset is the size of the type of the objects in *Ptr.                                                    |
 //| * NewCap is the number of objects that *Ptr should be able to contain on success.                           |
 //| * Flag                                                                                                      |
@@ -68,7 +69,7 @@ void BifrostFree(void *Ptr, size_t Cap, size_t Offset, int Flag) {
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * Ptr, Cap must be non-NULL pointers. Additionally *Ptr must be a NULL pointer.                             |
+//| * Ptr must be a non-NULL pointer. Additionally *Ptr must be a NULL pointer.                                 |
 //| * NewCap, Offset must be > 0.                                                                               |
 //| * Per the requirements of malloc(3), NewCap, (NewCap * Offset) must be < than PTRDIFF_MAX.                  |
 //+=============================================================================================================+
@@ -90,7 +91,9 @@ int BifrostMalloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int Fla
 		return -errno;
 	}
 
-	*Cap = NewCap;
+	if (Cap != NULL) {
+		*Cap = NewCap;
+	}
 
 	if ((Flag & BIFROST_MEM_ERASE) == BIFROST_MEM_ERASE) {
 		BifrostMemSet((char *)*Ptr, 0, NewCap * Offset);

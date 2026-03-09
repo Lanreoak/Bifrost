@@ -23,7 +23,7 @@
 static void BifrostTestMalloc__(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int ExpRet, int Flag) {
 	struct Memory { void *Ptr; size_t Cap; } Old = {
 		.Ptr = *Ptr,
-		.Cap = *Cap,
+		.Cap = (Cap == NULL) ? 0 : *Cap,
 	};
 
 	int RetVal = BifrostMalloc(Ptr, Cap, Offset, NewCap, Flag);
@@ -44,6 +44,8 @@ static void BifrostTestMalloc__(void **Ptr, size_t *Cap, size_t Offset, size_t N
 		);
 		abort();
 	}
+
+	Cap = (Cap == NULL) ? &NewCap : Cap;
 
 	if (RetVal < 0 && (*Cap != NewCap || *Cap == Old.Cap)) {
 		(void)fprintf(
@@ -110,6 +112,12 @@ int main(void) {
 	BifrostTestMalloc__((void **)&String.Ptr, &String.Cap, sizeof(*String.Ptr), 1024, 0, BIFROST_MEM_ERASE);
 	{
 		String.Ptr[String.Cap - 1] = 't';
+		BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), 0);
+	};
+
+	BifrostTestMalloc__((void **)&String.Ptr, NULL, sizeof(*String.Ptr), 1024 * 2, 0, BIFROST_MEM_ERASE);
+	{
+		String.Ptr[String.Cap - 1] = 'p';
 		BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), 0);
 	};
 

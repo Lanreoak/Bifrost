@@ -42,7 +42,10 @@
 //+=============================================================================================================+
 int BifrostStringConcat(struct BifrostString *String, const char *Format, ...) {
 	va_list Args;
-	va_start(Args, Format); int Len = vsnprintf(NULL, 0, Format, Args); va_end(Args);
+
+	va_start(Args, Format);
+		int Len = vsnprintf(NULL, 0, Format, Args);
+	va_end(Args);
 
 	if (Len > 0) {
 		if (String->Len >= SIZE_MAX - ((size_t)Len + 1)) {
@@ -59,7 +62,9 @@ int BifrostStringConcat(struct BifrostString *String, const char *Format, ...) {
 			}
 		}
 
-		va_start(Args, Format); int RetVal = vsnprintf(&String->Ptr[String->Len], String->Cap - String->Len, Format, Args); va_end(Args);
+		va_start(Args, Format);
+			int RetVal = vsnprintf(&String->Ptr[String->Len], String->Cap - String->Len, Format, Args);
+		va_end(Args);
 
 		if (RetVal != Len) {
 			return -errno;

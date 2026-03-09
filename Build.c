@@ -32,7 +32,7 @@
 #endif
 
 #if defined(BIFROST_VERSION)
-	#if (BIFROST_VERSION < 20260308L)
+	#if (BIFROST_VERSION < 20260309L)
 		#error "LibBifrost is outdated. Update to the latest version to proceed."
 	#endif
 #endif
@@ -41,7 +41,7 @@
 //| Program information.                                                                                        |
 //+=============================================================================================================+
 #define PROGRAM "Cake"
-#define VERSION "2026.03.08"
+#define VERSION "2026.03.09"
 
 //+=============================================================================================================+
 //| Usage information.                                                                                          |

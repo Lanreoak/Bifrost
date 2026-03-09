@@ -472,31 +472,31 @@ static int BifrostParseCommand__(struct BifrostArray *Array, const char *Command
 
 		Token.Ptr = &Slice.Ptr[Cursor - Token.Len];
 
-		for (size_t Index = 0; Index < Token.Len; Index += 1) {
-			if (Token.Ptr[Index] != '\'' && Token.Ptr[Index] != '"') {
+		for (size_t Outer = 0; Outer < Token.Len; Outer += 1) {
+			if (Token.Ptr[Outer] != '\'' && Token.Ptr[Outer] != '"') {
 				continue;
 			}
 
-			char Quote = Token.Ptr[Index];
+			char Quote = Token.Ptr[Outer];
 			size_t Rem = Slice.Len - Cursor + Token.Len;
 
-			for (size_t Index__ = Index + 1, Seen = 0; Index__ < Rem; Index__ += 1) {
-				if (Token.Ptr[Index__] != Quote) {
+			for (size_t Inner = Outer + 1, Seen = 0; Inner < Rem; Inner += 1) {
+				if (Token.Ptr[Inner] != Quote) {
 					continue;
 				}
 
 				// A matching quote was found, but it's the start of a subquote.
-				if (Index__ + 1 < Rem && (Seen != 0 || Token.Ptr[Index__ + 1] != ' ')) {
+				if (Inner + 1 < Rem && (Seen != 0 || Token.Ptr[Inner + 1] != ' ')) {
 					Seen += 1;
 					continue;
 				}
 
-				// Index__ will always be >= Token.Len because of the check above.
-				Cursor += (Index__ - Token.Len);
+				// Inner will always be >= Token.Len because of the check above.
+				Cursor += (Inner - Token.Len);
 
 				// Remove the leading and ending quotes.
-				if ((Token.Len = Index__ - 1) != 0) {
-					(void)memmove(&Token.Ptr[Index], &Token.Ptr[Index + 1], Token.Len - Index);
+				if ((Token.Len = Inner - 1) != 0) {
+					(void)memmove(&Token.Ptr[Outer], &Token.Ptr[Outer + 1], Token.Len - Outer);
 				}
 
 				break;
