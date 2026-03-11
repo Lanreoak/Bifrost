@@ -26,14 +26,14 @@
 //| Version guards.                                                                                             |
 //+=============================================================================================================+
 #if defined(APOLLO_VERSION)
-	#if (APOLLO_VERSION < 20260308L)
-		#error "LibApollo is outdated. Update to the latest version to proceed."
+	#if (APOLLO_VERSION != 20260310L)
+		#error "Only libApollo version 2026.03.10 is currently supported."
 	#endif
 #endif
 
 #if defined(BIFROST_VERSION)
-	#if (BIFROST_VERSION < 20260309L)
-		#error "LibBifrost is outdated. Update to the latest version to proceed."
+	#if (BIFROST_VERSION != 20260309L)
+		#error "Only libBifrost version 2026.03.09 is currently supported."
 	#endif
 #endif
 
