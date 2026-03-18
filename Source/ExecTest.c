@@ -21,7 +21,7 @@
 
 //+=============================================================================================================+
 //| Executes Command as a child process, waits for it to finish then collects and compares the results of its   |
-//| standard streams and exit code with the provided values. Note that Process->{ StdOut, StdErr }->Len is      |
+//| standard streams and exit code with the provided values. Note that Process->{ StdOut, StdErr }.Len is       |
 //| reset to 0 before executing the child process.                                                              |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
@@ -37,9 +37,9 @@
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * Process, Process->StdOut, Process->StdErr, Command, ExpOut, ExpErr must be non-NULL pointers.             |
-//| * If InpPtr is non-NULL, it must refer to a non-empty, NUL terminated string.                               |
+//| * Process, Command, ExpOut, ExpErr must be non-NULL pointers.                                               |
 //| * Command must be a non-empty, NUL terminated string.                                                       |
+//| * If InpPtr is non-NULL, it must refer to a non-empty, NUL terminated string.                               |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -47,12 +47,15 @@
 //| test condition failures.                                                                                    |
 //+=============================================================================================================+
 int BifrostExecTest(struct BifrostProcess *Process, const char *Command, const char *InpPtr, const char *ExpOut, const char *ExpErr, int ExpRet) {
-	struct BifrostSlice *StdInp = (InpPtr == NULL) ? NULL : &(struct BifrostSlice) { .Ptr = InpPtr, .Len = strlen(InpPtr) };
+	if (InpPtr != NULL) {
+		Process->StdInp.Ptr = InpPtr;
+		Process->StdInp.Len = strlen(InpPtr);
+	}
 
-	Process->StdOut->Len = 0;
-	Process->StdErr->Len = 0;
+	Process->StdErr.Len = 0;
+	Process->StdOut.Len = 0;
 
-	int RetVal = BifrostExec(Process, Command, StdInp);
+	int RetVal = BifrostExec(Process, Command, (InpPtr == NULL) ? BIFROST_EXEC_NOSTDINP : 0);
 
 	if (RetVal != 0) {
 		(void)fprintf(
@@ -66,24 +69,7 @@ int BifrostExecTest(struct BifrostProcess *Process, const char *Command, const c
 		return -1;
 	}
 
-	if ((ExpOut[0] == '\0' && Process->StdOut->Len != 0) || (ExpOut[0] != '\0' && strcmp(ExpOut, Process->StdOut->Ptr) != 0)) {
-		(void)fprintf(
-			stderr,
-			"\n[-] TEST FAILED: '%s'\n"
-			"+===============================================================================================================+\n"
-			"| Expected standard output.                                                                                     |\n"
-			"+===============================================================================================================+\n"
-			"Len: '%zu', Ptr:\n'%s'\n"
-			"+===============================================================================================================+\n"
-			"| Actual standard output.                                                                                       |\n"
-			"+===============================================================================================================+\n"
-			"Len: '%zu', Ptr:\n'%s'\n\n",
-			Command, strlen(ExpOut), ExpOut, Process->StdOut->Len, Process->StdOut->Ptr
-		);
-		return -1;
-	}
-
-	if ((ExpErr[0] == '\0' && Process->StdErr->Len != 0) || (ExpErr[0] != '\0' && strcmp(ExpErr, Process->StdErr->Ptr) != 0)) {
+	if ((ExpErr[0] == '\0' && Process->StdErr.Len != 0) || (ExpErr[0] != '\0' && strcmp(ExpErr, Process->StdErr.Ptr) != 0)) {
 		(void)fprintf(
 			stderr,
 			"\n[-] TEST FAILED: '%s'\n"
@@ -95,7 +81,24 @@ int BifrostExecTest(struct BifrostProcess *Process, const char *Command, const c
 			"| Actual standard error.                                                                                        |\n"
 			"+===============================================================================================================+\n"
 			"Len: '%zu', Ptr:\n'%s'\n\n",
-			Command, strlen(ExpErr), ExpErr, Process->StdErr->Len, Process->StdErr->Ptr
+			Command, strlen(ExpErr), ExpErr, Process->StdErr.Len, Process->StdErr.Ptr
+		);
+		return -1;
+	}
+
+	if ((ExpOut[0] == '\0' && Process->StdOut.Len != 0) || (ExpOut[0] != '\0' && strcmp(ExpOut, Process->StdOut.Ptr) != 0)) {
+		(void)fprintf(
+			stderr,
+			"\n[-] TEST FAILED: '%s'\n"
+			"+===============================================================================================================+\n"
+			"| Expected standard output.                                                                                     |\n"
+			"+===============================================================================================================+\n"
+			"Len: '%zu', Ptr:\n'%s'\n"
+			"+===============================================================================================================+\n"
+			"| Actual standard output.                                                                                       |\n"
+			"+===============================================================================================================+\n"
+			"Len: '%zu', Ptr:\n'%s'\n\n",
+			Command, strlen(ExpOut), ExpOut, Process->StdOut.Len, Process->StdOut.Ptr
 		);
 		return -1;
 	}
