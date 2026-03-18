@@ -558,8 +558,8 @@ int main(void) {
 			BifrostTestParseCommand__(&Array, Args[Index].Command, Args[Index].Argv, Args[Index].Argc, Args[Index].ExpRet);
 
 			if (Array.Len > 0) {
-				free(Array.Ptr[0]);
-				free(Array.Ptr);
+				BifrostFree(Array.Ptr[0], strlen(Array.Ptr[0]) + 1, sizeof(**Array.Ptr), BIFROST_MEM_ERASE);
+				BifrostFree(Array.Ptr, Array.Cap, sizeof(*Array.Ptr), 0);
 			}
 		}
 	#endif
@@ -572,11 +572,20 @@ int main(void) {
 		"+===============================================================================================================+\n"
 	);
 
-	struct BifrostProcess Process = {
-		.StdOut = &(struct BifrostString) { 0 },
-		.StdErr = &(struct BifrostString) { 0 },
-		.RetVal = -1,
-		.Length = 0,
+	struct BifrostProcess Process = { 0 };
+
+	//+=====================================================================================================+
+	//| ls.                                                                                                 |
+	//+=====================================================================================================+
+	{
+		int Error = BifrostExec(&Process, "ls", 0);
+
+		if (Error != -ENOENT) {
+			(void)fprintf(stderr, "Fatal error in File '%s', Line '%d'. Expected: '%d', Got: '%d'\n", __FILE__, __LINE__, ENOENT, -Error);
+			abort();
+		}
+
+		(void)fprintf(stderr, "[+] TEST PASSED: 'ls'\n");
 	};
 
 	#if defined(_WIN32)
@@ -606,6 +615,30 @@ int main(void) {
 			"",
 			"/bin/rm: remove write-protected regular file '/bin/rm'? ",
 			0
+		);
+
+		//+=============================================================================================+
+		//| rm -i /bin/rm.                                                                              |
+		//+=============================================================================================+
+		(void)BifrostExecTest(
+			&Process,
+			"/bin/rm -i /bin/rm",
+			NULL,
+			"",
+			"/bin/rm: remove write-protected regular file '/bin/rm'? ",
+			0
+		);
+
+		//+=============================================================================================+
+		//| rm -i /bin/rm.                                                                              |
+		//+=============================================================================================+
+		(void)BifrostExecTest(
+			&Process,
+			"/bin/rm -i /bin/rm",
+			"y",
+			"",
+			"/bin/rm: remove write-protected regular file '/bin/rm'? /bin/rm: cannot remove '/bin/rm': Permission denied\n",
+			1
 		);
 
 		//+=============================================================================================+
@@ -645,8 +678,8 @@ int main(void) {
 		);
 	#endif
 
-	BifrostFree(Process.StdErr->Ptr, Process.StdErr->Cap, sizeof(*Process.StdErr->Ptr), BIFROST_MEM_ERASE);
-	BifrostFree(Process.StdOut->Ptr, Process.StdOut->Cap, sizeof(*Process.StdOut->Ptr), BIFROST_MEM_ERASE);
+	BifrostFree(Process.StdErr.Ptr, Process.StdErr.Cap, sizeof(*Process.StdErr.Ptr), BIFROST_MEM_ERASE);
+	BifrostFree(Process.StdOut.Ptr, Process.StdOut.Cap, sizeof(*Process.StdOut.Ptr), BIFROST_MEM_ERASE);
 
 	return EXIT_SUCCESS;
 }
