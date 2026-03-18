@@ -608,6 +608,65 @@ int main(void) {
 		//+=============================================================================================+
 		//| rm -i /bin/rm.                                                                              |
 		//+=============================================================================================+
+		{
+			Process.StdErr.Len = 0;
+			Process.StdOut.Len = 0;
+
+			int Error = BifrostExec(&Process, "/bin/rm -i /bin/rm", BIFROST_EXEC_NOSTDINP | BIFROST_EXEC_NOSTDERR | BIFROST_EXEC_NOSTDOUT);
+
+			if (Error != 0) {
+				(void)fprintf(stderr, "Fatal error in File '%s', Line '%d'\n", __FILE__, __LINE__);
+				abort();
+			}
+
+			if (Process.RetVal != 0) {
+				(void)fprintf(stderr, "Fatal error in File '%s', Line '%d'\n", __FILE__, __LINE__);
+				abort();
+			}
+
+			if (Process.StdErr.Len != 0 || Process.StdOut.Len != 0) {
+				(void)fprintf(stderr, "Fatal error in File '%s', Line '%d'\n", __FILE__, __LINE__);
+				abort();
+			}
+
+			(void)fprintf(stderr, "[+] TEST PASSED: '/bin/rm -i /bin/rm'\n");
+		};
+
+		//+=============================================================================================+
+		//| rm -i /bin/rm.                                                                              |
+		//+=============================================================================================+
+		{
+			Process.StdErr.Len = 0;
+			Process.StdOut.Len = 0;
+
+			int Error = BifrostExec(&Process, "/bin/rm -i /bin/rm", BIFROST_EXEC_NOSTDINP | BIFROST_EXEC_NOSTDOUT);
+
+			if (Error != 0) {
+				(void)fprintf(stderr, "Fatal error in File '%s', Line '%d'\n", __FILE__, __LINE__);
+				abort();
+			}
+
+			if (Process.RetVal != 0) {
+				(void)fprintf(stderr, "Fatal error in File '%s', Line '%d'\n", __FILE__, __LINE__);
+				abort();
+			}
+
+			if (strcmp(Process.StdErr.Ptr, "/bin/rm: remove write-protected regular file '/bin/rm'? ") != 0) {
+				(void)fprintf(stderr, "Fatal error in File '%s', Line '%d'\n", __FILE__, __LINE__);
+				abort();
+			}
+
+			if (Process.StdOut.Len != 0) {
+				(void)fprintf(stderr, "Fatal error in File '%s', Line '%d'\n", __FILE__, __LINE__);
+				abort();
+			}
+
+			(void)fprintf(stderr, "[+] TEST PASSED: '/bin/rm -i /bin/rm'\n");
+		};
+
+		//+=============================================================================================+
+		//| rm -i /bin/rm.                                                                              |
+		//+=============================================================================================+
 		(void)BifrostExecTest(
 			&Process,
 			"/bin/rm -i /bin/rm",
