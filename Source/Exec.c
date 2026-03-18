@@ -156,11 +156,7 @@ static int BifrostProcessStream__(struct BifrostProcess *Process, struct Bifrost
 		}
 	}
 
-	if ((Flag & BIFROST_EXEC_NOSTDOUT) == BIFROST_EXEC_NOSTDOUT) {
-		(void)CloseHandle(Pipe->Out[BIFROST_PIPE_RDEND]);
-		(void)CloseHandle(Pipe->Out[BIFROST_PIPE_WREND]);
-	}
-	else {
+	if ((Flag & BIFROST_EXEC_NOSTDOUT) != BIFROST_EXEC_NOSTDOUT) {
 		int File = _open_osfhandle((intptr_t)Pipe->Out[BIFROST_PIPE_RDEND], _O_RDONLY);
 
 		if (File == -1) {
@@ -188,11 +184,7 @@ static int BifrostProcessStream__(struct BifrostProcess *Process, struct Bifrost
 		}
 	}
 
-	if ((Flag & BIFROST_EXEC_NOSTDERR) == BIFROST_EXEC_NOSTDERR) {
-		(void)CloseHandle(Pipe->Err[BIFROST_PIPE_RDEND]);
-		(void)CloseHandle(Pipe->Err[BIFROST_PIPE_WREND]);
-	}
-	else {
+	if ((Flag & BIFROST_EXEC_NOSTDERR) != BIFROST_EXEC_NOSTDERR) {
 		int File = _open_osfhandle((intptr_t)Pipe->Err[BIFROST_PIPE_RDEND], _O_RDONLY);
 
 		if (File == -1) {
@@ -317,10 +309,8 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, int Flag) {
 	}
 
 	(void)CloseHandle(ProcessInfo.hThread);
-	RetVal = BifrostProcessStream__(Process, &Pipe, Flag);
 
-	// Close all remaining open pipe ends _before_ waiting for the child process.
-	if (BifrostExitExec__(Pipe, RetVal) == 0 && WaitForSingleObject(ProcessInfo.hProcess, INFINITE) == WAIT_FAILED) {
+	if ((RetVal = BifrostProcessStream__(Process, &Pipe, Flag)) == 0 && WaitForSingleObject(ProcessInfo.hProcess, INFINITE) == WAIT_FAILED) {
 		RetVal = -BifrostMapError(GetLastError());
 	}
 
@@ -329,7 +319,7 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, int Flag) {
 	}
 
 	(void)CloseHandle(ProcessInfo.hProcess);
-	return RetVal;
+	return BifrostExitExec__(Pipe, RetVal);
 }
 
 //+=============================================================================================================+
@@ -592,12 +582,7 @@ static int BifrostProcessStream__(struct BifrostProcess *Process, struct Bifrost
 		}
 	}
 
-	if ((Flag & BIFROST_EXEC_NOSTDOUT) == BIFROST_EXEC_NOSTDOUT) {
-		(void)close(Pipe->Out[BIFROST_PIPE_WREND]);
-		(void)close(Pipe->Out[BIFROST_PIPE_RDEND]);
-		Pipe->Out[BIFROST_PIPE_WREND] = Pipe->Out[BIFROST_PIPE_RDEND] = -1;
-	}
-	else {
+	if ((Flag & BIFROST_EXEC_NOSTDOUT) != BIFROST_EXEC_NOSTDOUT) {
 		struct BifrostString String = {
 			.Ptr = Process->StdOut.Ptr,
 			.Len = Process->StdOut.Len,
@@ -619,12 +604,7 @@ static int BifrostProcessStream__(struct BifrostProcess *Process, struct Bifrost
 		}
 	}
 
-	if ((Flag & BIFROST_EXEC_NOSTDERR) == BIFROST_EXEC_NOSTDERR) {
-		(void)close(Pipe->Err[BIFROST_PIPE_WREND]);
-		(void)close(Pipe->Err[BIFROST_PIPE_RDEND]);
-		Pipe->Err[BIFROST_PIPE_WREND] = Pipe->Err[BIFROST_PIPE_RDEND] = -1;
-	}
-	else {
+	if ((Flag & BIFROST_EXEC_NOSTDERR) != BIFROST_EXEC_NOSTDERR) {
 		struct BifrostString String = {
 			.Ptr = Process->StdErr.Ptr,
 			.Len = Process->StdErr.Len,
@@ -755,8 +735,7 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, int Flag) {
 
 	int RetVal = BifrostProcessStream__(Process, &Pipe, Flag);
 
-	// Close all remaining open pipe ends _before_ waiting for the child process.
-	if (BifrostExitExec__(Pipe, RetVal) == 0 && waitpid(ChildPid, &Process->RetVal, 0) == -1) {
+	if (RetVal == 0 && waitpid(ChildPid, &Process->RetVal, 0) == -1) {
 		RetVal = -errno;
 	}
 
@@ -764,7 +743,7 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, int Flag) {
 		RetVal = Process->RetVal;
 	}
 
-	return RetVal;
+	return BifrostExitExec__(Pipe, RetVal);
 }
 
 //+=============================================================================================================+
