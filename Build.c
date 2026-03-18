@@ -32,8 +32,8 @@
 #endif
 
 #if defined(BIFROST_VERSION)
-	#if (BIFROST_VERSION != 20260309L)
-		#error "Only libBifrost version 2026.03.09 is currently supported."
+	#if (BIFROST_VERSION != 20260318L)
+		#error "Only libBifrost version 2026.03.18 is currently supported."
 	#endif
 #endif
 
@@ -41,7 +41,7 @@
 //| Program information.                                                                                        |
 //+=============================================================================================================+
 #define PROGRAM "Cake"
-#define VERSION "2026.03.09"
+#define VERSION "2026.03.18"
 
 //+=============================================================================================================+
 //| Usage information.                                                                                          |
@@ -248,10 +248,10 @@ static struct SourceBin TestSource[] = {
 };
 
 static int RunCommand__(struct BifrostString *String, struct BifrostProcess *Process) {
-	Process->StdOut->Len = 0;
-	Process->StdErr->Len = 0;
+	Process->StdOut.Len = 0;
+	Process->StdErr.Len = 0;
 
-	int RetVal = BifrostExec(Process, String->Ptr, NULL);
+	int RetVal = BifrostExec(Process, String->Ptr, BIFROST_EXEC_NOSTDINP);
 
 	if (RetVal < 0) {
 		(void)fprintf(stderr, "%s: Failed to run command '%s': %s\n", PROGRAM, String->Ptr, strerror(-RetVal));
@@ -260,25 +260,25 @@ static int RunCommand__(struct BifrostString *String, struct BifrostProcess *Pro
 
 	(void)fprintf(stdout, "%s: '%s'\n", (Process->RetVal == 0) ? "[INFO]" : "[ERROR]", String->Ptr);
 
-	if (Process->StdOut->Len != 0) {
+	if (Process->StdOut.Len != 0) {
 		(void)fprintf(
 			stdout,
 			"\n"
 			"+===============================================================================================================+\n"
 			"| Standard output.                                                                                              |\n"
 			"+===============================================================================================================+\n"
-			"%s\n", Process->StdOut->Ptr
+			"%s\n", Process->StdOut.Ptr
 		);
 	}
 
-	if (Process->StdErr->Len != 0) {
+	if (Process->StdErr.Len != 0) {
 		(void)fprintf(
 			stdout,
 			"\n"
 			"+===============================================================================================================+\n"
 			"| Standard error.                                                                                               |\n"
 			"+===============================================================================================================+\n"
-			"%s\n", Process->StdErr->Ptr
+			"%s\n", Process->StdErr.Ptr
 		);
 	}
 
@@ -450,12 +450,8 @@ int main(int Argc, char *Argv[]) {
 
 	struct BifrostString String = { 0 };
 
-	struct BifrostProcess Process = {
-		.StdOut = &(struct BifrostString) { 0 },
-		.StdErr = &(struct BifrostString) { 0 },
-		.RetVal = -1,
-		.Length = 5 * 1024 * 1024
-	};
+	struct BifrostProcess Process = { 0 };
+	Process.StdOut.Limit = Process.StdErr.Limit = 5 * 1024 * 1024;
 
 	RetVal = BuildStaticLib__(UserOpt, &String, &Process);
 
@@ -464,8 +460,8 @@ int main(int Argc, char *Argv[]) {
 	}
 
 	BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), BIFROST_MEM_ERASE);
-	BifrostFree(Process.StdErr->Ptr, Process.StdErr->Cap, sizeof(*Process.StdErr->Ptr), BIFROST_MEM_ERASE);
-	BifrostFree(Process.StdOut->Ptr, Process.StdOut->Cap, sizeof(*Process.StdOut->Ptr), BIFROST_MEM_ERASE);
+	BifrostFree(Process.StdErr.Ptr, Process.StdErr.Cap, sizeof(*Process.StdErr.Ptr), BIFROST_MEM_ERASE);
+	BifrostFree(Process.StdOut.Ptr, Process.StdOut.Cap, sizeof(*Process.StdOut.Ptr), BIFROST_MEM_ERASE);
 
 	return (RetVal < 0) ? EXIT_FAILURE : EXIT_SUCCESS;
 }
