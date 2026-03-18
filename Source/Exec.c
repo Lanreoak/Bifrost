@@ -35,6 +35,8 @@
 	#include <unistd.h>
 #endif
 
+#if defined(_WIN32)
+
 //+=============================================================================================================+
 //| The standard streams of an executed child process.                                                          |
 //+=============================================================================================================+
@@ -42,87 +44,62 @@ struct BifrostPipe {
 	//+=====================================================================================================+
 	//| The standard input.                                                                                 |
 	//+=====================================================================================================+
-	#if defined(_WIN32)
-		HANDLE Inp[2];
-	#else
-		int Inp[2];
-	#endif
+	HANDLE Inp[2];
 
 	//+=====================================================================================================+
 	//| The standard output.                                                                                |
 	//+=====================================================================================================+
-	#if defined(_WIN32)
-		HANDLE Out[2];
-	#else
-		int Out[2];
-	#endif
+	HANDLE Out[2];
 
 	//+=====================================================================================================+
 	//| The standard error.                                                                                 |
 	//+=====================================================================================================+
-	#if defined(_WIN32)
-		HANDLE Err[2];
-	#else
-		int Err[2];
-	#endif
+	HANDLE Err[2];
 };
-
-#if defined(_WIN32)
 
 //+=============================================================================================================+
 //| Creates and sets inheritance information on the specified pipe handles.                                     |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Process is the pointer to the BifrostProcess structure containing the execution context of the child      |
-//|   process. Process->StdOut and Process->StdErr can be passed as NULL if the contents of the standard        |
-//|   output and standard error of the child process are not needed.                                            |
-//| * StdInp is the pointer to the BifrostSlice structure containing the arguments to pass to the standard      |
-//|   input of the child process. This parameter can be NULL if interaction with the standard input stream      |
-//|   is not needed.                                                                                            |
 //| * Pipe is the pointer to the BifrostPipe structure containing the standard streams of the child process.    |
 //| * SecAttr is the pointer to the structure containing the inheritance information.                           |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * Process, Pipe, SecAttr must be non-NULL pointers.                                                         |
-//| * If either InpPtr, Process->StdOut or Process->StdErr is non-NULL, the corresponding pipe parameters       |
-//|   must have enough memory for two pipe handles.                                                             |
+//| * Pipe, SecAttr must be non-NULL pointers.                                                                  |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
-static int BifrostCreatePipes__(struct BifrostProcess *Process, struct BifrostSlice *StdInp, struct BifrostPipe *Pipe, SECURITY_ATTRIBUTES *SecAttr) {
-	if (StdInp != NULL) {
-		if (CreatePipe(&Pipe->Inp[BIFROST_PIPE_RDEND], &Pipe->Inp[BIFROST_PIPE_WREND], SecAttr, 0) == 0) {
-			return -BifrostMapError(GetLastError());
-		}
-
-		if (SetHandleInformation(Pipe->Inp[BIFROST_PIPE_WREND], HANDLE_FLAG_INHERIT, 0) == 0) {
-			return -BifrostMapError(GetLastError());
-		}
+static int BifrostCreatePipes__(struct BifrostPipe *Pipe, SECURITY_ATTRIBUTES *SecAttr) {
+	// Standard Input.
+	if (CreatePipe(&Pipe->Inp[BIFROST_PIPE_RDEND], &Pipe->Inp[BIFROST_PIPE_WREND], SecAttr, 0) == 0) {
+		return -BifrostMapError(GetLastError());
 	}
 
-	if (Process->StdOut != NULL) {
-		if (CreatePipe(&Pipe->Out[BIFROST_PIPE_RDEND], &Pipe->Out[BIFROST_PIPE_WREND], SecAttr, 0) == 0) {
-			return -BifrostMapError(GetLastError());
-		}
-
-		if (SetHandleInformation(Pipe->Out[BIFROST_PIPE_RDEND], HANDLE_FLAG_INHERIT, 0) == 0) {
-			return -BifrostMapError(GetLastError());
-		}
+	if (SetHandleInformation(Pipe->Inp[BIFROST_PIPE_WREND], HANDLE_FLAG_INHERIT, 0) == 0) {
+		return -BifrostMapError(GetLastError());
 	}
 
-	if (Process->StdErr != NULL) {
-		if (CreatePipe(&Pipe->Err[BIFROST_PIPE_RDEND], &Pipe->Err[BIFROST_PIPE_WREND], SecAttr, 0) == 0) {
-			return -BifrostMapError(GetLastError());
-		}
+	// Standard Output.
+	if (CreatePipe(&Pipe->Out[BIFROST_PIPE_RDEND], &Pipe->Out[BIFROST_PIPE_WREND], SecAttr, 0) == 0) {
+		return -BifrostMapError(GetLastError());
+	}
 
-		if (SetHandleInformation(Pipe->Err[BIFROST_PIPE_RDEND], HANDLE_FLAG_INHERIT, 0) == 0) {
-			return -BifrostMapError(GetLastError());
-		}
+	if (SetHandleInformation(Pipe->Out[BIFROST_PIPE_RDEND], HANDLE_FLAG_INHERIT, 0) == 0) {
+		return -BifrostMapError(GetLastError());
+	}
+
+	// Standard Error.
+	if (CreatePipe(&Pipe->Err[BIFROST_PIPE_RDEND], &Pipe->Err[BIFROST_PIPE_WREND], SecAttr, 0) == 0) {
+		return -BifrostMapError(GetLastError());
+	}
+
+	if (SetHandleInformation(Pipe->Err[BIFROST_PIPE_RDEND], HANDLE_FLAG_INHERIT, 0) == 0) {
+		return -BifrostMapError(GetLastError());
 	}
 
 	return 0;
@@ -134,39 +111,44 @@ static int BifrostCreatePipes__(struct BifrostProcess *Process, struct BifrostSl
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
 //| * Process is the pointer to the BifrostProcess structure containing the execution context of the child      |
-//|   process. Process->StdOut and Process->StdErr can be passed as NULL if the contents of the standard        |
-//|   output and standard error of the child process are not needed.                                            |
-//| * StdInp is the pointer to the BifrostSlice structure containing the arguments to pass to the standard      |
-//|   input of the child process. This parameter can be NULL if interaction with the standard input stream      |
-//|   is not needed.                                                                                            |
+//|   process. Process->{ StdInp, StdErr, StdOut } should be configured as needed before calling this           |
+//|   function.                                                                                                 |
 //| * Pipe is the pointer to the BifrostPipe structure containing the standard streams of the child process.    |
+//| * Flag                                                                                                      |
+//|   BIFROST_EXEC_NOSTDINP                                                                                     |
+//|   Do not write to the standard input stream of the child process.                                           |
+//|                                                                                                             |
+//|   BIFROST_EXEC_NOSTDERR                                                                                     |
+//|   Do not read from the standard error stream of the child process.                                          |
+//|                                                                                                             |
+//|   BIFROST_EXEC_NOSTDOUT                                                                                     |
+//|   Do not read from the standard output stream of the child process.                                         |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
 //| * Process, Pipe must be non-NULL pointers.                                                                  |
-//| * Per the requirements of BifrostRealloc(), (Process->Length + 1) must be < (PTRDIFF_MAX - 1).              |
-//| * If StdInp is non-NULL, StdInp->Ptr must refer to a non-empty, (optionally) NUL terminated string and      |
-//|   StdInp must be the length of that string, excluding the terminating NUL byte.                             |
-//| * If either StdInp, Process->StdOut or Process->StdErr is non-NULL, the corresponding pipe parameters       |
-//|   must contain handles to already opened and inherited pipes.                                               |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
-static int BifrostProcessStream__(struct BifrostProcess *Process, struct BifrostSlice *StdInp, struct BifrostPipe *Pipe) {
-	int FileNo = 0;
+static int BifrostProcessStream__(struct BifrostProcess *Process, struct BifrostPipe *Pipe, int Flag) {
+	if ((Flag & BIFROST_EXEC_NOSTDINP) == BIFROST_EXEC_NOSTDINP) {
+		(void)CloseHandle(Pipe->Inp[BIFROST_PIPE_RDEND]);
+		(void)CloseHandle(Pipe->Inp[BIFROST_PIPE_WREND]);
+	}
+	else {
+		int File = _open_osfhandle((intptr_t)Pipe->Inp[BIFROST_PIPE_WREND], _O_WRONLY);
 
-	if (StdInp != NULL) {
-		if ((FileNo = _open_osfhandle((intptr_t)Pipe->Inp[BIFROST_PIPE_WREND], _O_WRONLY)) == -1) {
+		if (File == -1) {
 			return -errno;
 		}
 
 		(void)CloseHandle(Pipe->Inp[BIFROST_PIPE_RDEND]);
-		int RetVal = BifrostWrite(*StdInp, FileNo, 0);
+		int RetVal = BifrostWrite(Process->StdInp, File, 0);
 
-		(void)_close(FileNo);
+		(void)_close(File);
 		Pipe->Inp[BIFROST_PIPE_RDEND] = Pipe->Inp[BIFROST_PIPE_WREND] = NULL;
 
 		if (RetVal < 0) {
@@ -174,32 +156,64 @@ static int BifrostProcessStream__(struct BifrostProcess *Process, struct Bifrost
 		}
 	}
 
-	if (Process->StdOut != NULL) {
-		if ((FileNo = _open_osfhandle((intptr_t)Pipe->Out[BIFROST_PIPE_RDEND], _O_RDONLY)) == -1) {
+	if ((Flag & BIFROST_EXEC_NOSTDOUT) == BIFROST_EXEC_NOSTDOUT) {
+		(void)CloseHandle(Pipe->Out[BIFROST_PIPE_RDEND]);
+		(void)CloseHandle(Pipe->Out[BIFROST_PIPE_WREND]);
+	}
+	else {
+		int File = _open_osfhandle((intptr_t)Pipe->Out[BIFROST_PIPE_RDEND], _O_RDONLY);
+
+		if (File == -1) {
 			return -errno;
 		}
 
-		(void)CloseHandle(Pipe->Out[BIFROST_PIPE_WREND]);
-		int RetVal = BifrostRead(Process->StdOut, Process->Length, FileNo, 0);
+		struct BifrostString String = {
+			.Ptr = Process->StdOut.Ptr,
+			.Len = Process->StdOut.Len,
+			.Cap = Process->StdOut.Cap,
+		};
 
-		(void)_close(FileNo);
+		(void)CloseHandle(Pipe->Out[BIFROST_PIPE_WREND]);
+		int RetVal = BifrostRead(&String, Process->StdOut.Limit, File, 0);
+
+		(void)_close(File);
 		Pipe->Out[BIFROST_PIPE_WREND] = Pipe->Out[BIFROST_PIPE_RDEND] = NULL;
+
+		Process->StdOut.Ptr = String.Ptr;
+		Process->StdOut.Len = String.Len;
+		Process->StdOut.Cap = String.Cap;
 
 		if (RetVal < 0) {
 			return RetVal;
 		}
 	}
 
-	if (Process->StdErr != NULL) {
-		if ((FileNo = _open_osfhandle((intptr_t)Pipe->Err[BIFROST_PIPE_RDEND], _O_RDONLY)) == -1) {
+	if ((Flag & BIFROST_EXEC_NOSTDERR) == BIFROST_EXEC_NOSTDERR) {
+		(void)CloseHandle(Pipe->Err[BIFROST_PIPE_RDEND]);
+		(void)CloseHandle(Pipe->Err[BIFROST_PIPE_WREND]);
+	}
+	else {
+		int File = _open_osfhandle((intptr_t)Pipe->Err[BIFROST_PIPE_RDEND], _O_RDONLY);
+
+		if (File == -1) {
 			return -errno;
 		}
 
-		(void)CloseHandle(Pipe->Err[BIFROST_PIPE_WREND]);
-		int RetVal = BifrostRead(Process->StdErr, Process->Length, FileNo, 0);
+		struct BifrostString String = {
+			.Ptr = Process->StdErr.Ptr,
+			.Len = Process->StdErr.Len,
+			.Cap = Process->StdErr.Cap,
+		};
 
-		(void)_close(FileNo);
+		(void)CloseHandle(Pipe->Err[BIFROST_PIPE_WREND]);
+		int RetVal = BifrostRead(&String, Process->StdErr.Limit, File, 0);
+
+		(void)_close(File);
 		Pipe->Err[BIFROST_PIPE_WREND] = Pipe->Err[BIFROST_PIPE_RDEND] = NULL;
+
+		Process->StdErr.Ptr = String.Ptr;
+		Process->StdErr.Len = String.Len;
+		Process->StdErr.Cap = String.Cap;
 
 		if (RetVal < 0) {
 			return RetVal;
@@ -245,33 +259,36 @@ static int BifrostExitExec__(struct BifrostPipe Pipe, int RetVal) {
 
 //+=============================================================================================================+
 //| Executes Command as a child process, waits for it to finish and collects the results of its standard        |
-//| output stream, standard error stream and exit code. Note that this function will NUL terminate              |
-//| Process->StdOut->Ptr and Process->StdErr->Ptr, if the leading structure (StdOut, StdErr) is non-NULL        |
+//| output stream, standard error stream and exit code.                                                         |
+//| Note that this function will NUL terminate Process->{ StdErr, StdOut }.Ptr after writing into it.           |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
 //| * Process is the pointer to the BifrostProcess structure containing the execution context of the child      |
-//|   process. Process->StdOut and Process->StdErr can be passed as NULL if the contents of the standard        |
-//|   output and standard error of the child process are not needed.                                            |
-//| * Command is the program to run / execute in the child process.                                             |
-//| * StdInp is the pointer to the BifrostSlice structure containing the arguments to pass to the standard      |
-//|   input of the child process. This parameter can be NULL if interaction with the standard input stream      |
-//|   is not needed.                                                                                            |
+//|   process. Process->{ StdInp, StdErr, StdOut } should be configured as needed before calling this           |
+//|   function.                                                                                                 |
+//| * Command is the command line of the program to execute in the newly spawned child process.                 |
+//| * Flag                                                                                                      |
+//|   BIFROST_EXEC_NOSTDINP                                                                                     |
+//|   Do not write to the standard input stream of the child process.                                           |
+//|                                                                                                             |
+//|   BIFROST_EXEC_NOSTDERR                                                                                     |
+//|   Do not read from the standard error stream of the child process.                                          |
+//|                                                                                                             |
+//|   BIFROST_EXEC_NOSTDOUT                                                                                     |
+//|   Do not read from the standard output stream of the child process.                                         |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
 //| * Process, Command must be non-NULL pointers.                                                               |
-//| * Per the requirements of BifrostRealloc(), (Process->Length + 1) must be < (PTRDIFF_MAX - 1).              |
 //| * Command must be a non-empty, NUL terminated string.                                                       |
-//| * If StdInp is non-NULL, StdInp->Ptr must refer to a non-empty, (optionally) NUL terminated string and      |
-//|   StdInp must be the length of that string, excluding the terminating NUL byte.                             |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
-int BifrostExec(struct BifrostProcess *Process, const char *Command, struct BifrostSlice *StdInp) {
+int BifrostExec(struct BifrostProcess *Process, const char *Command, int Flag) {
 	struct BifrostPipe Pipe = { .Out = { NULL, NULL }, .Err = { NULL, NULL }, .Inp = { NULL, NULL } };
 
 	SECURITY_ATTRIBUTES SecAttr = {
@@ -279,7 +296,7 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, struct Bifr
 		.bInheritHandle = TRUE
 	};
 
-	int RetVal = BifrostCreatePipes__(Process, StdInp, &Pipe, &SecAttr);
+	int RetVal = BifrostCreatePipes__(&Pipe, &SecAttr);
 
 	if (RetVal < 0) {
 		return BifrostExitExec__(Pipe, RetVal);
@@ -300,26 +317,45 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, struct Bifr
 	}
 
 	(void)CloseHandle(ProcessInfo.hThread);
-	RetVal = BifrostProcessStream__(Process, StdInp, &Pipe);
+	RetVal = BifrostProcessStream__(Process, &Pipe, Flag);
 
-	if (RetVal == 0) {
-		if (WaitForSingleObject(ProcessInfo.hProcess, INFINITE) == WAIT_FAILED) {
-			RetVal = -BifrostMapError(GetLastError());
-		}
+	// Close all remaining open pipe ends _before_ waiting for the child process.
+	if (BifrostExitExec__(Pipe, RetVal) == 0 && WaitForSingleObject(ProcessInfo.hProcess, INFINITE) == WAIT_FAILED) {
+		RetVal = -BifrostMapError(GetLastError());
+	}
 
-		if (RetVal == 0 && GetExitCodeProcess(ProcessInfo.hProcess, (void *)&Process->RetVal) == 0) {
-			RetVal = -BifrostMapError(GetLastError());
-		}
+	if (RetVal == 0 && GetExitCodeProcess(ProcessInfo.hProcess, (void *)&Process->RetVal) == 0) {
+		RetVal = -BifrostMapError(GetLastError());
 	}
 
 	(void)CloseHandle(ProcessInfo.hProcess);
-	return BifrostExitExec__(Pipe, RetVal);
+	return RetVal;
 }
 
 //+=============================================================================================================+
 //| #if !defined(_WIN32).                                                                                       |
 //+=============================================================================================================+
 #else
+
+//+=============================================================================================================+
+//| The standard streams of an executed child process.                                                          |
+//+=============================================================================================================+
+struct BifrostPipe {
+	//+=====================================================================================================+
+	//| The standard input.                                                                                 |
+	//+=====================================================================================================+
+	int Inp[2];
+
+	//+=====================================================================================================+
+	//| The standard output.                                                                                |
+	//+=====================================================================================================+
+	int Out[2];
+
+	//+=====================================================================================================+
+	//| The standard error.                                                                                 |
+	//+=====================================================================================================+
+	int Err[2];
+};
 
 //+=============================================================================================================+
 //| Dynamic array containing command line arguments.                                                            |
@@ -340,69 +376,6 @@ struct BifrostArray {
 	//+=====================================================================================================+
 	size_t Cap;
 };
-
-//+=============================================================================================================+
-//| Duplicates the descriptors in the Pipe.                                                                     |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Process is the pointer to the BifrostProcess structure containing the execution context of the child      |
-//|   process. Process->StdOut and Process->StdErr can be passed as NULL if the contents of the standard        |
-//|   output and standard error of the child process are not needed.                                            |
-//| * StdInp is the pointer to the BifrostSlice structure containing the arguments to pass to the standard      |
-//|   input of the child process. This parameter can be NULL if interaction with the standard input stream      |
-//|   is not needed.                                                                                            |
-//| * Pipe is the pointer to the BifrostPipe structure containing the standard streams of the child process.    |
-//+=============================================================================================================+
-//| PRECONDITIONS                                                                                               |
-//+=============================================================================================================+
-//| * Process, Pipe must be non-NULL pointers.                                                                  |
-//| * If StdInp is non-NULL, StdInp->Ptr must refer to a non-empty, (optionally) NUL terminated string and      |
-//|   StdInp must be the length of that string, excluding the terminating NUL byte.                             |
-//| * If either StdInp, Process->StdOut or Process->StdErr is non-NULL, the corresponding pipe parameters       |
-//|   must contain descriptors to already open pipes.                                                           |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return 0 on success, and if an error is detected, this function will return a negative   |
-//| number that corresponds to the detected error.                                                              |
-//+=============================================================================================================+
-static int BifrostDuplicatePipes__(struct BifrostProcess *Process, struct BifrostSlice *StdInp, struct BifrostPipe *Pipe) {
-	if (StdInp != NULL) {
-		int RetVal = (dup2(Pipe->Inp[BIFROST_PIPE_RDEND], STDIN_FILENO) == -1) ? -errno : 0;
-
-		(void)close(Pipe->Inp[BIFROST_PIPE_RDEND]);
-		(void)close(Pipe->Inp[BIFROST_PIPE_WREND]);
-
-		if (RetVal < 0) {
-			return RetVal;
-		}
-	}
-
-	if (Process->StdOut != NULL) {
-		int RetVal = (dup2(Pipe->Out[BIFROST_PIPE_WREND], STDOUT_FILENO) == -1) ? -errno : 0;
-
-		(void)close(Pipe->Out[BIFROST_PIPE_RDEND]);
-		(void)close(Pipe->Out[BIFROST_PIPE_WREND]);
-
-		if (RetVal < 0) {
-			return RetVal;
-		}
-	}
-
-	if (Process->StdErr != NULL) {
-		int RetVal = (dup2(Pipe->Err[BIFROST_PIPE_WREND], STDERR_FILENO) == -1) ? -errno : 0;
-
-		(void)close(Pipe->Err[BIFROST_PIPE_RDEND]);
-		(void)close(Pipe->Err[BIFROST_PIPE_WREND]);
-
-		if (RetVal < 0) {
-			return RetVal;
-		}
-	}
-
-	return 0;
-}
 
 //+=============================================================================================================+
 //| Creates an Argv string array from the provided Command.                                                     |
@@ -523,36 +496,93 @@ static int BifrostParseCommand__(struct BifrostArray *Array, const char *Command
 }
 
 //+=============================================================================================================+
-//| Reads and writes data to and from the child process as needed.                                              |
+//| Duplicates the file descriptors in the Pipe.                                                                |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Process is the pointer to the BifrostProcess structure containing the execution context of the child      |
-//|   process. Process->StdOut and Process->StdErr can be passed as NULL if the contents of the standard        |
-//|   output and standard error of the child process are not needed.                                            |
-//| * StdInp is the pointer to the BifrostSlice structure containing the arguments to pass to the standard      |
-//|   input of the child process. This parameter can be NULL if interaction with the standard input stream      |
-//|   is not needed.                                                                                            |
 //| * Pipe is the pointer to the BifrostPipe structure containing the standard streams of the child process.    |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * Process, Pipe must be non-NULL pointers.                                                                  |
-//| * Per the requirements of BifrostRealloc(), (Process->Length + 1) must be < (PTRDIFF_MAX - 1).              |
-//| * If StdInp is non-NULL, StdInp->Ptr must refer to a non-empty, (optionally) NUL terminated string and      |
-//|   StdInp must be the length of that string, excluding the terminating NUL byte.                             |
-//| * If either StdInp, Process->StdOut or Process->StdErr is non-NULL, the corresponding pipe parameters       |
-//|   must contain descriptors to already opened and duplicated pipes.                                          |
+//| * Pipe must be a non-NULL pointer.                                                                          |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
-static int BifrostProcessStream__(struct BifrostProcess *Process, struct BifrostSlice *StdInp, struct BifrostPipe *Pipe) {
-	if (StdInp != NULL) {
+static int BifrostDuplicatePipes__(struct BifrostPipe *Pipe) {
+	// Standard Input.
+	int RetVal = (dup2(Pipe->Inp[BIFROST_PIPE_RDEND], STDIN_FILENO) == -1) ? -errno : 0;
+
+	(void)close(Pipe->Inp[BIFROST_PIPE_RDEND]);
+	(void)close(Pipe->Inp[BIFROST_PIPE_WREND]);
+
+	Pipe->Inp[BIFROST_PIPE_WREND] = Pipe->Inp[BIFROST_PIPE_RDEND] = -1;
+
+	if (RetVal < 0) {
+		return RetVal;
+	}
+
+	// Standard Output.
+	RetVal = (dup2(Pipe->Out[BIFROST_PIPE_WREND], STDOUT_FILENO) == -1) ? -errno : 0;
+
+	(void)close(Pipe->Out[BIFROST_PIPE_RDEND]);
+	(void)close(Pipe->Out[BIFROST_PIPE_WREND]);
+
+	Pipe->Out[BIFROST_PIPE_WREND] = Pipe->Out[BIFROST_PIPE_RDEND] = -1;
+
+	if (RetVal < 0) {
+		return RetVal;
+	}
+
+	// Standard Error.
+	RetVal = (dup2(Pipe->Err[BIFROST_PIPE_WREND], STDERR_FILENO) == -1) ? -errno : 0;
+
+	(void)close(Pipe->Err[BIFROST_PIPE_RDEND]);
+	(void)close(Pipe->Err[BIFROST_PIPE_WREND]);
+
+	Pipe->Err[BIFROST_PIPE_WREND] = Pipe->Err[BIFROST_PIPE_RDEND] = -1;
+	return RetVal;
+}
+
+//+=============================================================================================================+
+//| Reads and writes data to and from the child process as needed.                                              |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| * Process is the pointer to the BifrostProcess structure containing the execution context of the child      |
+//|   process. Process->{ StdInp, StdErr, StdOut } should be configured as needed before calling this           |
+//|   function.                                                                                                 |
+//| * Pipe is the pointer to the BifrostPipe structure containing the standard streams of the child process.    |
+//| * Flag                                                                                                      |
+//|   BIFROST_EXEC_NOSTDINP                                                                                     |
+//|   Do not write to the standard input stream of the child process.                                           |
+//|                                                                                                             |
+//|   BIFROST_EXEC_NOSTDERR                                                                                     |
+//|   Do not read from the standard error stream of the child process.                                          |
+//|                                                                                                             |
+//|   BIFROST_EXEC_NOSTDOUT                                                                                     |
+//|   Do not read from the standard output stream of the child process.                                         |
+//+=============================================================================================================+
+//| PRECONDITIONS                                                                                               |
+//+=============================================================================================================+
+//| * Process, Pipe must be non-NULL pointers.                                                                  |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and if an error is detected, this function will return a negative   |
+//| number that corresponds to the detected error.                                                              |
+//+=============================================================================================================+
+static int BifrostProcessStream__(struct BifrostProcess *Process, struct BifrostPipe *Pipe, int Flag) {
+	if ((Flag & BIFROST_EXEC_NOSTDINP) == BIFROST_EXEC_NOSTDINP) {
 		(void)close(Pipe->Inp[BIFROST_PIPE_RDEND]);
-		int RetVal = BifrostWrite(*StdInp, Pipe->Inp[BIFROST_PIPE_WREND], 0);
+		(void)close(Pipe->Inp[BIFROST_PIPE_WREND]);
+		Pipe->Inp[BIFROST_PIPE_WREND] = Pipe->Inp[BIFROST_PIPE_RDEND] = -1;
+	}
+	else {
+		(void)close(Pipe->Inp[BIFROST_PIPE_RDEND]);
+		int RetVal = BifrostWrite(Process->StdInp, Pipe->Inp[BIFROST_PIPE_WREND], 0);
 
 		(void)close(Pipe->Inp[BIFROST_PIPE_WREND]);
 		Pipe->Inp[BIFROST_PIPE_WREND] = Pipe->Inp[BIFROST_PIPE_RDEND] = -1;
@@ -562,24 +592,54 @@ static int BifrostProcessStream__(struct BifrostProcess *Process, struct Bifrost
 		}
 	}
 
-	if (Process->StdOut != NULL) {
+	if ((Flag & BIFROST_EXEC_NOSTDOUT) == BIFROST_EXEC_NOSTDOUT) {
 		(void)close(Pipe->Out[BIFROST_PIPE_WREND]);
-		int RetVal = BifrostRead(Process->StdOut, Process->Length, Pipe->Out[BIFROST_PIPE_RDEND], 0);
+		(void)close(Pipe->Out[BIFROST_PIPE_RDEND]);
+		Pipe->Out[BIFROST_PIPE_WREND] = Pipe->Out[BIFROST_PIPE_RDEND] = -1;
+	}
+	else {
+		struct BifrostString String = {
+			.Ptr = Process->StdOut.Ptr,
+			.Len = Process->StdOut.Len,
+			.Cap = Process->StdOut.Cap,
+		};
+
+		(void)close(Pipe->Out[BIFROST_PIPE_WREND]);
+		int RetVal = BifrostRead(&String, Process->StdOut.Limit, Pipe->Out[BIFROST_PIPE_RDEND], 0);
 
 		(void)close(Pipe->Out[BIFROST_PIPE_RDEND]);
 		Pipe->Out[BIFROST_PIPE_WREND] = Pipe->Out[BIFROST_PIPE_RDEND] = -1;
+
+		Process->StdOut.Ptr = String.Ptr;
+		Process->StdOut.Len = String.Len;
+		Process->StdOut.Cap = String.Cap;
 
 		if (RetVal < 0) {
 			return RetVal;
 		}
 	}
 
-	if (Process->StdErr != NULL) {
+	if ((Flag & BIFROST_EXEC_NOSTDERR) == BIFROST_EXEC_NOSTDERR) {
 		(void)close(Pipe->Err[BIFROST_PIPE_WREND]);
-		int RetVal = BifrostRead(Process->StdErr, Process->Length, Pipe->Err[BIFROST_PIPE_RDEND], 0);
+		(void)close(Pipe->Err[BIFROST_PIPE_RDEND]);
+		Pipe->Err[BIFROST_PIPE_WREND] = Pipe->Err[BIFROST_PIPE_RDEND] = -1;
+	}
+	else {
+		struct BifrostString String = {
+			.Ptr = Process->StdErr.Ptr,
+			.Len = Process->StdErr.Len,
+			.Cap = Process->StdErr.Cap,
+		};
+
+		(void)close(Pipe->Err[BIFROST_PIPE_WREND]);
+		int RetVal = BifrostRead(&String, Process->StdErr.Limit, Pipe->Err[BIFROST_PIPE_RDEND], 0);
 
 		(void)close(Pipe->Err[BIFROST_PIPE_RDEND]);
 		Pipe->Err[BIFROST_PIPE_WREND] = Pipe->Err[BIFROST_PIPE_RDEND] = -1;
+
+		Process->StdErr.Ptr = String.Ptr;
+		Process->StdErr.Len = String.Len;
+		Process->StdErr.Cap = String.Cap;
 
 		if (RetVal < 0) {
 			return RetVal;
@@ -625,36 +685,39 @@ static int BifrostExitExec__(struct BifrostPipe Pipe, int RetVal) {
 
 //+=============================================================================================================+
 //| Executes Command as a child process, waits for it to finish and collects the results of its standard        |
-//| output stream, standard error stream and exit code. Note that this function will NUL terminate              |
-//| Process->StdOut->Ptr and Process->StdErr->Ptr, if the leading structure (StdOut, StdErr) is non-NULL        |
+//| output stream, standard error stream and exit code.                                                         |
+//| Note that this function will NUL terminate Process->{ StdErr, StdOut }.Ptr after writing into it.           |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
 //| * Process is the pointer to the BifrostProcess structure containing the execution context of the child      |
-//|   process. Process->StdOut and Process->StdErr can be passed as NULL if the contents of the standard        |
-//|   output and standard error of the child process are not needed.                                            |
-//| * Command is the program to run / execute in the child process.                                             |
-//| * StdInp is the pointer to the BifrostSlice structure containing the arguments to pass to the standard      |
-//|   input of the child process. This parameter can be NULL if interaction with the standard input stream      |
-//|   is not needed.                                                                                            |
+//|   process. Process->{ StdInp, StdErr, StdOut } should be configured as needed before calling this           |
+//|   function.                                                                                                 |
+//| * Command is the command line of the program to execute in the newly spawned child process.                 |
+//| * Flag                                                                                                      |
+//|   BIFROST_EXEC_NOSTDINP                                                                                     |
+//|   Do not write to the standard input stream of the child process.                                           |
+//|                                                                                                             |
+//|   BIFROST_EXEC_NOSTDERR                                                                                     |
+//|   Do not read from the standard error stream of the child process.                                          |
+//|                                                                                                             |
+//|   BIFROST_EXEC_NOSTDOUT                                                                                     |
+//|   Do not read from the standard output stream of the child process.                                         |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
 //| * Process, Command must be non-NULL pointers.                                                               |
-//| * Per the requirements of BifrostRealloc(), (Process->Length + 1) must be < (PTRDIFF_MAX - 1).              |
 //| * Command must be a non-empty, NUL terminated string.                                                       |
-//| * If StdInp is non-NULL, StdInp->Ptr must refer to a non-empty, (optionally) NUL terminated string and      |
-//|   StdInp must be the length of that string, excluding the terminating NUL byte.                             |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
-int BifrostExec(struct BifrostProcess *Process, const char *Command, struct BifrostSlice *StdInp) {
+int BifrostExec(struct BifrostProcess *Process, const char *Command, int Flag) {
 	struct BifrostPipe Pipe = { .Out = { -1, -1 }, .Err = { -1, -1 }, .Inp = { -1, -1 } };
 
-	if ((StdInp != NULL && pipe(Pipe.Inp) == -1) || (Process->StdOut != NULL && pipe(Pipe.Out) == -1) || (Process->StdErr != NULL && pipe(Pipe.Err) == -1)) {
+	if (pipe(Pipe.Inp) == -1 || pipe(Pipe.Out) == -1 || pipe(Pipe.Err) == -1) {
 		return BifrostExitExec__(Pipe, -errno);
 	}
 
@@ -665,28 +728,35 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, struct Bifr
 	}
 
 	if (ChildPid == 0) {
-		int RetVal = BifrostDuplicatePipes__(Process, StdInp, &Pipe);
+		int RetVal = BifrostDuplicatePipes__(&Pipe);
 
 		if (RetVal < 0) {
-			exit(RetVal);
+			exit(BifrostExitExec__(Pipe, RetVal));
 		}
 
 		struct BifrostArray Array = { 0 };
 
 		if ((RetVal = BifrostParseCommand__(&Array, Command)) < 0) {
-			exit(RetVal);
+			goto FreeArrayPtr;
 		}
 
 		extern char **environ;
 
 		if (execve(Array.Ptr[0], Array.Ptr, environ) == -1) {
-			exit(-errno);
+			RetVal = -errno;
+			goto FreeArrayPtr;
 		}
+
+		FreeArrayPtr:
+			BifrostFree(Array.Ptr[0], strlen(Array.Ptr[0]) + 1, sizeof(**Array.Ptr), BIFROST_MEM_ERASE);
+			BifrostFree(Array.Ptr, Array.Cap, sizeof(*Array.Ptr), 0);
+			exit(RetVal);
 	}
 
-	int RetVal = BifrostProcessStream__(Process, StdInp, &Pipe);
+	int RetVal = BifrostProcessStream__(Process, &Pipe, Flag);
 
-	if (RetVal == 0 && waitpid(ChildPid, &Process->RetVal, 0) == -1) {
+	// Close all remaining open pipe ends _before_ waiting for the child process.
+	if (BifrostExitExec__(Pipe, RetVal) == 0 && waitpid(ChildPid, &Process->RetVal, 0) == -1) {
 		RetVal = -errno;
 	}
 
@@ -694,7 +764,7 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, struct Bifr
 		RetVal = Process->RetVal;
 	}
 
-	return BifrostExitExec__(Pipe, RetVal);
+	return RetVal;
 }
 
 //+=============================================================================================================+

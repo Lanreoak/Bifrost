@@ -117,6 +117,26 @@
 #endif
 
 //+=============================================================================================================+
+//| Exec constants.                                                                                             |
+//+=============================================================================================================+
+#if 1
+	//+=====================================================================================================+
+	//| Do not write to the standard input stream of the child process.                                     |
+	//+=====================================================================================================+
+	#define BIFROST_EXEC_NOSTDINP (1 << 0)
+
+	//+=====================================================================================================+
+	//| Do not read from the standard error stream of the child process.                                    |
+	//+=====================================================================================================+
+	#define BIFROST_EXEC_NOSTDERR (1 << 1)
+
+	//+=====================================================================================================+
+	//| Do not read from the standard output stream of the child process.                                   |
+	//+=====================================================================================================+
+	#define BIFROST_EXEC_NOSTDOUT (1 << 2)
+#endif
+
+//+=============================================================================================================+
 //| Calculates and returns the number of elements in the specified array.                                       |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
@@ -218,18 +238,51 @@ struct BifrostString {
 };
 
 //+=============================================================================================================+
-//| The properties / results of a BifrostExec() child process.                                                  |
+//| Structure used to represent / configure the standard (error, output) streams of a Bifrost child process.    |
+//+=============================================================================================================+
+struct BifrostStream {
+	//+=====================================================================================================+
+	//| The data read from the stream.                                                                      |
+	//+=====================================================================================================+
+	char *Ptr;
+
+	//+=====================================================================================================+
+	//| The number of bytes stored in Ptr.                                                                  |
+	//+=====================================================================================================+
+	size_t Len;
+
+	//+=====================================================================================================+
+	//| The amount of memory allocated to Ptr.                                                              |
+	//+=====================================================================================================+
+	size_t Cap;
+
+	//+=====================================================================================================+
+	//| The maximum amount of bytes to read from the stream.                                                |
+	//+=====================================================================================================+
+	//| PRECONDITIONS                                                                                       |
+	//+=====================================================================================================+
+	//| * Per the requirements of BifrostRead(), (Limit + 1) must be < (PTRDIFF_MAX - 1).                   |
+	//+=====================================================================================================+
+	size_t Limit;
+};
+//+=============================================================================================================+
+//| The properties / results of a Bifrost child process.                                                        |
 //+=============================================================================================================+
 struct BifrostProcess {
 	//+=====================================================================================================+
-	//| The standard output of the child process.                                                           |
+	//| The standard input of the child process.                                                            |
 	//+=====================================================================================================+
-	struct BifrostString *StdOut;
+	struct BifrostSlice StdInp;
 
 	//+=====================================================================================================+
 	//| The standard error of the child process.                                                            |
 	//+=====================================================================================================+
-	struct BifrostString *StdErr;
+	struct BifrostStream StdErr;
+
+	//+=====================================================================================================+
+	//| The standard output of the child process.                                                           |
+	//+=====================================================================================================+
+	struct BifrostStream StdOut;
 
 	//+=====================================================================================================+
 	//| The exit code of the child process.                                                                 |
@@ -237,9 +290,9 @@ struct BifrostProcess {
 	int RetVal;
 
 	//+=====================================================================================================+
-	//| The maximum amount of bytes to read from each stream (output, error) of the child process.          |
+	//| Explicit padding bytes. Reserved.                                                                   |
 	//+=====================================================================================================+
-	unsigned int Length;
+	char Padding__[sizeof(void *) - sizeof(int)];
 };
 
 //+=============================================================================================================+
@@ -406,26 +459,29 @@ int BifrostMapError(unsigned int ErrNum);
 
 //+=============================================================================================================+
 //| Executes Command as a child process, waits for it to finish and collects the results of its standard        |
-//| output stream, standard error stream and exit code. Note that this function will NUL terminate              |
-//| Process->StdOut->Ptr and Process->StdErr->Ptr, if the leading structure (StdOut, StdErr) is non-NULL        |
+//| output stream, standard error stream and exit code.                                                         |
+//| Note that this function will NUL terminate Process->{ StdErr, StdOut }.Ptr after writing into it.           |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
 //| * Process is the pointer to the BifrostProcess structure containing the execution context of the child      |
-//|   process. Process->StdOut and Process->StdErr can be passed as NULL if the contents of the standard        |
-//|   output and standard error of the child process are not needed.                                            |
-//| * Command is the program to run / execute in the child process.                                             |
-//| * StdInp is the pointer to the BifrostSlice structure containing the arguments to pass to the standard      |
-//|   input of the child process. This parameter can be NULL if interaction with the standard input stream      |
-//|   is not needed.                                                                                            |
+//|   process. Process->{ StdInp, StdErr, StdOut } should be configured as needed before calling this           |
+//|   function.                                                                                                 |
+//| * Command is the command line of the program to execute in the newly spawned child process.                 |
+//| * Flag                                                                                                      |
+//|   BIFROST_EXEC_NOSTDINP                                                                                     |
+//|   Do not write to the standard input stream of the child process.                                           |
+//|                                                                                                             |
+//|   BIFROST_EXEC_NOSTDERR                                                                                     |
+//|   Do not read from the standard error stream of the child process.                                          |
+//|                                                                                                             |
+//|   BIFROST_EXEC_NOSTDOUT                                                                                     |
+//|   Do not read from the standard output stream of the child process.                                         |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
 //| * Process, Command must be non-NULL pointers.                                                               |
-//| * Per the requirements of BifrostRealloc(), (Process->Length + 1) must be < (PTRDIFF_MAX - 1).              |
 //| * Command must be a non-empty, NUL terminated string.                                                       |
-//| * If StdInp is non-NULL, StdInp->Ptr must refer to a non-empty, (optionally) NUL terminated string and      |
-//|   StdInp must be the length of that string, excluding the terminating NUL byte.                             |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -436,11 +492,11 @@ int BifrostMapError(unsigned int ErrNum);
 //+=============================================================================================================+
 //| Refer to Source/Exec.c.                                                                                     |
 //+=============================================================================================================+
-int BifrostExec(struct BifrostProcess *Process, const char *Command, struct BifrostSlice *StdInp);
+int BifrostExec(struct BifrostProcess *Process, const char *Command, int Flag);
 
 //+=============================================================================================================+
 //| Executes Command as a child process, waits for it to finish then collects and compares the results of its   |
-//| standard streams and exit code with the provided values. Note that Process->{ StdOut, StdErr }->Len is      |
+//| standard streams and exit code with the provided values. Note that Process->{ StdOut, StdErr }.Len is       |
 //| reset to 0 before executing the child process.                                                              |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
@@ -456,9 +512,9 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, struct Bifr
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * Process, Process->StdOut, Process->StdErr, Command, ExpOut, ExpErr must be non-NULL pointers.             |
-//| * If InpPtr is non-NULL, it must refer to a non-empty, NUL terminated string.                               |
+//| * Process, Command, ExpOut, ExpErr must be non-NULL pointers.                                               |
 //| * Command must be a non-empty, NUL terminated string.                                                       |
+//| * If InpPtr is non-NULL, it must refer to a non-empty, NUL terminated string.                               |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
