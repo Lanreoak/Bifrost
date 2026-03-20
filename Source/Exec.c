@@ -137,6 +137,7 @@ static int BifrostProcessStream__(struct BifrostProcess *Process, struct Bifrost
 	if ((Flag & BIFROST_EXEC_NOSTDINP) == BIFROST_EXEC_NOSTDINP) {
 		(void)CloseHandle(Pipe->Inp[BIFROST_PIPE_RDEND]);
 		(void)CloseHandle(Pipe->Inp[BIFROST_PIPE_WREND]);
+		Pipe->Inp[BIFROST_PIPE_RDEND] = Pipe->Inp[BIFROST_PIPE_WREND] = NULL;
 	}
 	else {
 		int File = _open_osfhandle((intptr_t)Pipe->Inp[BIFROST_PIPE_WREND], _O_WRONLY);
