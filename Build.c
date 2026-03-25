@@ -218,6 +218,10 @@ static struct SourceBin TestSource[] = {
 		.Bin = "Fwrite"
 	},
 	{
+		.Src = "Test/Source/FwriteEscaped.c",
+		.Bin = "FwriteEscaped"
+	},
+	{
 		.Src = "Test/Source/Malloc.c",
 		.Bin = "Malloc"
 	},
@@ -244,6 +248,10 @@ static struct SourceBin TestSource[] = {
 	{
 		.Src = "Test/Source/Write.c",
 		.Bin = "Write"
+	},
+	{
+		.Src = "Test/Source/WriteEscaped.c",
+		.Bin = "WriteEscaped"
 	},
 };
 
