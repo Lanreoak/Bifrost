@@ -32,8 +32,8 @@
 #endif
 
 #if defined(BIFROST_VERSION)
-	#if (BIFROST_VERSION != 20260318L)
-		#error "Only libBifrost version 2026.03.18 is currently supported."
+	#if (BIFROST_VERSION != 20260325L)
+		#error "Only libBifrost version 2026.03.25 is currently supported."
 	#endif
 #endif
 
@@ -41,7 +41,7 @@
 //| Program information.                                                                                        |
 //+=============================================================================================================+
 #define PROGRAM "Cake"
-#define VERSION "2026.03.18"
+#define VERSION "2026.03.25"
 
 //+=============================================================================================================+
 //| Usage information.                                                                                          |
