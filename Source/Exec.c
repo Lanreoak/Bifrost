@@ -373,8 +373,9 @@ struct BifrostArray {
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Command is the string containing the command line arguments to parse.                                     |
 //| * Array is the BifrostArray structure to store the parsed commands into.                                    |
+//| * String is the BifrostString structure to store the unparsed command line arguments into.                  |
+//| * Command is the string containing the command line arguments to parse.                                     |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
@@ -387,29 +388,27 @@ struct BifrostArray {
 //| This function will return 0 on success, and if an error is detected, this function will return a negative   |
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
-static int BifrostParseCommand__(struct BifrostArray *Array, const char *Command) {
-	struct BifrostMutSlice Slice = { 0 };
-	{
-		while (Command[0] != '\0' && isspace((unsigned char)Command[0]) != 0) {
-			Command += 1;
-		}
+static int BifrostParseCommand__(struct BifrostArray *Array, struct BifrostString *String, const char *Command) {
+	while (Command[0] != '\0' && isspace((unsigned char)Command[0]) != 0) {
+		Command += 1;
+	}
 
-		if (Command[0] == '\0') {
-			return -EINVAL;
-		}
+	if (Command[0] == '\0') {
+		return -ENOENT;
+	}
 
-		if ((Slice.Ptr = strdup(Command)) == NULL) {
-			return -errno;
-		}
+	if ((String->Ptr = strdup(Command)) == NULL) {
+		return -errno;
+	}
 
-		Slice.Len = strlen(Command);
-	};
+	String->Len = strlen(String->Ptr);
+	String->Cap = String->Len + 1;
 
-	// Search through, Slice.Ptr, splitting by whitespace. This will inevitably lead to overallocation,
+	// Search through String->Ptr, splitting by whitespace. This will inevitably lead to overallocation,
 	// but that's fine in this context. Doing the actual parsing and allocating based on that would be
 	// too expensive.
-	for (size_t Cursor = 0; Cursor < Slice.Len + 1; Cursor += 1) {
-		if (Slice.Ptr[Cursor] == ' ' || Cursor == Slice.Len) {
+	for (size_t Cursor = 0; Cursor < String->Len + 1; Cursor += 1) {
+		if (String->Ptr[Cursor] == ' ' || Cursor == String->Len) {
 			Array->Len += 1;
 		}
 	}
@@ -417,15 +416,14 @@ static int BifrostParseCommand__(struct BifrostArray *Array, const char *Command
 	int RetVal = BifrostMalloc((void **)&Array->Ptr, &Array->Cap, sizeof(*Array->Ptr), Array->Len + 1, 0);
 
 	if (RetVal < 0) {
-		BifrostFree(Slice.Ptr, Slice.Len + 1, sizeof(*Slice.Ptr), BIFROST_MEM_ERASE);
 		return RetVal;
 	}
 
 	Array->Len = 0;
 	struct BifrostMutSlice Token = { 0 };
 
-	for (size_t Cursor = 0; Cursor < Slice.Len + 1; Cursor += 1) {
-		if (Slice.Ptr[Cursor] != ' ' && Cursor != Slice.Len) {
+	for (size_t Cursor = 0; Cursor < String->Len + 1; Cursor += 1) {
+		if (String->Ptr[Cursor] != ' ' && Cursor != String->Len) {
 			Token.Len += 1;
 			continue;
 		}
@@ -434,7 +432,7 @@ static int BifrostParseCommand__(struct BifrostArray *Array, const char *Command
 			continue;
 		}
 
-		Token.Ptr = &Slice.Ptr[Cursor - Token.Len];
+		Token.Ptr = &String->Ptr[Cursor - Token.Len];
 
 		for (size_t Outer = 0; Outer < Token.Len; Outer += 1) {
 			if (Token.Ptr[Outer] != '\'' && Token.Ptr[Outer] != '"') {
@@ -442,7 +440,7 @@ static int BifrostParseCommand__(struct BifrostArray *Array, const char *Command
 			}
 
 			char Quote = Token.Ptr[Outer];
-			size_t Rem = Slice.Len - Cursor + Token.Len;
+			size_t Rem = String->Len - Cursor + Token.Len;
 
 			for (size_t Inner = Outer + 1, Seen = 0; Inner < Rem; Inner += 1) {
 				if (Token.Ptr[Inner] != Quote) {
@@ -476,14 +474,8 @@ static int BifrostParseCommand__(struct BifrostArray *Array, const char *Command
 		Array->Len += 1;
 	}
 
-	if (Array->Len >= INT_MAX) {
-		BifrostFree(Array->Ptr, Array->Cap, sizeof(*Array->Ptr), 0);
-		BifrostFree(Slice.Ptr, Slice.Len + 1, sizeof(*Slice.Ptr), BIFROST_MEM_ERASE);
-		return -E2BIG;
-	}
-
 	Array->Ptr[Array->Len] = NULL;
-	return 0;
+	return (Array->Len >= INT_MAX) ? -E2BIG : 0;
 }
 
 //+=============================================================================================================+
@@ -716,20 +708,20 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, int Flag) {
 		}
 
 		struct BifrostArray Array = { 0 };
+		struct BifrostString String = { 0 };
 
-		if ((RetVal = BifrostParseCommand__(&Array, Command)) < 0) {
-			goto FreeArrayPtr;
+		if ((RetVal = BifrostParseCommand__(&Array, &String, Command)) < 0) {
+			goto ExitChildProcess;
 		}
 
 		extern char **environ;
 
 		if (execve(Array.Ptr[0], Array.Ptr, environ) == -1) {
 			RetVal = -errno;
-			goto FreeArrayPtr;
 		}
 
-		FreeArrayPtr:
-			BifrostFree(Array.Ptr[0], strlen(Array.Ptr[0]) + 1, sizeof(**Array.Ptr), BIFROST_MEM_ERASE);
+		ExitChildProcess:
+			BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), BIFROST_MEM_ERASE);
 			BifrostFree(Array.Ptr, Array.Cap, sizeof(*Array.Ptr), 0);
 			exit(RetVal);
 	}
