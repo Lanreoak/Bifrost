@@ -25,8 +25,8 @@
 
 #if !defined(_WIN32)
 
-static void BifrostTestParseCommand__(struct BifrostArray *Array, const char *Command, char *Argv[], size_t Argc, int ExpRet) {
-	int RetVal = BifrostParseCommand__(Array, Command);
+static void BifrostTestParseCommand__(struct BifrostArray *Array, struct BifrostString *String, const char *Command, char *Argv[], size_t Argc, int ExpRet) {
+	int RetVal = BifrostParseCommand__(Array, String, Command);
 
 	if (ExpRet != RetVal) {
 		(void)fprintf(
@@ -271,19 +271,19 @@ int main(void) {
 				.Command = "",
 				.Argv = (char *[]) { NULL },
 				.Argc = 0,
-				.ExpRet = -EINVAL,
+				.ExpRet = -ENOENT,
 			},
 			{
 				.Command = " ",
 				.Argv = (char *[]) { NULL },
 				.Argc = 0,
-				.ExpRet = -EINVAL,
+				.ExpRet = -ENOENT,
 			},
 			{
 				.Command = "          ",
 				.Argv = (char *[]) { NULL },
 				.Argc = 0,
-				.ExpRet = -EINVAL,
+				.ExpRet = -ENOENT,
 			},
 			{
 				.Command = "\"          \"",
@@ -552,13 +552,14 @@ int main(void) {
 		};
 
 		struct BifrostArray Array = { 0 };
+		struct BifrostString String = { 0 };
 
 		for (size_t Index = 0; Index < BIFROST_ARRLEN(Args); Index += 1) {
 			Array.Len = 0;
-			BifrostTestParseCommand__(&Array, Args[Index].Command, Args[Index].Argv, Args[Index].Argc, Args[Index].ExpRet);
+			BifrostTestParseCommand__(&Array, &String, Args[Index].Command, Args[Index].Argv, Args[Index].Argc, Args[Index].ExpRet);
 
 			if (Array.Len > 0) {
-				BifrostFree(Array.Ptr[0], strlen(Array.Ptr[0]) + 1, sizeof(**Array.Ptr), BIFROST_MEM_ERASE);
+				BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), BIFROST_MEM_ERASE);
 				BifrostFree(Array.Ptr, Array.Cap, sizeof(*Array.Ptr), 0);
 			}
 		}
