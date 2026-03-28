@@ -125,7 +125,7 @@ int BifrostFread(struct BifrostString *String, size_t Len, FILE *File, int Flag)
 			Len = (TmpLen == 0) ? 0 : Len - ReadLen;
 		}
 
-		if (feof(File) != 0 || (TmpLen != 0 && Len == 0)) {
+		if ((ReadLen == 0 && ferror(File) == 0) || (TmpLen != 0 && Len == 0)) {
 			if (String->Len == String->Cap) {
 				int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, sizeof(*String->Ptr), String->Len + 1, 0);
 
