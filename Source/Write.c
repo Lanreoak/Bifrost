@@ -17,8 +17,6 @@
 
 #include <Bifrost.h>
 #include <errno.h>
-#include <stdlib.h>
-#include <string.h>
 #include <unistd.h>
 
 #if defined(_WIN32)
@@ -193,7 +191,7 @@ int BifrostFwriteEscaped(struct BifrostSlice Slice, FILE *File, int Flag) {
 		Printable.Ptr = &Slice.Ptr[Cursor - Printable.Len];
 
 		if (Cursor == Slice.Len) {
-			if (Printable.Len == Slice.Len) {
+			if (Printable.Len != 0) {
 				RetVal = BifrostFwrite(Printable, File, 0);
 			}
 
@@ -320,7 +318,7 @@ int BifrostWriteEscaped(struct BifrostSlice Slice, int File, int Flag) {
 		Printable.Ptr = &Slice.Ptr[Cursor - Printable.Len];
 
 		if (Cursor == Slice.Len) {
-			if (Printable.Len == Slice.Len) {
+			if (Printable.Len != 0) {
 				RetVal = BifrostWrite(Printable, File, 0);
 			}
 
