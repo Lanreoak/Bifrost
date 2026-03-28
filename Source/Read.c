@@ -92,15 +92,17 @@ int BifrostFread(struct BifrostString *String, size_t Len, FILE *File, int Flag)
 		}
 	}
 
-	for (size_t TmpLen = Len;;) {
+	size_t TmpLen = Len;
+
+	while (1) {
 		if (String->Len == String->Cap) {
-			size_t Cap = 1;
+			size_t Cap = String->Cap + 1;
 			{
 				if (String->Cap == 0) {
-					Cap += ((Len == 0) ? BIFROST_BUFSIZE : BIFROST_MIN(BIFROST_BUFSIZE, Len));
+					Cap += ((TmpLen == 0) ? BIFROST_BUFSIZE : BIFROST_MIN(BIFROST_BUFSIZE, Len));
 				}
 				else {
-					Cap += ((Len == 0) ? String->Cap + (String->Cap / 2) : BIFROST_MIN(String->Cap + (String->Cap / 2), String->Cap + Len));
+					Cap += ((TmpLen == 0) ? String->Cap / 2 : BIFROST_MIN(String->Cap / 2, Len));
 				}
 			};
 
@@ -124,11 +126,17 @@ int BifrostFread(struct BifrostString *String, size_t Len, FILE *File, int Flag)
 		}
 
 		if (feof(File) != 0 || (TmpLen != 0 && Len == 0)) {
-			break;
+			if (String->Len == String->Cap) {
+				int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, sizeof(*String->Ptr), String->Len + 1, 0);
+
+				if (RetVal < 0) {
+					return RetVal;
+				}
+			}
+
+			return (String->Ptr[String->Len] = '\0');
 		}
 	}
-
-	return (String->Ptr[String->Len] = '\0');
 }
 
 //+=============================================================================================================+
@@ -182,15 +190,17 @@ int BifrostRead(struct BifrostString *String, size_t Len, int File, int Flag) {
 		}
 	}
 
-	for (size_t TmpLen = Len;;) {
+	size_t TmpLen = Len;
+
+	while (1) {
 		if (String->Len == String->Cap) {
-			size_t Cap = 1;
+			size_t Cap = String->Cap + 1;
 			{
 				if (String->Cap == 0) {
-					Cap += ((Len == 0) ? BIFROST_BUFSIZE : BIFROST_MIN(BIFROST_BUFSIZE, Len));
+					Cap += ((TmpLen == 0) ? BIFROST_BUFSIZE : BIFROST_MIN(BIFROST_BUFSIZE, Len));
 				}
 				else {
-					Cap += ((Len == 0) ? String->Cap + (String->Cap / 2) : BIFROST_MIN(String->Cap + (String->Cap / 2), String->Cap + Len));
+					Cap += ((TmpLen == 0) ? String->Cap / 2 : BIFROST_MIN(String->Cap / 2, Len));
 				}
 			};
 
@@ -214,9 +224,15 @@ int BifrostRead(struct BifrostString *String, size_t Len, int File, int Flag) {
 		}
 
 		if (ReadLen == 0 || (TmpLen != 0 && Len == 0)) {
-			break;
+			if (String->Len == String->Cap) {
+				int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, sizeof(*String->Ptr), String->Len + 1, 0);
+
+				if (RetVal < 0) {
+					return RetVal;
+				}
+			}
+
+			return (String->Ptr[String->Len] = '\0');
 		}
 	}
-
-	return (String->Ptr[String->Len] = '\0');
 }
