@@ -52,6 +52,14 @@ static const char Res1[] = {
 	"/bin/rm /does/not/exist",
 };
 
+static const char Arg2[] = {
+	"\x1b[34m>>>\x1b[0m ",
+};
+
+static const char Res2[] = {
+	"\\x1B[34m>>>\\x1B[0m ",
+};
+
 static int BifrostTestWriteEscaped__(struct BifrostString *String, struct BifrostSlice Arg, struct BifrostSlice Res, int File, int Flag) {
 	int Error = BifrostWriteEscaped(Arg, File, Flag);
 
@@ -126,6 +134,13 @@ int main(void) {
 	{
 		struct BifrostSlice Arg = { .Ptr = Arg1, .Len = BIFROST_ARRLEN(Arg1) - 1 };
 		struct BifrostSlice Res = { .Ptr = Res1, .Len = BIFROST_ARRLEN(Res1) - 1 };
+
+		(void)BifrostTestWriteEscaped__(&String, Arg, Res, File, 0);
+	};
+
+	{
+		struct BifrostSlice Arg = { .Ptr = Arg2, .Len = BIFROST_ARRLEN(Arg2) - 1 };
+		struct BifrostSlice Res = { .Ptr = Res2, .Len = BIFROST_ARRLEN(Res2) - 1 };
 
 		(void)BifrostTestWriteEscaped__(&String, Arg, Res, File, 0);
 	};
