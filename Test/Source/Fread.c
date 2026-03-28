@@ -62,6 +62,7 @@ static int BifrostTestFread__(struct BifrostString *String, struct TestArgs Args
 		);
 		return -1;
 	}
+
 	if (String->Cap != Args.Cap || String->Len != Args.Len) {
 		(void)fprintf(
 			stderr,
@@ -128,7 +129,7 @@ int main(void) {
 		"+===============================================================================================================+\n"
 	);
 	
-	FILE *File = fopen(TEST_FILE_NAME, "r");
+	FILE *File = fopen(TEST_FILE_NAME, "rb");
 
 	if (File == NULL) {
 		(void)fprintf(stderr, "\n[-] TEST FAILED: Failed to open test file '%s': %s\n\n", TEST_FILE_NAME, strerror(errno));
@@ -154,12 +155,30 @@ int main(void) {
 
 	struct TestArgs Args[] = {
 		{
+			.Len = 1,
+			.Cap = 2,
+			.Length = 1,
+			.RetVal = 0,
+			.ResetStream = 0,
+			.ResetLen = 0,
+			.Flag = 0
+		},
+		{
+			.Len = 2,
+			.Cap = 3,
+			.Length = 1,
+			.RetVal = 0,
+			.ResetStream = 0,
+			.ResetLen = 0,
+			.Flag = 0
+		},
+		{
 			.Len = 20,
 			.Cap = 21,
 			.Length = 20,
 			.RetVal = 0,
 			.ResetStream = 0,
-			.ResetLen = 0,
+			.ResetLen = 1,
 			.Flag = BIFROST_IO_SIZEHINT
 		},
 		{

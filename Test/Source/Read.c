@@ -64,6 +64,7 @@ static int BifrostTestRead__(struct BifrostString *String, struct TestArgs Args,
 		);
 		return -1;
 	}
+
 	if (String->Cap != Args.Cap || String->Len != Args.Len) {
 		(void)fprintf(
 			stderr,
@@ -156,12 +157,30 @@ int main(void) {
 
 	struct TestArgs Args[] = {
 		{
+			.Len = 1,
+			.Cap = 2,
+			.Length = 1,
+			.RetVal = 0,
+			.ResetStream = 0,
+			.ResetLen = 0,
+			.Flag = 0
+		},
+		{
+			.Len = 2,
+			.Cap = 3,
+			.Length = 1,
+			.RetVal = 0,
+			.ResetStream = 0,
+			.ResetLen = 0,
+			.Flag = 0
+		},
+		{
 			.Len = 20,
 			.Cap = 21,
 			.Length = 20,
 			.RetVal = 0,
 			.ResetStream = 0,
-			.ResetLen = 0,
+			.ResetLen = 1,
 			.Flag = BIFROST_IO_SIZEHINT
 		},
 		{
