@@ -81,7 +81,7 @@ int BifrostFread(struct BifrostString *String, size_t Len, FILE *File, int Flag)
 			else {
 				Cap += ((Len == 0) ? (size_t)SizeHint : BIFROST_MIN((size_t)SizeHint, Len));
 			}
-		};
+		}
 
 		if (Cap > String->Cap) {
 			int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, sizeof(*String->Ptr), Cap, 0);
@@ -104,7 +104,7 @@ int BifrostFread(struct BifrostString *String, size_t Len, FILE *File, int Flag)
 				else {
 					Cap += ((TmpLen == 0) ? String->Cap / 2 : BIFROST_MIN(String->Cap / 2, Len));
 				}
-			};
+			}
 
 			int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, sizeof(*String->Ptr), Cap, 0);
 
@@ -179,7 +179,7 @@ int BifrostRead(struct BifrostString *String, size_t Len, int File, int Flag) {
 			else {
 				Cap += ((Len == 0) ? (size_t)StatBuf.st_size : BIFROST_MIN((size_t)StatBuf.st_size, Len));
 			}
-		};
+		}
 
 		if (Cap > String->Cap) {
 			int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, sizeof(*String->Ptr), Cap, 0);
@@ -202,7 +202,7 @@ int BifrostRead(struct BifrostString *String, size_t Len, int File, int Flag) {
 				else {
 					Cap += ((TmpLen == 0) ? String->Cap / 2 : BIFROST_MIN(String->Cap / 2, Len));
 				}
-			};
+			}
 
 			int RetVal = BifrostRealloc((void **)&String->Ptr, &String->Cap, sizeof(*String->Ptr), Cap, 0);
 

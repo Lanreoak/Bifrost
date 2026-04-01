@@ -26,7 +26,7 @@
 //+=============================================================================================================+
 //| Version information.                                                                                        |
 //+=============================================================================================================+
-#define BIFROST_VERSION (20260330L)
+#define BIFROST_VERSION (20260401L)
 
 //+=============================================================================================================+
 //| Enable compile time format-string checks for printf like functions.                                         |
@@ -193,7 +193,7 @@
 #define BIFROST_MAX(A__, B__) (((A__) > (B__)) ? (A__) : (B__))
 
 //+=============================================================================================================+
-//| Readonly C string slice.                                                                                    |
+//| Structure used to process a slice of a readonly C string.                                                   |
 //+=============================================================================================================+
 struct BifrostSlice {
 	//+=====================================================================================================+
@@ -208,9 +208,9 @@ struct BifrostSlice {
 };
 
 //+=============================================================================================================+
-//| Modifiable C string slice.                                                                                  |
+//| Structure used to process a slice of a modifiable C string.                                                 |
 //+=============================================================================================================+
-struct BifrostMutSlice {
+struct BifrostSliceMut {
 	//+=====================================================================================================+
 	//| The string.                                                                                         |
 	//+=====================================================================================================+
@@ -223,7 +223,7 @@ struct BifrostMutSlice {
 };
 
 //+=============================================================================================================+
-//| Dynamic C string.                                                                                           |
+//| Structure used to process / represent dynamic C strings.                                                    |
 //+=============================================================================================================+
 struct BifrostString {
 	//+=====================================================================================================+
@@ -243,7 +243,32 @@ struct BifrostString {
 };
 
 //+=============================================================================================================+
-//| Structure used to represent / configure the standard (error, output) streams of a Bifrost child process.    |
+//| Structure used to process filesystem paths.                                                                 |
+//+=============================================================================================================+
+struct BifrostPath {
+	//+=====================================================================================================+
+	//| The filepath.                                                                                       |
+	//+=====================================================================================================+
+	char *Ptr;
+
+	//+=====================================================================================================+
+	//| The number of bytes stored in Ptr.                                                                  |
+	//+=====================================================================================================+
+	size_t Len;
+
+	//+=====================================================================================================+
+	//| The amount of memory allocated to Ptr.                                                              |
+	//+=====================================================================================================+
+	size_t Cap;
+
+	//+=====================================================================================================+
+	//| The length of the filepath prefix.                                                                  |
+	//+=====================================================================================================+
+	size_t Prefix;
+};
+
+//+=============================================================================================================+
+//| Structure used to process the standard (error, output) streams of a BifrostExec() child process.            |
 //+=============================================================================================================+
 struct BifrostStream {
 	//+=====================================================================================================+
@@ -272,7 +297,7 @@ struct BifrostStream {
 };
 
 //+=============================================================================================================+
-//| The properties / results of a Bifrost child process.                                                        |
+//| Structure used to process the result of a BifrostExec() child process.                                      |
 //+=============================================================================================================+
 struct BifrostProcess {
 	//+=====================================================================================================+
@@ -316,6 +341,7 @@ struct BifrostProcess {
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
 //| * Ptr must be a non-NULL pointer. Additionally, Cap must be the total amount of memory allocated to Ptr.    |
+//| * Offset must be > 0.                                                                                       |
 //| * Cap, (Cap * Offset) must be < than PTRDIFF_MAX.                                                           |
 //| * Per the requirements of free(3), Ptr must have been allocated by a previous call to malloc(3).            |
 //+=============================================================================================================+
@@ -376,13 +402,13 @@ int BifrostMalloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int Fla
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function has no return value.                                                                          |
+//| This function returns Ptr.                                                                                  |
 //+=============================================================================================================+
 //| IMPLEMENTATION                                                                                              |
 //+=============================================================================================================+
 //| Refer to Source/Alloc.c.                                                                                    |
 //+=============================================================================================================+
-void BifrostMemSet(void *Ptr, unsigned char Byte, size_t Len);
+void *BifrostMemSet(void *Ptr, unsigned char Byte, size_t Len);
 
 //+=============================================================================================================+
 //| (Re)allocates memory to *Ptr, handles integer overflows in allocation logic and updates *Cap on success     |
@@ -413,6 +439,29 @@ void BifrostMemSet(void *Ptr, unsigned char Byte, size_t Len);
 //| Refer to Source/Alloc.c.                                                                                    |
 //+=============================================================================================================+
 int BifrostRealloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int Flag);
+
+//+=============================================================================================================+
+//| Swaps the content of *A with *B.                                                                            |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| * A, B are the pointers to the variables to swap the contents of.                                           |
+//| * Offset is the size of the type of the object referred to by *A / *B.                                      |
+//+=============================================================================================================+
+//| PRECONDITIONS                                                                                               |
+//+=============================================================================================================+
+//| * A, B must be non-NULL pointers that refer to variables of the same type.                                  |
+//| * Offset must be > 0.                                                                                       |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function has no return value.                                                                          |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to Source/Alloc.c.                                                                                    |
+//+=============================================================================================================+
+void BifrostSwap(void *A, void *B, size_t Offset);
 
 //+=============================================================================================================+
 //| Creates a new directory in the specified path. Note that by default, this function does not follow any      |
@@ -568,22 +617,21 @@ int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_
 //+=============================================================================================================+
 //| Normalizes a filepath, eliminating parent directory components (..), current directory components (.),      |
 //| and multiple path seperators, while being aware of filepath prefixes and their conventions.                 |
-//| Note that String->Len is set to 0 before storing data in String->Ptr, and that String->Ptr is NUL           |
+//| Note that OutPath->Len is set to 0 before storing data in OutPath->Ptr, and that OutPath->Ptr is NUL        |
 //| terminated by this function.                                                                                |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Path is the BifrostSlice structure containing the filepath to normalize.                                  |
-//| * Prefix is the pointer to the integer to store the path prefix length into. This parameter should be       |
-//|   NULL if the prefix information is not needed.                                                             |
-//| * String is the BifrostString structure to store the normalized filepath into.                              |
+//| * InpPath is the BifrostSlice structure containing the filepath to normalize.                               |
+//| * OutPath is the pointer to the BifrostPath structure to store the normalized filepath into. OutPath->Ptr   |
+//|   will be (re)allocated by this function if OutPath->Ptr is NULL or OutPath->Cap is < InpPath.Len + 1.      |
 //+=============================================================================================================+
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
-//| * String must be a non-NULL pointer.                                                                        |
-//| * Path.Ptr must be a non-empty, (optionally) NUL terminated string, and Path.Len must be the exact length   |
-//|   of that string, excluding the terminating NUL byte.                                                       |
-//| * Per the requirements of BifrostRealloc(), (Path.Len + 1) must be < (PTRDIFF_MAX - 1).                     |
+//| * OutPath must be a non-NULL pointer.                                                                       |
+//| * InpPath.Ptr must be a non-empty, (optionally) NUL terminated string, and InpPath.Len must be the exact    |
+//|   length of that string, excluding the terminating NUL byte.                                                |
+//| * Per the requirements of BifrostRealloc(), (InpPath.Len + 1) must be < (PTRDIFF_MAX - 1).                  |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -594,7 +642,7 @@ int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_
 //+=============================================================================================================+
 //| Refer to Source/Path.c.                                                                                     |
 //+=============================================================================================================+
-int BifrostNormPath(struct BifrostSlice Path, size_t *Prefix, struct BifrostString *String);
+int BifrostNormPath(struct BifrostSlice InpPath, struct BifrostPath *OutPath);
 
 //+=============================================================================================================+
 //| Reads the contents of the FILE into the provided structure until either Len bytes have been read, an EOF    |

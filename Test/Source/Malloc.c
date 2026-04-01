@@ -92,7 +92,7 @@ int main(void) {
 
 		// Test failure when (NewCap * Offset) >= PTRDIFF_MAX.
 		BifrostTestMalloc__((void **)&String.Ptr, &String.Cap, sizeof(*String.Ptr), PTRDIFF_MAX / 8, -ENOMEM, 0);
-	};
+	}
 
 	struct Array { struct BifrostString *Ptr; size_t Cap; } Array = { 0 };
 	{
@@ -101,37 +101,37 @@ int main(void) {
 
 		// Test failure when (NewCap * Offset) >= PTRDIFF_MAX.
 		BifrostTestMalloc__((void **)&Array.Ptr, &Array.Cap, sizeof(*Array.Ptr), PTRDIFF_MAX / 8, -ERANGE, 0);
-	};
+	}
 
 	BifrostTestMalloc__((void **)&String.Ptr, &String.Cap, sizeof(*String.Ptr), 1024 * 1024 * 5, 0, 0);
 	{
 		String.Ptr[String.Cap - 1] = 'a';
 		BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), BIFROST_MEM_ERASE);
-	};
+	}
 
 	BifrostTestMalloc__((void **)&String.Ptr, &String.Cap, sizeof(*String.Ptr), 1024, 0, BIFROST_MEM_ERASE);
 	{
 		String.Ptr[String.Cap - 1] = 't';
 		BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), 0);
-	};
+	}
 
 	BifrostTestMalloc__((void **)&String.Ptr, NULL, sizeof(*String.Ptr), 1024 * 2, 0, BIFROST_MEM_ERASE);
 	{
 		String.Ptr[String.Cap - 1] = 'p';
 		BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), 0);
-	};
+	}
 
 	BifrostTestMalloc__((void **)&Array.Ptr, &Array.Cap, sizeof(*Array.Ptr), 1024 * 4, 0, BIFROST_MEM_ERASE);
 	{
 		Array.Ptr[Array.Cap - 1] = (struct BifrostString) { .Ptr = NULL, .Len = 2322, .Cap = 2323 };
 		BifrostFree(Array.Ptr, Array.Cap, sizeof(*Array.Ptr), BIFROST_MEM_ERASE);
-	};
+	}
 
 	BifrostTestMalloc__((void **)&Array.Ptr, &Array.Cap, sizeof(*Array.Ptr), 1024 * 2, 0, 0);
 	{
 		Array.Ptr[Array.Cap - 1] = (struct BifrostString) { .Ptr = NULL, .Len = 2321, .Cap = 2322 };
 		BifrostFree(Array.Ptr, Array.Cap, sizeof(*Array.Ptr), 0);
-	};
+	}
 
 	return EXIT_SUCCESS;
 }

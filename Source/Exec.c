@@ -420,7 +420,7 @@ static int BifrostParseCommand__(struct BifrostArray *Array, struct BifrostStrin
 	}
 
 	Array->Len = 0;
-	struct BifrostMutSlice Token = { 0 };
+	struct BifrostSliceMut Token = { 0 };
 
 	for (size_t Cursor = 0; Cursor < String->Len + 1; Cursor += 1) {
 		if (String->Ptr[Cursor] != ' ' && Cursor != String->Len) {

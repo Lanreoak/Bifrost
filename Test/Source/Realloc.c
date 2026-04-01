@@ -102,7 +102,7 @@ int main(void) {
 				fprintf(stderr, "\n[-] TEST FAILED: Fatal error detected in '%s', Line: '%d'\n", __FILE__, __LINE__);
 				abort();
 			}
-		};
+		}
 
 		// Test zeroing the entire block.
 		Array.Cap = 0;
@@ -112,8 +112,8 @@ int main(void) {
 				fprintf(stderr, "\n[-] TEST FAILED: Fatal error detected in '%s', Line: '%d'\n", __FILE__, __LINE__);
 				abort();
 			}
-		};
-	};
+		}
+	}
 
 	Array.Ptr[0] = Array.Ptr[1023] = String;
 	{
@@ -133,7 +133,7 @@ int main(void) {
 			fprintf(stderr, "\n[-] TEST FAILED: Fatal error detected in '%s', Line: '%d'\n", __FILE__, __LINE__);
 			abort();
 		}
-	};
+	}
 
 	BifrostFree(Array.Ptr, Array.Cap, sizeof(*Array.Ptr), 0);
 	return EXIT_SUCCESS;

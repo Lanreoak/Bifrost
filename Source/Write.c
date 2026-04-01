@@ -179,7 +179,7 @@ int BifrostFwriteEscaped(struct BifrostSlice Slice, FILE *File, int Flag) {
 		goto ExitFunction;
 	}
 
-	struct BifrostMutSlice Escape = { .Ptr = (char[5]) { '\\', '\0', '\0', '\0', '\0' }, .Len = 0 };
+	struct BifrostSliceMut Escape = { .Ptr = (char[5]) { '\\', '\0', '\0', '\0', '\0' }, .Len = 0 };
 	struct BifrostSlice Printable = { 0 };
 
 	for (size_t Cursor = 0; Cursor < Slice.Len + 1; Cursor += 1) {
@@ -306,7 +306,7 @@ int BifrostWriteEscaped(struct BifrostSlice Slice, int File, int Flag) {
 		goto ExitFunction;
 	}
 
-	struct BifrostMutSlice Escape = { .Ptr = (char[5]) { '\\', '\0', '\0', '\0', '\0' }, .Len = 0 };
+	struct BifrostSliceMut Escape = { .Ptr = (char[5]) { '\\', '\0', '\0', '\0', '\0' }, .Len = 0 };
 	struct BifrostSlice Printable = { 0 };
 
 	for (size_t Cursor = 0; Cursor < Slice.Len + 1; Cursor += 1) {

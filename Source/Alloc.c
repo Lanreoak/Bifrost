@@ -36,6 +36,7 @@
 //| PRECONDITIONS                                                                                               |
 //+=============================================================================================================+
 //| * Ptr must be a non-NULL pointer. Additionally, Cap must be the total amount of memory allocated to Ptr.    |
+//| * Offset must be > 0.                                                                                       |
 //| * Cap, (Cap * Offset) must be < than PTRDIFF_MAX.                                                           |
 //| * Per the requirements of free(3), Ptr must have been allocated by a previous call to malloc(3).            |
 //+=============================================================================================================+
@@ -46,7 +47,7 @@
 void BifrostFree(void *Ptr, size_t Cap, size_t Offset, int Flag) {
 	if (Ptr != NULL) {
 		if ((Flag & BIFROST_MEM_ERASE) == BIFROST_MEM_ERASE) {
-			BifrostMemSet(Ptr, 0, Cap * Offset);
+			(void)BifrostMemSet(Ptr, 0, Cap * Offset);
 		}
 
 		free(Ptr);
@@ -96,7 +97,7 @@ int BifrostMalloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int Fla
 	}
 
 	if ((Flag & BIFROST_MEM_ERASE) == BIFROST_MEM_ERASE) {
-		BifrostMemSet((char *)*Ptr, 0, NewCap * Offset);
+		(void)BifrostMemSet((char *)*Ptr, 0, NewCap * Offset);
 	}
 
 	return 0;
@@ -118,14 +119,16 @@ int BifrostMalloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int Fla
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function has no return value.                                                                          |
+//| This function returns Ptr.                                                                                  |
 //+=============================================================================================================+
-void BifrostMemSet(void *Ptr, unsigned char Byte, size_t Len) {
-	volatile unsigned char *Tmp = (volatile unsigned char *)Ptr;
+void *BifrostMemSet(void *Ptr, unsigned char Byte, size_t Len) {
+	volatile unsigned char *Ptr__ = (volatile unsigned char *)Ptr;
 
 	while (Len > 0) {
-		Tmp[Len -= 1] = Byte;
+		Ptr__[Len -= 1] = Byte;
 	}
+
+	return Ptr;
 }
 
 //+=============================================================================================================+
@@ -168,11 +171,39 @@ int BifrostRealloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int Fl
 	}
 
 	if ((Flag & BIFROST_MEM_ERASE) == BIFROST_MEM_ERASE) {
-		BifrostMemSet((char *)NewPtr + (*Cap * Offset), 0, (NewCap * Offset) - (*Cap * Offset));
+		(void)BifrostMemSet((char *)NewPtr + (*Cap * Offset), 0, (NewCap * Offset) - (*Cap * Offset));
 	}
 
 	*Ptr = NewPtr;
 	*Cap = NewCap;
 
 	return 0;
+}
+
+//+=============================================================================================================+
+//| Swaps the content of *A with *B.                                                                            |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| * A, B are the pointers to the variables to swap the contents of.                                           |
+//| * Offset is the size of the type of the object referred to by *A / *B.                                      |
+//+=============================================================================================================+
+//| PRECONDITIONS                                                                                               |
+//+=============================================================================================================+
+//| * A, B must be non-NULL pointers that refer to variables of the same type.                                  |
+//| * Offset must be > 0.                                                                                       |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function has no return value.                                                                          |
+//+=============================================================================================================+
+void BifrostSwap(void *A, void *B, size_t Offset) {
+	unsigned char *A__ = (unsigned char *)A;
+	unsigned char *B__ = (unsigned char *)B;
+
+	while (Offset > 0) {
+		unsigned char C__ = A__[Offset -= 1];
+		A__[Offset] = B__[Offset];
+		B__[Offset] = C__;
+	}
 }

@@ -145,45 +145,44 @@ static int BifrostMkdir__(const char *Ptr, unsigned int Mode, int Flag) {
 //| number that corresponds to the detected error.                                                              |
 //+=============================================================================================================+
 int BifrostCreateDir(struct BifrostSlice Path, unsigned int Mode, int Flag) {
-	size_t Prefix = 0;
-
-	struct BifrostString String = {
+	struct BifrostPath OutPath = {
 		.Ptr = (Path.Len + 1 <= BIFROST_BUFSIZE) ? (char [BIFROST_BUFSIZE]) { 0 } : NULL,
 		.Len = 0,
 		.Cap = (Path.Len + 1 <= BIFROST_BUFSIZE) ? BIFROST_BUFSIZE : 0,
+		.Prefix = 0
 	};
 
-	int RetVal = BifrostNormPath(Path, &Prefix, &String);
+	int RetVal = BifrostNormPath(Path, &OutPath);
 
 	if (RetVal == 0) {
 		// Remove trailing path seperator. BifrostNormPath() guarantees only one trailing path seperator
-		// can be present, and that String.Len will always be >= 1.
-		if (String.Len > 1 && String.Ptr[String.Len - 1] == BIFROST_PATHSEP) {
-			String.Ptr[String.Len -= 1] = '\0';
+		// can be present, and that OutPath.Len will always be >= 1.
+		if (OutPath.Len > 1 && OutPath.Ptr[OutPath.Len - 1] == BIFROST_PATHSEP) {
+			OutPath.Ptr[OutPath.Len -= 1] = '\0';
 		}
 
 		if ((Flag & BIFROST_PATH_CREATE) != BIFROST_PATH_CREATE) {
-			RetVal = BifrostMkdir__(String.Ptr, Mode, Flag);
+			RetVal = BifrostMkdir__(OutPath.Ptr, Mode, Flag);
 		}
 		else {
-			while (Prefix < String.Len + 1) {
-				if (String.Ptr[Prefix] == BIFROST_PATHSEP || Prefix == String.Len) {
-					String.Ptr[Prefix] = '\0';
+			while (OutPath.Prefix < OutPath.Len + 1) {
+				if (OutPath.Ptr[OutPath.Prefix] == BIFROST_PATHSEP || OutPath.Prefix == OutPath.Len) {
+					OutPath.Ptr[OutPath.Prefix] = '\0';
 
-					if ((RetVal = BifrostMkdir__(String.Ptr, Mode, Flag)) < 0 && RetVal != -EEXIST) {
+					if ((RetVal = BifrostMkdir__(OutPath.Ptr, Mode, Flag)) < 0 && RetVal != -EEXIST) {
 						break;
 					}
 
-					String.Ptr[Prefix] = BIFROST_PATHSEP;
+					OutPath.Ptr[OutPath.Prefix] = BIFROST_PATHSEP;
 				}
 
-				Prefix += 1;
+				OutPath.Prefix += 1;
 			}
 		}
 	}
 
 	if (Path.Len + 1 > BIFROST_BUFSIZE) {
-		BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), BIFROST_MEM_ERASE);
+		BifrostFree(OutPath.Ptr, OutPath.Cap, sizeof(*OutPath.Ptr), BIFROST_MEM_ERASE);
 	}
 
 	return RetVal;

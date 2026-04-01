@@ -88,7 +88,8 @@ int main(void) {
 		};
 
 		(void)BifrostTestStringConcat__(&String, TestArgs.RetVal, TestArgs.ExpStr, TestArgs.ExpLen, TestArgs.ExpCap, TestArgs.ExpRet);
-	};
+	}
+
 	{
 		struct TestArgs TestArgs = {
 			.ExpStr = "TestStr: '0;38;2;71;128;97', TestInt: '232323' Testing 124, TestStr: '0;38;2;71;128;97', TestInt: '232323'",
@@ -99,7 +100,8 @@ int main(void) {
 		};
 
 		(void)BifrostTestStringConcat__(&String, TestArgs.RetVal, TestArgs.ExpStr, TestArgs.ExpLen, TestArgs.ExpCap, TestArgs.ExpRet);
-	};
+	}
+
 	{
 		String.Len = 0;
 
@@ -112,7 +114,7 @@ int main(void) {
 		};
 
 		(void)BifrostTestStringConcat__(&String, TestArgs.RetVal, TestArgs.ExpStr, TestArgs.ExpLen, TestArgs.ExpCap, TestArgs.ExpRet);
-	};
+	}
 
 	BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), BIFROST_MEM_ERASE);
 	return EXIT_SUCCESS;

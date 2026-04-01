@@ -125,25 +125,46 @@ int main(void) {
 	struct BifrostString String = { 0 };
 
 	{
-		struct BifrostSlice Arg = { .Ptr = Arg0, .Len = BIFROST_ARRLEN(Arg0) - 1 };
-		struct BifrostSlice Res = { .Ptr = Res0, .Len = BIFROST_ARRLEN(Res0) - 1 };
+		struct BifrostSlice Arg = {
+			.Ptr = Arg0,
+			.Len = BIFROST_ARRLEN(Arg0) - 1
+		};
 
-		(void)BifrostTestFwriteEscaped__(&String, Arg, Res, File, BIFROST_IO_SYNCDATA);
-	};
+		struct BifrostSlice Res = {
+			.Ptr = Res0,
+			.Len = BIFROST_ARRLEN(Res0) - 1
+		};
+
+		(void)BifrostTestFwriteEscaped__(&String, Arg, Res, File, BIFROST_IO_NOBUFFER);
+	}
 
 	{
-		struct BifrostSlice Arg = { .Ptr = Arg1, .Len = BIFROST_ARRLEN(Arg1) - 1 };
-		struct BifrostSlice Res = { .Ptr = Res1, .Len = BIFROST_ARRLEN(Res1) - 1 };
+		struct BifrostSlice Arg = {
+			.Ptr = Arg1,
+			.Len = BIFROST_ARRLEN(Arg1) - 1
+		};
+
+		struct BifrostSlice Res = {
+			.Ptr = Res1,
+			.Len = BIFROST_ARRLEN(Res1) - 1
+		};
 
 		(void)BifrostTestFwriteEscaped__(&String, Arg, Res, File, 0);
-	};
+	}
 
 	{
-		struct BifrostSlice Arg = { .Ptr = Arg2, .Len = BIFROST_ARRLEN(Arg2) - 1 };
-		struct BifrostSlice Res = { .Ptr = Res2, .Len = BIFROST_ARRLEN(Res2) - 1 };
+		struct BifrostSlice Arg = {
+			.Ptr = Arg2,
+			.Len = BIFROST_ARRLEN(Arg2) - 1
+		};
+
+		struct BifrostSlice Res = {
+			.Ptr = Res2,
+			.Len = BIFROST_ARRLEN(Res2) - 1
+		};
 
 		(void)BifrostTestFwriteEscaped__(&String, Arg, Res, File, 0);
-	};
+	}
 
 	(void)fclose(File);
 	BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), BIFROST_MEM_ERASE);
