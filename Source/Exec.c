@@ -310,8 +310,9 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, int Flag) {
 	}
 
 	(void)CloseHandle(ProcessInfo.hThread);
+	int Result = BifrostProcessStream__(Process, &Pipe, Flag);
 
-	if ((RetVal = BifrostProcessStream__(Process, &Pipe, Flag)) == 0 && WaitForSingleObject(ProcessInfo.hProcess, INFINITE) == WAIT_FAILED) {
+	if (WaitForSingleObject(ProcessInfo.hProcess, INFINITE) == WAIT_FAILED) {
 		RetVal = -BifrostMapError(GetLastError());
 	}
 
@@ -320,7 +321,7 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, int Flag) {
 	}
 
 	(void)CloseHandle(ProcessInfo.hProcess);
-	return BifrostExitExec__(Pipe, RetVal);
+	return BifrostExitExec__(Pipe, (RetVal == 0) ? Result : RetVal);
 }
 
 //+=============================================================================================================+
@@ -726,9 +727,10 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, int Flag) {
 			exit(RetVal);
 	}
 
-	int RetVal = BifrostProcessStream__(Process, &Pipe, Flag);
+	int Result = BifrostProcessStream__(Process, &Pipe, Flag);
+	int RetVal = 0;
 
-	if (RetVal == 0 && waitpid(ChildPid, &Process->RetVal, 0) == -1) {
+	if (waitpid(ChildPid, &Process->RetVal, 0) == -1) {
 		RetVal = -errno;
 	}
 
@@ -736,7 +738,7 @@ int BifrostExec(struct BifrostProcess *Process, const char *Command, int Flag) {
 		RetVal = Process->RetVal;
 	}
 
-	return BifrostExitExec__(Pipe, RetVal);
+	return BifrostExitExec__(Pipe, (RetVal == 0) ? Result : RetVal);
 }
 
 //+=============================================================================================================+
