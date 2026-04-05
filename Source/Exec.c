@@ -409,7 +409,7 @@ static int BifrostParseCommand__(struct BifrostArray *Array, struct BifrostStrin
 	// but that's fine in this context. Doing the actual parsing and allocating based on that would be
 	// too expensive.
 	for (size_t Cursor = 0; Cursor < String->Len + 1; Cursor += 1) {
-		if (String->Ptr[Cursor] == ' ' || Cursor == String->Len) {
+		if (Cursor == String->Len || String->Ptr[Cursor] == ' ') {
 			Array->Len += 1;
 		}
 	}
@@ -424,7 +424,7 @@ static int BifrostParseCommand__(struct BifrostArray *Array, struct BifrostStrin
 	struct BifrostSliceMut Token = { 0 };
 
 	for (size_t Cursor = 0; Cursor < String->Len + 1; Cursor += 1) {
-		if (String->Ptr[Cursor] != ' ' && Cursor != String->Len) {
+		if (Cursor != String->Len && String->Ptr[Cursor] != ' ') {
 			Token.Len += 1;
 			continue;
 		}
