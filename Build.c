@@ -29,15 +29,15 @@
 	#error "Only libApollo version 2026.04.01 is currently supported."
 #endif
 
-#if (BIFROST_VERSION != 20260401L)
-	#error "Only libBifrost version 2026.04.01 is currently supported."
+#if (BIFROST_VERSION != 20260406L)
+	#error "Only libBifrost version 2026.04.06 is currently supported."
 #endif
 
 //+=============================================================================================================+
 //| Program information.                                                                                        |
 //+=============================================================================================================+
 #define PROGRAM "Cake"
-#define VERSION "2026.04.01"
+#define VERSION "2026.04.06"
 
 //+=============================================================================================================+
 //| Usage information.                                                                                          |
