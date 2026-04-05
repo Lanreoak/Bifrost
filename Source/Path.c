@@ -90,7 +90,7 @@ static int BifrostReplacePathSep__(struct BifrostSlice InpPath, struct BifrostPa
 		}
 	}
 
-	return RetVal;
+	return (NewPath->Ptr[NewPath->Len] = '\0');
 }
 
 //+=============================================================================================================+
@@ -175,22 +175,13 @@ static int BifrostPrefixIsUncAbsolute__(struct BifrostPath *NewPath) {
 		return -1;
 	}
 
-	struct BifrostString String = { 0 };
-	{
-		int Error = BifrostMalloc((void **)&String.Ptr, &String.Cap, sizeof(*String.Ptr), NewPath->Len + 1, 0);
-
-		if (Error < 0) {
-			return Error;
-		}
-
-		String.Ptr[0] = String.Ptr[1] = BIFROST_PATHSEP;
-		String.Len = NewPath->Prefix = 2;
-	}
+	struct BifrostSliceMut Slice = { .Ptr = NewPath->Ptr, .Len = 2 };
+	NewPath->Prefix = Slice.Len;
 
 	struct BifrostSlice Token = { 0 };
 
 	for (size_t Cursor = NewPath->Prefix, Seen = 0; Cursor < NewPath->Len + 1; Cursor += 1) {
-		if (NewPath->Ptr[Cursor] != BIFROST_PATHSEP && Cursor != NewPath->Len) {
+		if (Cursor != NewPath->Len && NewPath->Ptr[Cursor] != BIFROST_PATHSEP) {
 			Token.Len += 1;
 			continue;
 		}
@@ -205,23 +196,20 @@ static int BifrostPrefixIsUncAbsolute__(struct BifrostPath *NewPath) {
 			goto CopyFilePath;
 		}
 
-		(void)memcpy(&String.Ptr[String.Len], Token.Ptr, Token.Len += ((Cursor != NewPath->Len) ? 1 : 0));
-		NewPath->Prefix = (String.Len += Token.Len);
+		(void)memmove(&Slice.Ptr[Slice.Len], Token.Ptr, Token.Len += ((Cursor != NewPath->Len) ? 1 : 0));
+		NewPath->Prefix = (Slice.Len += Token.Len);
 
 		if ((Seen += 1) == 2 || Cursor == NewPath->Len) {
 			CopyFilePath:
-				(void)memcpy(&String.Ptr[String.Len], &NewPath->Ptr[Cursor], NewPath->Len - Cursor);
-				String.Len += (NewPath->Len - Cursor);
+				(void)memmove(&Slice.Ptr[Slice.Len], &NewPath->Ptr[Cursor], NewPath->Len - Cursor);
+				Slice.Len += (NewPath->Len - Cursor);
 				break;
 		}
 
 		Token.Len = 0;
 	}
 
-	BifrostFree(NewPath->Ptr, NewPath->Cap, sizeof(*NewPath->Ptr), BIFROST_MEM_ERASE);
-	NewPath->Ptr = String.Ptr;
-	NewPath->Len = String.Len;
-	NewPath->Cap = String.Cap;
+	NewPath->Len = Slice.Len;
 	return 0;
 }
 
@@ -410,7 +398,7 @@ int BifrostNormPath(struct BifrostSlice InpPath, struct BifrostPath *OutPath) {
 	struct BifrostSlice Token = { 0 };
 
 	for (size_t Cursor = OutPath->Prefix; Cursor < NewPath.Len + 1; Cursor += 1) {
-		if (NewPath.Ptr[Cursor] != BIFROST_PATHSEP && Cursor != NewPath.Len) {
+		if (Cursor != NewPath.Len && NewPath.Ptr[Cursor] != BIFROST_PATHSEP) {
 			Token.Len += 1;
 			continue;
 		}
@@ -552,7 +540,7 @@ int BifrostNormPath(struct BifrostSlice InpPath, struct BifrostPath *OutPath) {
 	struct BifrostSlice Token = { 0 };
 
 	for (size_t Cursor = OutPath->Prefix; Cursor < InpPath.Len + 1; Cursor += 1) {
-		if (InpPath.Ptr[Cursor] != BIFROST_PATHSEP && Cursor != InpPath.Len) {
+		if (Cursor != InpPath.Len && InpPath.Ptr[Cursor] != BIFROST_PATHSEP) {
 			Token.Len += 1;
 			continue;
 		}
