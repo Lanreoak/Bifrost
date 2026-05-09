@@ -20,97 +20,102 @@
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+#include <sys/stat.h>
 
-#define TEST_FILE_NAME "GitIgnore"
+#define TEST_FILE__ "GitIgnore"
 
 struct TestArgs {
-	const char *Ptr;
-	size_t Len;
-	int RetVal;
+	struct BifrostSlice Inp;
+	struct BifrostSlice Res;
 	int Flag;
+	int Error;
 };
 
-static int BifrostTestWrite__(struct BifrostString *String, struct TestArgs Args, int File) {
+static int TestWrite__(struct BifrostHeap *Heap, int File, struct TestArgs Args) {
 	long Cursor = lseek(File, 0, SEEK_CUR);
 
-	if (Cursor == -1) {
-		(void)fprintf(stderr, "\n[-] TEST FAILED: Failed to get file cursor position: %s\n\n", strerror(errno));
+	if (Cursor < 0) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+			"[-] TEST FAILED: '%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Failed to get file cursor position.                                                                   |\n"
+			"\t+=======================================================================================================+\n"
+			"\tError code: '%d', Description: '%s'\n", TEST_FILE__, errno, strerror(errno)
+		);
 		abort();
 	}
 
-	int RetVal = BifrostWrite((struct BifrostSlice) { Args.Ptr, Args.Len }, File, Args.Flag);
+	int Error = BifrostWrite(Args.Inp.Ptr, Args.Inp.Len, File, Args.Flag);
 
-	if (lseek(File, Cursor, SEEK_SET) == -1) {
-		(void)fprintf(stderr, "\n[-] TEST FAILED: Failed to reset file cursor position: %s\n\n", strerror(errno));
+	if (lseek(File, Cursor, SEEK_SET) < 0) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+			"[-] TEST FAILED: '%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Failed to reset file cursor position.                                                                 |\n"
+			"\t+=======================================================================================================+\n"
+			"\tError code: '%d', Description: '%s'\n", TEST_FILE__, errno, strerror(errno)
+		);
 		abort();
 	}
 
-	String->Len = 0;
+	Heap->Len = 0;
 
-	if (Args.RetVal != RetVal || (RetVal = BifrostRead(String, Args.Len, File, 0)) < 0) {
-		(void)fprintf(
-			stderr,
-			"\n[-] TEST FAILED: Filename: '%s', WriteLen: '%zu'\n"
-			"+===============================================================================================================+\n"
-			"| Expected Result.                                                                                              |\n"
-			"+===============================================================================================================+\n"
-			"ErrNum: '%03d', Description: '%s'\n"
-			"+===============================================================================================================+\n"
-			"| Actual Result.                                                                                                |\n"
-			"+===============================================================================================================+\n"
-			"ErrNum: '%03d', Description: '%s'\n\n",
-			TEST_FILE_NAME, Args.Len, -Args.RetVal, strerror(-Args.RetVal), -RetVal, strerror(-RetVal)
+	if (Args.Error != Error || (Error = BifrostRead(Heap, 0, File, 0)) < 0) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+			"[-] TEST FAILED: '%s', WriteLen: '%zu'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Expected Result.                                                                                      |\n"
+			"\t+=======================================================================================================+\n"
+			"\tErrNum: '%03d', Description: '%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Actual Result.                                                                                        |\n"
+			"\t+=======================================================================================================+\n"
+			"\tErrNum: '%03d', Description: '%s'\n", TEST_FILE__, Args.Inp.Len, -Args.Error, strerror(-Args.Error), -Error, strerror(-Error)
 		);
 		return -1;
 	}
 
-	if (String->Len != Args.Len || strncmp(Args.Ptr, String->Ptr, Args.Len) != 0) {
-		(void)fprintf(
-			stderr,
-			"\n[-] TEST FAILED: Filename: '%s', WriteLen: '%zu'\n"
-			"+===============================================================================================================+\n"
-			"| Expected Result.                                                                                              |\n"
-			"+===============================================================================================================+\n"
-			"Len: '%zu', Ptr: '",
-			TEST_FILE_NAME, Args.Len, Args.Len
-		);
-		(void)BifrostFwrite((struct BifrostSlice) { Args.Ptr, Args.Len }, stderr, 0);
-
-		(void)fprintf(
-			stderr,
-			"'\n"
-			"+===============================================================================================================+\n"
-			"| Actual Result.                                                                                                |\n"
-			"+===============================================================================================================+\n"
-			"Len: '%zu', Ptr: '%s'\n\n",
-			String->Len, String->Ptr
+	if (Heap->Len != Args.Res.Len || (Heap->Len != 0 && memcmp(Args.Res.Ptr, Heap->Ptr, Args.Res.Len) != 0)) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+			"[-] TEST FAILED: '%s', WriteLen: '%zu'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Expected Result.                                                                                      |\n"
+			"\t+=======================================================================================================+\n"
+			"\tLen: '%zu', Ptr: '%.*s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Actual Result.                                                                                        |\n"
+			"\t+=======================================================================================================+\n"
+			"\tLen: '%zu', Ptr: '%.*s'\n",
+			TEST_FILE__, Args.Inp.Len, Args.Res.Len, (int)Args.Res.Len, Args.Res.Ptr, Heap->Len, (int)Heap->Len, Heap->Ptr
 		);
 		return -1;
 	}
 
-	(void)fprintf(stderr, "[+] TEST PASSED: Filename: '%s', WriteLen: '%zu'\n", TEST_FILE_NAME, Args.Len);
-	return 0;
+	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s', WriteLen: '%zu'\n", TEST_FILE__, Args.Inp.Len);
 }
 
-int main(void) {
-	(void)fprintf(
-		stderr,
-		"\n"
+static void RunTest__(struct BifrostHeap *Heap) {
+	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
 		"+===============================================================================================================+\n"
 		"| Running BifrostWrite() tests.                                                                                 |\n"
 		"+===============================================================================================================+\n"
 	);
 
-	int File = open(TEST_FILE_NAME, O_RDWR | O_CREAT | O_EXCL);
+	int File = open(TEST_FILE__, O_RDWR | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 
-	if (File == -1) {
-		(void)fprintf(stderr, "\n[-] TEST FAILED: Failed to open test file '%s': %s\n\n", TEST_FILE_NAME, strerror(errno));
-		return EXIT_FAILURE;
+	if (File < 0) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+			"[-] TEST FAILED: '%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Failed to open test file.                                                                             |\n"
+			"\t+=======================================================================================================+\n"
+			"\tError code: '%d', Description: '%s'\n", TEST_FILE__, errno, strerror(errno)
+		);
+		abort();
 	}
 
 	struct BifrostSlice Slice = {
-		.Ptr = (const char []) {
+		.Ptr = (char[]) {
 			"#+==============================================================================================================+\n"
 			"#| Vim swapfiles.                                                                                               |\n"
 			"#+==============================================================================================================+\n"
@@ -121,116 +126,169 @@ int main(void) {
 			"#+==============================================================================================================+\n"
 			"Bin/\n"
 			"Build/\n"
+			"Cake\n"
 		},
-		.Len = strlen(Slice.Ptr)
+		.Len = strlen(Slice.Ptr),
 	};
 
-	struct TestArgs Args[] = {
+	struct BifrostSlice InpEscaped = {
+		.Ptr = (char[]) {
+			"TestBasic: Option: '--help\\' Argument: ''\n"
+			"TestBasic:\r Option: '-k' Argument: ''\n"
+			"TestBasic:\a Option:\xFF '-p' Argument: 'pow'\n"
+			"TestBasic:\v Option: '-p' Argument: '12'\n"
+			"TestBasic: Option:\0\0\0 '-p' Argument: '1445'\n"
+			"TestBasic: Option: '-p' Argument: '56675'\n"
+			"TestBasic: Invalid option -- '𘚟'\n",
+		},
+		.Len = 284,
+	};
+
+	struct BifrostSlice ResEscaped = {
+		.Ptr = (char[]) {
+			"TestBasic: Option: '--help\\' Argument: ''\\n\n"
+			"TestBasic:\\r Option: '-k' Argument: ''\\n\n"
+			"TestBasic:\\a Option:\\xFF '-p' Argument: 'pow'\\n\n"
+			"TestBasic:\\v Option: '-p' Argument: '12'\\n\n"
+			"TestBasic: Option:\\0\\0\\0 '-p' Argument: '1445'\\n\n"
+			"TestBasic: Option: '-p' Argument: '56675'\\n\n"
+			"TestBasic: Invalid option -- '\\xF0\\x98\\x9A\\x9F'\\n\n",
+		},
+		.Len = 319,
+	};
+
+	struct TestArgs TestArgs[] = {
 		{
-			.Ptr = "",
-			.Len = 0,
-			.RetVal = 0,
-			.Flag = 0
+			.Inp = { .Ptr = "", .Len = 0 },
+			.Res = { .Ptr = "", .Len = 0 },
+			.Flag = 0,
+			.Error = 0,
 		},
 		{
-			.Ptr = NULL,
-			.Len = 0,
-			.RetVal = 0,
-			.Flag = 0
+			.Inp = { .Ptr = NULL, .Len = 0 },
+			.Res = { .Ptr = NULL, .Len = 0 },
+			.Flag = 0,
+			.Error = 0,
 		},
 		{
-			.Ptr = "",
-			.Len = 0,
-			.RetVal = 0,
-			.Flag = BIFROST_IO_SYNCDATA
+			.Inp = { .Ptr = "", .Len = 0 },
+			.Res = { .Ptr = "", .Len = 0 },
+			.Flag = BIFROST_IO_SYNCDATA | BIFROST_IO_DBGPRINT,
+			.Error = 0,
 		},
 		{
-			.Ptr = NULL,
-			.Len = 0,
-			.RetVal = 0,
-			.Flag = BIFROST_IO_SYNCDATA
+			.Inp = { .Ptr = NULL, .Len = 0 },
+			.Res = { .Ptr = NULL, .Len = 0 },
+			.Flag = BIFROST_IO_SYNCDATA,
+			.Error = 0,
 		},
 		{
-			.Ptr = Slice.Ptr,
-			.Len = Slice.Len,
-			.RetVal = 0,
-			.Flag = BIFROST_IO_SYNCDATA
+			.Inp = { .Ptr = Slice.Ptr, .Len = Slice.Len },
+			.Res = { .Ptr = Slice.Ptr, .Len = Slice.Len },
+			.Flag = BIFROST_IO_SYNCDATA,
+			.Error = 0,
 		},
 		{
-			.Ptr = Slice.Ptr + 21,
-			.Len = 100,
-			.RetVal = 0,
-			.Flag = 0
+			.Inp = { .Ptr = &Slice.Ptr[21], .Len = 100 },
+			.Res = { .Ptr = &Slice.Ptr[21], .Len = 100 },
+			.Flag = 0,
+			.Error = 0,
 		},
 		{
-			.Ptr = Slice.Ptr + 21,
-			.Len = 122,
-			.RetVal = 0,
-			.Flag = 0
+			.Inp = { .Ptr = &Slice.Ptr[21], .Len = 122 },
+			.Res = { .Ptr = &Slice.Ptr[21], .Len = 122 },
+			.Flag = 0,
+			.Error = 0,
 		},
 		{
-			.Ptr = Slice.Ptr + 21,
-			.Len = 200,
-			.RetVal = 0,
-			.Flag = 0
+			.Inp = { .Ptr = &Slice.Ptr[21], .Len = 200 },
+			.Res = { .Ptr = &Slice.Ptr[21], .Len = 200 },
+			.Flag = 0,
+			.Error = 0,
 		},
 		{
-			.Ptr = Slice.Ptr + 31,
-			.Len = 10,
-			.RetVal = 0,
-			.Flag = 0
+			.Inp = { .Ptr = &Slice.Ptr[31], .Len = 10 },
+			.Res = { .Ptr = &Slice.Ptr[31], .Len = 10 },
+			.Flag = 0,
+			.Error = 0,
 		},
 		{
-			.Ptr = Slice.Ptr + 31,
-			.Len = 50,
-			.RetVal = 0,
-			.Flag = BIFROST_IO_SYNCDATA
+			.Inp = { .Ptr = &Slice.Ptr[31], .Len = 50 },
+			.Res = { .Ptr = &Slice.Ptr[31], .Len = 50 },
+			.Flag = BIFROST_IO_SYNCDATA,
+			.Error = 0,
 		},
 		{
-			.Ptr = Slice.Ptr + 120,
-			.Len = 70,
-			.RetVal = 0,
-			.Flag = 0
+			.Inp = { .Ptr = &Slice.Ptr[120], .Len = 70 },
+			.Res = { .Ptr = &Slice.Ptr[120], .Len = 70 },
+			.Flag = 0,
+			.Error = 0,
 		},
 		{
-			.Ptr = Slice.Ptr + 140,
-			.Len = 10,
-			.RetVal = 0,
-			.Flag = 0
+			.Inp = { .Ptr = &Slice.Ptr[140], .Len = 10 },
+			.Res = { .Ptr = &Slice.Ptr[140], .Len = 10 },
+			.Flag = 0,
+			.Error = 0,
 		},
 		{
-			.Ptr = Slice.Ptr + 200,
-			.Len = 2,
-			.RetVal = 0,
-			.Flag = 0
+			.Inp = { .Ptr = &Slice.Ptr[200], .Len = 2 },
+			.Res = { .Ptr = &Slice.Ptr[200], .Len = 2 },
+			.Flag = 0,
+			.Error = 0,
 		},
 		{
-			.Ptr = Slice.Ptr + 200,
-			.Len = 40,
-			.RetVal = 0,
-			.Flag = 0
+			.Inp = { .Ptr = &Slice.Ptr[200], .Len = 40 },
+			.Res = { .Ptr = &Slice.Ptr[200], .Len = 40 },
+			.Flag = 0,
+			.Error = 0,
 		},
 		{
-			.Ptr = Slice.Ptr + 10,
-			.Len = 200,
-			.RetVal = 0,
-			.Flag = 0
+			.Inp = { .Ptr = &Slice.Ptr[10], .Len = 200 },
+			.Res = { .Ptr = &Slice.Ptr[10], .Len = 200 },
+			.Flag = 0,
+			.Error = 0,
+		},
+		{
+			.Inp = { .Ptr = Slice.Ptr, .Len = Slice.Len },
+			.Res = { .Ptr = Slice.Ptr, .Len = Slice.Len },
+			.Flag = BIFROST_IO_SYNCDATA,
+			.Error = 0,
+		},
+		{
+			.Inp = { .Ptr = InpEscaped.Ptr, .Len = InpEscaped.Len },
+			.Res = { .Ptr = ResEscaped.Ptr, .Len = ResEscaped.Len },
+			.Flag = BIFROST_IO_DBGPRINT,
+			.Error = 0,
+		},
+		{
+			.Inp = { .Ptr = InpEscaped.Ptr, .Len = InpEscaped.Len },
+			.Res = { .Ptr = ResEscaped.Ptr, .Len = ResEscaped.Len },
+			.Flag = BIFROST_IO_SYNCDATA | BIFROST_IO_DBGPRINT,
+			.Error = 0,
 		},
 	};
 
-	struct BifrostString String = { 0 };
-
-	for (size_t Index = 0; Index < BIFROST_ARRLEN(Args); Index += 1) {
-		if (lseek(File, 0, SEEK_SET) == -1) {
-			(void)fprintf(stderr, "\n[-] TEST FAILED: Failed to reset '%s' file cursor: %s\n\n", TEST_FILE_NAME, strerror(errno));
-			return EXIT_FAILURE;
-		}
-
-		(void)BifrostTestWrite__(&String, Args[Index], File);
+	for (size_t Index = 0; Index < BIFROST_ARRLEN(TestArgs); Index += 1) {
+		(void)TestWrite__(Heap, File, TestArgs[Index]);
 	}
 
 	(void)close(File);
-	BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), BIFROST_MEM_ERASE);
+	int Error = 0;
 
-	return remove(TEST_FILE_NAME);
+	if ((Error = BifrostRemove(Heap, TEST_FILE__, 0)) < 0) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+			"[-] TEST FAILED: '%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Failed to remove test file.                                                                           |\n"
+			"\t+=======================================================================================================+\n"
+			"\tError code: '%d', Description: '%s'\n", TEST_FILE__, -Error, strerror(-Error)
+		);
+		abort();
+	}
+}
+
+int main(void) {
+	struct BifrostHeap Heap = { 0 };
+		RunTest__(&Heap);
+	return BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED);
 }

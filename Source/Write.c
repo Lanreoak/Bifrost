@@ -17,188 +17,155 @@
 
 #include <Bifrost.h>
 #include <errno.h>
-#include <unistd.h>
 
 #if defined(_WIN32)
-	#define BIFROST_CAST(Var__) ((unsigned int)(Var__))
+	#define BIFROST_CAST__(Var__) ((unsigned int)(Var__))
 #else
-	#define BIFROST_CAST(Var__) (Var__)
+	#define BIFROST_CAST__(Var__) (Var__)
 #endif
 
 //+=============================================================================================================+
-//| Sync / commit the changes of the specified file descriptor to the underlying storage device.                |
+//| Base 16 digits.                                                                                             |
+//+=============================================================================================================+
+#define BIFROST_HEXDIGITS__ "0123456789ABCDEF"
+
+//+=============================================================================================================+
+//| Commit the changes made on the specified file descriptor to the underlying storage device.                  |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * File is the integer containing the file descriptor to the opened file.                                    |
+//| * File is the file descriptor of the opened file.                                                           |
 //+=============================================================================================================+
-//| PRECONDITIONS                                                                                               |
+//| FOREWARNING                                                                                                 |
 //+=============================================================================================================+
-//| * File must refer to a file / stream that has already been opened.                                          |
+//| * File must refer to a valid open file descriptor.                                                          |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return 0 on success, and if an error is detected, this function will return a negative   |
-//| number that corresponds to the detected error.                                                              |
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error.                                                                          |
 //+=============================================================================================================+
-static int BifrostFsync__(int File) {
+static inline int BifrostFsync__(int File) {
 	#if defined(_WIN32)
-		return (_commit(File) == -1) ? -errno : 0;
+		return (_commit(File) < 0) ? -errno : 0;
 	#else
-		return (fsync(File) == -1) ? -errno : 0;
+		return (fsync(File) < 0) ? -errno : 0;
 	#endif
 }
 
 //+=============================================================================================================+
-//| Writes the contents of the provided buffer into the open FILE until Slice.Len bytes have been written or    |
-//| until an error that is not EINTR is detected.                                                               |
-//| Note that the file cursor is not positioned at the start of the file before writing into it.                |
+//| Writes the contents of Ptr into the specified File until Len bytes have been written or an error that is    |
+//| not EINTR is detected.                                                                                      |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Slice is the BifrostSlice containing the data to write into the file / stream.                            |
-//| * File is the pointer to the opened FILE.                                                                   |
+//| * Ptr is the string containing the data to write into the file.                                             |
+//| * Len is the amount of data to write from Ptr.                                                              |
+//| * File is the FILE stream to write into.                                                                    |
 //| * Flag                                                                                                      |
 //|   BIFROST_IO_NOBUFFER                                                                                       |
-//|   Set the _IONBF flag on the provided FILE before writing into it.                                          |
+//|   Perform an explicit fflush(3) and setvbuf(3) with _IONBF on the specified FILE before writing into it.    |
+//|                                                                                                             |
+//|   BIFROST_IO_FLUSHBUF                                                                                       |
+//|   Perform an explicit fflush(3) on the specified FILE after writing into it.                                |
 //+=============================================================================================================+
-//| PRECONDITIONS                                                                                               |
+//| FOREWARNING                                                                                                 |
 //+=============================================================================================================+
-//| * Slice.Ptr must be an (optionally) non-empty and (optionally) NUL terminated string and Slice.Len must     |
-//|   be the exact length of that string, excluding the terminating NUL byte.                                   |
-//| * Slice.Len must be < SSIZE_MAX.                                                                            |
-//| * Per the requirements of setvbuf(3), if the value of Flag is BIFROST_IO_NOBUFFER, no IO operation should   |
-//|   have been performed on the FILE before calling this function.                                             |
+//| * File must be passed in as a non-NULL pointer.                                                             |
+//| * Len must be < SSIZE_MAX.                                                                                  |
 //| * File must refer to a FILE already opened for writing.                                                     |
+//| * The file cursor is not positioned at the start of File before writing into it.                            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return 0 on success, and if an error is detected, this function will return a negative   |
-//| number that corresponds to the detected error.                                                              |
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error.                                                                          |
 //+=============================================================================================================+
-int BifrostFwrite(struct BifrostSlice Slice, FILE *File, int Flag) {
+static int BifrostFwrite__(const char *Ptr, size_t Len, FILE *File, int Flag) {
 	if ((Flag & BIFROST_IO_NOBUFFER) == BIFROST_IO_NOBUFFER) {
-		(void)setvbuf(File, NULL, _IONBF, 0);
+		if (fflush(File) != 0 || setvbuf(File, NULL, _IONBF, 0) != 0) {
+			return -errno;
+		}
 	}
 
-	while (Slice.Len != 0) {
+	while (Len != 0) {
 		errno = 0;
-		size_t WriteLen = fwrite(Slice.Ptr, sizeof(*Slice.Ptr), Slice.Len, File);
+		size_t WriteLen = fwrite(Ptr, 1, Len, File);
 
 		if (errno != 0 && errno != EINTR) {
 			return -errno;
 		}
 
 		if (WriteLen > 0) {
-			Slice.Ptr += WriteLen;
-			Slice.Len -= WriteLen;
+			Ptr += WriteLen;
+			Len -= WriteLen;
 		}
 	}
 
-	return 0;
+	return ((Flag & BIFROST_IO_FLUSHBUF) == BIFROST_IO_FLUSHBUF && fflush(File) != 0) ? -errno : 0;
 }
 
 //+=============================================================================================================+
-//| Writes the contents of the provided buffer into the open file descriptor until Slice.Len bytes have been    |
-//| written or until an error that is not EINTR is detected.                                                    |
-//| Note that the file cursor is not positioned at the start of the file before writing into it.                |
+//| Writes the contents of Ptr into the specified File until Len bytes have been written or an error that is    |
+//| not EINTR is detected, while escaping every control character encountered.                                  |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Slice is the BifrostSlice containing the data to write into the file / stream.                            |
-//| * File is the file descriptor of the opened file.                                                           |
-//| * Flag                                                                                                      |
-//|   BIFROST_IO_SYNCDATA                                                                                       |
-//|   Perform an explicit flush to disk after writing to the provided file / stream.                            |
-//+=============================================================================================================+
-//| PRECONDITIONS                                                                                               |
-//+=============================================================================================================+
-//| * Slice.Ptr must be an (optionally) non-empty and (optionally) NUL terminated string and Slice.Len must     |
-//|   be the exact length of that string, excluding the terminating NUL byte.                                   |
-//| * Slice.Len must be < SSIZE_MAX.                                                                            |
-//| * File must refer to a file / stream already opened for writing.                                            |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return 0 on success, and if an error is detected, this function will return a negative   |
-//| number that corresponds to the detected error.                                                              |
-//+=============================================================================================================+
-int BifrostWrite(struct BifrostSlice Slice, int File, int Flag) {
-	while (Slice.Len != 0) {
-		errno = 0;
-		ssize_t WriteLen = write(File, Slice.Ptr, BIFROST_CAST(Slice.Len));
-
-		if (errno != 0 && errno != EINTR) {
-			return -errno;
-		}
-
-		if (WriteLen > 0) {
-			Slice.Ptr += (size_t)WriteLen;
-			Slice.Len -= (size_t)WriteLen;
-		}
-	}
-
-	return (Slice.Len == 0 && (Flag & BIFROST_IO_SYNCDATA) == BIFROST_IO_SYNCDATA) ? BifrostFsync__(File) : 0;
-}
-
-//+=============================================================================================================+
-//| Writes the contents of the provided buffer into the open FILE until Slice.Len bytes have been written or    |
-//| until an error that is not EINTR is detected, escaping every control character encountered.                 |
-//| Note that the file cursor is not positioned at the start of the file before writing into it.                |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Slice is the BifrostSlice containing the data to write into the file / stream.                            |
-//| * File is the pointer to the opened FILE.                                                                   |
+//| * Ptr is the string containing the data to write into the file.                                             |
+//| * Len is the amount of data to write from Ptr.                                                              |
+//| * File is the FILE stream to write into.                                                                    |
 //| * Flag                                                                                                      |
 //|   BIFROST_IO_NOBUFFER                                                                                       |
-//|   Set the _IONBF flag on the provided FILE before writing into it.                                          |
+//|   Perform an explicit fflush(3) and setvbuf(3) with _IONBF on the specified FILE before writing into it.    |
+//|                                                                                                             |
+//|   BIFROST_IO_FLUSHBUF                                                                                       |
+//|   Perform an explicit fflush(3) on the specified FILE after writing into it.                                |
 //+=============================================================================================================+
-//| PRECONDITIONS                                                                                               |
+//| FOREWARNING                                                                                                 |
 //+=============================================================================================================+
-//| * Slice.Ptr must be an (optionally) non-empty and (optionally) NUL terminated string and Slice.Len must     |
-//|   be the exact length of that string, excluding the terminating NUL byte.                                   |
-//| * Slice.Len must be < SSIZE_MAX.                                                                            |
-//| * Per the requirements of setvbuf(3), if the value of Flag is BIFROST_IO_NOBUFFER, no IO operation should   |
-//|   have been performed on the FILE before calling this function.                                             |
+//| * File must be passed in as a non-NULL pointer.                                                             |
+//| * Len must be < SSIZE_MAX.                                                                                  |
 //| * File must refer to a FILE already opened for writing.                                                     |
+//| * The file cursor is not positioned at the start of File before writing into it.                            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return 0 on success, and if an error is detected, this function will return a negative   |
-//| number that corresponds to the detected error.                                                              |
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error.                                                                          |
 //+=============================================================================================================+
-int BifrostFwriteEscaped(struct BifrostSlice Slice, FILE *File, int Flag) {
-	int RetVal = 0;
+static int BifrostFwriteEscaped__(const char *Ptr, size_t Len, FILE *File, int Flag) {
+	int Error = 0;
 
 	if ((Flag & BIFROST_IO_NOBUFFER) == BIFROST_IO_NOBUFFER) {
-		(void)setvbuf(File, NULL, _IONBF, 0);
+		if (fflush(File) != 0 || setvbuf(File, NULL, _IONBF, 0) != 0) {
+			return -errno;
+		}
 	}
 
-	if (Slice.Len == 0) {
+	if (Len == 0) {
 		goto ExitFunction;
 	}
 
-	struct BifrostSliceMut Escape = { .Ptr = (char[5]) { '\\', '\0', '\0', '\0', '\0' }, .Len = 0 };
+	struct BifrostSlice Escape = { .Ptr = (char[5]) { '\\', '\0', '\0', '\0', '\0' }, .Len = 0 };
 	struct BifrostSlice Printable = { 0 };
 
-	for (size_t Cursor = 0; Cursor < Slice.Len + 1; Cursor += 1) {
-		if (Cursor != Slice.Len && Slice.Ptr[Cursor] >= 32 && Slice.Ptr[Cursor] <= 126) {
+	for (size_t Cursor = 0; Cursor < Len + 1; Cursor += 1) {
+		if (Cursor != Len && Ptr[Cursor] >= 32 && Ptr[Cursor] <= 126) {
 			Printable.Len += 1;
 			continue;
 		}
 
-		Printable.Ptr = &Slice.Ptr[Cursor - Printable.Len];
+		Printable.Ptr = (char *)&Ptr[Cursor - Printable.Len];
 
-		if (Cursor == Slice.Len) {
+		if (Cursor == Len) {
 			if (Printable.Len != 0) {
-				RetVal = BifrostFwrite(Printable, File, 0);
+				Error = BifrostFwrite__(Printable.Ptr, Printable.Len, File, 0);
 			}
 
 			goto ExitFunction;
 		}
 
-		unsigned char Char = (unsigned char)Slice.Ptr[Cursor];
+		unsigned char Char = (unsigned char)Ptr[Cursor];
 
 		switch (Char) {
 			case '\0':
@@ -252,80 +219,117 @@ int BifrostFwriteEscaped(struct BifrostSlice Slice, FILE *File, int Flag) {
 
 			default:
 				Escape.Ptr[1] = 'x';
-				Escape.Ptr[2] = BIFROST_HEXDIGITS[(Char >> 4) & 15];
-				Escape.Ptr[3] = BIFROST_HEXDIGITS[Char & 15];
+				Escape.Ptr[2] = BIFROST_HEXDIGITS__[(Char >> 4) & 15];
+				Escape.Ptr[3] = BIFROST_HEXDIGITS__[Char & 15];
 				Escape.Ptr[4] = '\0';
 				Escape.Len = 4;
 				break;
 		}
 
-		if ((RetVal = BifrostFwrite(Printable, File, 0)) < 0) {
-			return RetVal;
-		}
-
-		if ((RetVal = BifrostFwrite((struct BifrostSlice) { Escape.Ptr, Escape.Len }, File, 0)) < 0) {
-			return RetVal;
+		if ((Error = BifrostFwrite__(Printable.Ptr, Printable.Len, File, 0)) < 0 || (Error = BifrostFwrite__(Escape.Ptr, Escape.Len, File, 0)) < 0) {
+			goto ExitFunction;
 		}
 
 		Printable.Len = 0;
 	}
 
 	ExitFunction:
-		return RetVal;
+		return (Error == 0 && (Flag & BIFROST_IO_FLUSHBUF) == BIFROST_IO_FLUSHBUF && fflush(File) != 0) ? -errno : Error;
 }
 
 //+=============================================================================================================+
-//| Writes the contents of the provided buffer into the open file descriptor until Slice.Len bytes have been    |
-//| written or until an error that is not EINTR is detected, escaping every control character encountered.      |
-//| Note that the file cursor is not positioned at the start of the file before writing into it.                |
+//| Writes the contents of Ptr into the specified File until Len bytes have been written or an error that is    |
+//| not EINTR is detected.                                                                                      |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Slice is the BifrostSlice containing the data to write into the file / stream.                            |
-//| * File is the file descriptor of the opened file.                                                           |
+//| * Ptr is the string containing the data to write into the file.                                             |
+//| * Len is the amount of data to write from Ptr.                                                              |
+//| * File is the file descriptor of the file to write into.                                                    |
 //| * Flag                                                                                                      |
 //|   BIFROST_IO_SYNCDATA                                                                                       |
-//|   Perform an explicit flush to disk after writing to the provided file / stream.                            |
+//|   Perform an explicit fsync(2) on the specified file descriptor after writing into it.                      |
 //+=============================================================================================================+
-//| PRECONDITIONS                                                                                               |
+//| FOREWARNING                                                                                                 |
 //+=============================================================================================================+
-//| * Slice.Ptr must be an (optionally) non-empty and (optionally) NUL terminated string and Slice.Len must     |
-//|   be the exact length of that string, excluding the terminating NUL byte.                                   |
-//| * Slice.Len must be < SSIZE_MAX.                                                                            |
-//| * File must refer to a file / stream already opened for writing.                                            |
+//| * Len must be < SSIZE_MAX.                                                                                  |
+//| * File must refer to a file descriptor already opened for writing.                                          |
+//| * The file cursor is not positioned at the start of File before writing into it.                            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return 0 on success, and if an error is detected, this function will return a negative   |
-//| number that corresponds to the detected error.                                                              |
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error.                                                                          |
 //+=============================================================================================================+
-int BifrostWriteEscaped(struct BifrostSlice Slice, int File, int Flag) {
-	int RetVal = 0;
+static int BifrostWrite__(const char *Ptr, size_t Len, int File, int Flag) {
+	while (Len != 0) {
+		errno = 0;
+		ssize_t WriteLen = write(File, Ptr, BIFROST_CAST__(Len));
 
-	if (Slice.Len == 0) {
+		if (errno != 0 && errno != EINTR) {
+			return -errno;
+		}
+
+		if (WriteLen > 0) {
+			Ptr += (size_t)WriteLen;
+			Len -= (size_t)WriteLen;
+		}
+	}
+
+	return ((Flag & BIFROST_IO_SYNCDATA) == BIFROST_IO_SYNCDATA) ? BifrostFsync__(File) : 0;
+}
+
+//+=============================================================================================================+
+//| Writes the contents of Ptr into the specified File until Len bytes have been written or an error that is    |
+//| not EINTR is detected, while escaping every control character encountered.                                  |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| * Ptr is the string containing the data to write into the file.                                             |
+//| * Len is the amount of data to write from Ptr.                                                              |
+//| * File is the file descriptor of the file to write into.                                                    |
+//| * Flag                                                                                                      |
+//|   BIFROST_IO_SYNCDATA                                                                                       |
+//|   Perform an explicit fsync(2) on the specified file descriptor after writing into it.                      |
+//+=============================================================================================================+
+//| FOREWARNING                                                                                                 |
+//+=============================================================================================================+
+//| * Len must be < SSIZE_MAX.                                                                                  |
+//| * File must refer to a file descriptor already opened for writing.                                          |
+//| * The file cursor is not positioned at the start of File before writing into it.                            |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error.                                                                          |
+//+=============================================================================================================+
+static int BifrostWriteEscaped__(const char *Ptr, size_t Len, int File, int Flag) {
+	int Error = 0;
+
+	if (Len == 0) {
 		goto ExitFunction;
 	}
 
-	struct BifrostSliceMut Escape = { .Ptr = (char[5]) { '\\', '\0', '\0', '\0', '\0' }, .Len = 0 };
+	struct BifrostSlice Escape = { .Ptr = (char[5]) { '\\', '\0', '\0', '\0', '\0' }, .Len = 0 };
 	struct BifrostSlice Printable = { 0 };
 
-	for (size_t Cursor = 0; Cursor < Slice.Len + 1; Cursor += 1) {
-		if (Cursor != Slice.Len && Slice.Ptr[Cursor] >= 32 && Slice.Ptr[Cursor] <= 126) {
+	for (size_t Cursor = 0; Cursor < Len + 1; Cursor += 1) {
+		if (Cursor != Len && Ptr[Cursor] >= 32 && Ptr[Cursor] <= 126) {
 			Printable.Len += 1;
 			continue;
 		}
 
-		Printable.Ptr = &Slice.Ptr[Cursor - Printable.Len];
+		Printable.Ptr = (char *)&Ptr[Cursor - Printable.Len];
 
-		if (Cursor == Slice.Len) {
+		if (Cursor == Len) {
 			if (Printable.Len != 0) {
-				RetVal = BifrostWrite(Printable, File, 0);
+				Error = BifrostWrite__(Printable.Ptr, Printable.Len, File, 0);
 			}
 
 			goto ExitFunction;
 		}
 
-		unsigned char Char = (unsigned char)Slice.Ptr[Cursor];
+		unsigned char Char = (unsigned char)Ptr[Cursor];
 
 		switch (Char) {
 			case '\0':
@@ -379,24 +383,94 @@ int BifrostWriteEscaped(struct BifrostSlice Slice, int File, int Flag) {
 
 			default:
 				Escape.Ptr[1] = 'x';
-				Escape.Ptr[2] = BIFROST_HEXDIGITS[(Char >> 4) & 15];
-				Escape.Ptr[3] = BIFROST_HEXDIGITS[Char & 15];
+				Escape.Ptr[2] = BIFROST_HEXDIGITS__[(Char >> 4) & 15];
+				Escape.Ptr[3] = BIFROST_HEXDIGITS__[Char & 15];
 				Escape.Ptr[4] = '\0';
 				Escape.Len = 4;
 				break;
 		}
 
-		if ((RetVal = BifrostWrite(Printable, File, 0)) < 0) {
-			return RetVal;
-		}
-
-		if ((RetVal = BifrostWrite((struct BifrostSlice) { Escape.Ptr, Escape.Len }, File, 0)) < 0) {
-			return RetVal;
+		if ((Error = BifrostWrite__(Printable.Ptr, Printable.Len, File, 0)) < 0 || (Error = BifrostWrite__(Escape.Ptr, Escape.Len, File, 0)) < 0) {
+			goto ExitFunction;
 		}
 
 		Printable.Len = 0;
 	}
 
 	ExitFunction:
-		return (RetVal == 0 && (Flag & BIFROST_IO_SYNCDATA) == BIFROST_IO_SYNCDATA) ? BifrostFsync__(File) : RetVal;
+		return (Error == 0 && (Flag & BIFROST_IO_SYNCDATA) == BIFROST_IO_SYNCDATA) ? BifrostFsync__(File) : Error;
+}
+
+//+=============================================================================================================+
+//| Writes the contents of Ptr into the specified File until Len bytes have been written or an error that is    |
+//| not EINTR is detected.                                                                                      |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| * Ptr is the string containing the data to write into the file.                                             |
+//| * Len is the amount of data to write from Ptr.                                                              |
+//| * File is the FILE stream to write into.                                                                    |
+//| * Flag                                                                                                      |
+//|   BIFROST_IO_NOBUFFER                                                                                       |
+//|   Perform an explicit fflush(3) and setvbuf(3) with _IONBF on the specified FILE before writing into it.    |
+//|                                                                                                             |
+//|   BIFROST_IO_FLUSHBUF                                                                                       |
+//|   Perform an explicit fflush(3) on the specified FILE after writing into it.                                |
+//|                                                                                                             |
+//|   BIFROST_IO_DBGPRINT                                                                                       |
+//|   Escape every control character encountered while writing into the specified FILE.                         |
+//+=============================================================================================================+
+//| FOREWARNING                                                                                                 |
+//+=============================================================================================================+
+//| * File must be passed in as a non-NULL pointer.                                                             |
+//| * Len must be < SSIZE_MAX.                                                                                  |
+//| * File must refer to a FILE already opened for writing.                                                     |
+//| * The file cursor is not positioned at the start of File before writing into it.                            |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error.                                                                          |
+//+=============================================================================================================+
+int BifrostFwrite(const char *Ptr, size_t Len, FILE *File, int Flag) {
+	if (File == NULL || (Ptr == NULL && Len != 0)) {
+		return -EINVAL;
+	}
+
+	return ((Flag & BIFROST_IO_DBGPRINT) == BIFROST_IO_DBGPRINT) ? BifrostFwriteEscaped__(Ptr, Len, File, Flag) : BifrostFwrite__(Ptr, Len, File, Flag);
+}
+
+//+=============================================================================================================+
+//| Writes the contents of Ptr into the specified File until Len bytes have been written or an error that is    |
+//| not EINTR is detected.                                                                                      |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| * Ptr is the string containing the data to write into the file.                                             |
+//| * Len is the amount of data to write from Ptr.                                                              |
+//| * File is the file descriptor of the file to write into.                                                    |
+//| * Flag                                                                                                      |
+//|   BIFROST_IO_SYNCDATA                                                                                       |
+//|   Perform an explicit fsync(2) on the specified file descriptor after writing into it.                      |
+//|                                                                                                             |
+//|   BIFROST_IO_DBGPRINT                                                                                       |
+//|   Escape every control character encountered while writing into the specified File.                         |
+//+=============================================================================================================+
+//| FOREWARNING                                                                                                 |
+//+=============================================================================================================+
+//| * Len must be < SSIZE_MAX.                                                                                  |
+//| * File must refer to a file descriptor already opened for writing.                                          |
+//| * The file cursor is not positioned at the start of File before writing into it.                            |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error.                                                                          |
+//+=============================================================================================================+
+int BifrostWrite(const char *Ptr, size_t Len, int File, int Flag) {
+	if (File < 0 || (Ptr == NULL && Len != 0)) {
+		return -EINVAL;
+	}
+
+	return ((Flag & BIFROST_IO_DBGPRINT) == BIFROST_IO_DBGPRINT) ? BifrostWriteEscaped__(Ptr, Len, File, Flag) : BifrostWrite__(Ptr, Len, File, Flag);
 }

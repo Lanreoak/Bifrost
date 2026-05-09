@@ -1,0 +1,261 @@
+//+=============================================================================================================+
+//| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
+//+=============================================================================================================+
+//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//+=============================================================================================================+
+//| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
+//| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
+//| or (at your option) any later version.                                                                      |
+//|                                                                                                             |
+//| This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even      |
+//| the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public     |
+//| License for more details.                                                                                   |
+//|                                                                                                             |
+//| You should have received a copy of the GNU General Public License along with this program. If not, see      |
+//| <https://www.gnu.org/licenses/>.                                                                            |
+//+=============================================================================================================+
+
+#include <Bifrost.h>
+#include <stdlib.h>
+#include <string.h>
+
+static void RunTest__(struct BifrostHeap *Heap) {
+	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+		"+===============================================================================================================+\n"
+		"| Running BifrostProc() tests.                                                                                  |\n"
+		"+===============================================================================================================+\n"
+	);
+
+	#if defined(_WIN32)
+		//+=============================================================================================+
+		//| where Does\Not\Exist.                                                                       |
+		//+=============================================================================================+
+		{
+			int StdInp = -1;
+			int StdErr = -1;
+			int StdOut = -1;
+
+			char *Argv[] = { "where", "Does\\Not\\Exist", NULL };
+			int ExpRet = 1;
+
+			intptr_t Pid = BifrostProcInit(Argv, &StdInp, &StdErr, &StdOut);
+
+			if (Pid < 0) {
+				(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+					"[-] TEST FAILED: '%s'\n"
+					"\t+=======================================================================================================+\n"
+					"\t| Child process failed to spawn.                                                                        |\n"
+					"\t+=======================================================================================================+\n"
+					"\tError code: '%d', Description: '%s'\n", Argv[0], (int)-Pid, strerror((int)-Pid)
+				);
+				abort();
+			}
+
+			(void)close(StdInp);
+			(void)close(StdErr);
+			(void)close(StdOut);
+
+			int Error = BifrostProcWait(Pid);
+
+			if (Error < 0) {
+				(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+					"[-] TEST FAILED: '%s'\n"
+					"\t+=======================================================================================================+\n"
+					"\t| Failed to wait for child process.                                                                     |\n"
+					"\t+=======================================================================================================+\n"
+					"\tError code: '%d', Description: '%s'\n", Argv[0], -Error, strerror(-Error)
+				);
+				abort();
+			}
+
+			if (Error != ExpRet) {
+				(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+					"[-] TEST FAILED: '%s'\n"
+					"\t+=======================================================================================================+\n"
+					"\t| Expected exit code.                                                                                   |\n"
+					"\t+=======================================================================================================+\n"
+					"\t%d\n"
+					"\t+=======================================================================================================+\n"
+					"\t| Actual exit code.                                                                                     |\n"
+					"\t+=======================================================================================================+\n"
+					"\t%d\n", Argv[0], ExpRet, Error
+				);
+				abort();
+			}
+
+			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Argv[0]);
+		}
+
+		//+=============================================================================================+
+		//| where cmd.exe.                                                                              |
+		//+=============================================================================================+
+		BifrostTestBin(
+			Heap,
+			(char *[]) { "where", "cmd.exe", NULL },
+			"",
+			"",
+			"C:\\windows\\system32\\cmd.exe\r\n",
+			0
+		);
+
+		//+=============================================================================================+
+		//| where Does\Not\Exist.                                                                       |
+		//+=============================================================================================+
+		BifrostTestBin(
+			Heap,
+			(char *[]) { "where", "Does\\Not\\Exist", NULL },
+			"",
+			"File not found\r\n",
+			"",
+			1
+		);
+	#else
+		//+=============================================================================================+
+		//| rm -i /bin/rm.                                                                              |
+		//+=============================================================================================+
+		{
+			int StdInp = -1;
+			int StdErr = -1;
+			int StdOut = -1;
+
+			char *Argv[] = { "/bin/rm", "-i", "/bin/rm", NULL };
+			int ExpRet = 1;
+
+			intptr_t Pid = BifrostProcInit(Argv, &StdInp, &StdErr, &StdOut);
+
+			if (Pid < 0) {
+				(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+					"[-] TEST FAILED: '%s'\n"
+					"\t+=======================================================================================================+\n"
+					"\t| Child process failed to spawn.                                                                        |\n"
+					"\t+=======================================================================================================+\n"
+					"\tError code: '%d', Description: '%s'\n", Argv[0], (int)-Pid, strerror((int)-Pid)
+				);
+				abort();
+			}
+
+			(void)close(StdInp);
+			(void)close(StdErr);
+			(void)close(StdOut);
+
+			int Error = BifrostProcWait(Pid);
+
+			if (Error < 0) {
+				(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+					"[-] TEST FAILED: '%s'\n"
+					"\t+=======================================================================================================+\n"
+					"\t| Failed to wait for child process.                                                                     |\n"
+					"\t+=======================================================================================================+\n"
+					"\tError code: '%d', Description: '%s'\n", Argv[0], -Error, strerror(-Error)
+				);
+				abort();
+			}
+
+			if (Error != ExpRet) {
+				(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+					"[-] TEST FAILED: '%s'\n"
+					"\t+=======================================================================================================+\n"
+					"\t| Expected exit code.                                                                                   |\n"
+					"\t+=======================================================================================================+\n"
+					"\t%d\n"
+					"\t+=======================================================================================================+\n"
+					"\t| Actual exit code.                                                                                     |\n"
+					"\t+=======================================================================================================+\n"
+					"\t%d\n", Argv[0], ExpRet, Error
+				);
+				abort();
+			}
+
+			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Argv[0]);
+		}
+
+		//+=============================================================================================+
+		//| ls /bin/cat.                                                                                |
+		//+=============================================================================================+
+		BifrostTestBin(
+			Heap,
+			(char *[]) { "/bin/ls", "/bin/cat", NULL },
+			"",
+			"",
+			"/bin/cat\n",
+			0
+		);
+
+		//+=============================================================================================+
+		//| rm -i /bin/rm.                                                                              |
+		//+=============================================================================================+
+		BifrostTestBin(
+			Heap,
+			(char *[]) { "/bin/rm", "-i", "/bin/rm", NULL },
+			"n",
+			"/bin/rm: remove write-protected regular file '/bin/rm'? ",
+			"",
+			0
+		);
+
+		//+=============================================================================================+
+		//| rm -i /bin/rm.                                                                              |
+		//+=============================================================================================+
+		BifrostTestBin(
+			Heap,
+			(char *[]) { "/bin/rm", "-i", "/bin/rm", NULL },
+			"",
+			"/bin/rm: remove write-protected regular file '/bin/rm'? ",
+			"",
+			0);
+
+		//+=============================================================================================+
+		//| rm -i /bin/rm.                                                                              |
+		//+=============================================================================================+
+		BifrostTestBin(
+			Heap,
+			(char *[]) { "/bin/rm", "-i", "/bin/rm", NULL },
+			"y",
+			"/bin/rm: remove write-protected regular file '/bin/rm'? /bin/rm: cannot remove '/bin/rm': Permission denied\n",
+			"",
+			1
+		);
+
+		//+=============================================================================================+
+		//| rm /does/not/exist.                                                                         |
+		//+=============================================================================================+
+		BifrostTestBin(
+			Heap,
+			(char *[]) { "/bin/rm", "/does/not/exist", NULL },
+			"",
+			"/bin/rm: cannot remove '/does/not/exist': No such file or directory\n",
+			"",
+			1
+		);
+
+		//+=============================================================================================+
+		//| /bin/rm -i\xFF.                                                                             |
+		//+=============================================================================================+
+		BifrostTestBin(
+			Heap,
+			(char *[]) { "/bin/rm", "-i\xFF", NULL },
+			"n",
+			"/bin/rm: invalid option -- '\xFF'\n" "Try '/bin/rm --help' for more information.\n",
+			"",
+			1
+		);
+
+		//+=============================================================================================+
+		//| cat /root/.bashrc.                                                                          |
+		//+=============================================================================================+
+		BifrostTestBin(
+			Heap,
+			(char *[]) { "/bin/cat", "/root/.bashrc", NULL },
+			"",
+			"/bin/cat: /root/.bashrc: Permission denied\n",
+			"",
+			1
+		);
+	#endif
+}
+
+int main(void) {
+	struct BifrostHeap Heap = { 0 };
+		RunTest__(&Heap);
+	return BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED);
+}

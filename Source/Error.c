@@ -23,8 +23,10 @@
 	#include <windows.h>
 #endif
 
+#if defined(_WIN32)
+
 //+=============================================================================================================+
-//| Maps the provided Windows error code to the equivalent errno value.                                         |
+//| Maps the specified Windows error code to the equivalent errno value.                                        |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
@@ -32,20 +34,8 @@
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return an errno value.                                                                   |
+//| This function will return the translated errno value.                                                       |
 //+=============================================================================================================+
-#if !defined(_WIN32)
-
-int BifrostMapError(unsigned int ErrNum) {
-	(void)ErrNum;
-	return EINVAL;
-}
-
-//+=============================================================================================================+
-//| #if defined(_WIN32).                                                                                        |
-//+=============================================================================================================+
-#else
-
 int BifrostMapError(unsigned int ErrNum) {
 	switch (ErrNum) {
 		case 0:
@@ -56,6 +46,7 @@ int BifrostMapError(unsigned int ErrNum) {
 
 		case ERROR_ACCESS_DENIED:
 		case ERROR_CURRENT_DIRECTORY:
+		case ERROR_ELEVATION_REQUIRED:
 		case ERROR_INVALID_ACCESS:
 		case ERROR_LOCK_FAILED:
 		case ERROR_LOCK_VIOLATION:
@@ -148,11 +139,11 @@ int BifrostMapError(unsigned int ErrNum) {
 		case ERROR_BAD_FORMAT:
 			return ENOEXEC;
 
-		case ERROR_OUT_OF_STRUCTURES:
 		case ERROR_ARENA_TRASHED:
+		case ERROR_INSUFFICIENT_BUFFER:
 		case ERROR_INVALID_BLOCK:
 		case ERROR_NOT_ENOUGH_MEMORY:
-		case ERROR_INSUFFICIENT_BUFFER:
+		case ERROR_OUT_OF_STRUCTURES:
 			return ENOMEM;
 
 		case ERROR_CANNOT_MAKE:
@@ -197,6 +188,27 @@ int BifrostMapError(unsigned int ErrNum) {
 		default:
 			return EINVAL;
 	}
+}
+
+//+=============================================================================================================+
+//| #if !defined(_WIN32).                                                                                       |
+//+=============================================================================================================+
+#else
+
+//+=============================================================================================================+
+//| Maps the specified Windows error code to the equivalent errno value.                                        |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| * ErrNum is the error code to translate.                                                                    |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return the translated errno value.                                                       |
+//+=============================================================================================================+
+int BifrostMapError(unsigned int ErrNum) {
+	(void)ErrNum;
+	return EINVAL;
 }
 
 //+=============================================================================================================+

@@ -18,45 +18,48 @@
 #include <Bifrost.h>
 #include <ctype.h>
 #include <errno.h>
+#include <inttypes.h>
 
 //+=============================================================================================================+
-//| Parses and converts the provided string into an (un)signed integer within the specified range. Note that    |
-//| unlike the strto family of functions, this function will error when provided with a string that starts or   |
-//| ends with whitespace.                                                                                       |
+//| Parses and converts Inp into an (un)signed integer within the specified range.                              |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * InpPtr is the string containing the digits to parse.                                                      |
-//| * OutPtr is a pointer to the integer to store the parsed digits into.                                       |
-//| * TypeMin is the minimum valid value that the intended integer type in OutPtr can / should contain.         |
-//| * TypeMax is the maximum valid value that the intended integer type in OutPtr can / should contain.         |
-//| * Base is the base / radix to parse the contained digits in.                                                |
+//| * Inp is the string containing the digits to parse.                                                         |
+//| * Out is the integer to store the parsed digits into.                                                       |
+//| * Min is the minimum valid value that *Out can contain.                                                     |
+//| * Max is the maximum valid value that *Out can contain.                                                     |
+//| * Base is the base / radix to parse the Inp digits in.                                                      |
 //+=============================================================================================================+
-//| PRECONDITIONS                                                                                               |
+//| FOREWARNING                                                                                                 |
 //+=============================================================================================================+
-//| * InpPtr must be a non-NULL pointer to a non-empty, NUL terminated string.                                  |
-//| * OutPtr must be a non-NULL pointer to an integer of type intmax_t or uintmax_t.                            |
-//| * TypeMin must be < TypeMax.                                                                                |
-//| * Per the requirements of the strto family of functions, Base must either be a value between 2 and 36       |
-//|   inclusive, or the special value 0.                                                                        |
+//| * Inp, Out must be passed in as non-NULL pointers.                                                          |
+//| * Inp must be a non-empty, NUL terminated string without leading or trailing whitespaces.                   |
+//| * *Out must be an integer of type intmax_t or uintmax_t.                                                    |
+//| * Min must be < Max.                                                                                        |
+//| * Base must be a value between 2 and 36 inclusive.                                                          |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return 0 on success, and if an error is detected, this function will return a negative   |
-//| number that corresponds to the detected error.                                                              |
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error.                                                                          |
 //+=============================================================================================================+
-int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_t TypeMax, int Base) {
-	if (isspace((unsigned char)InpPtr[0]) != 0 || (Base != 0 && Base < 2) || Base > 36) {
+int BifrostParseInt(const char *Inp, void *Out, intmax_t Min, uintmax_t Max, int Base) {
+	if (Inp == NULL || Inp[0] == '\0' || isspace((unsigned char)Inp[0]) != 0 || Out == NULL || Base < 2 || Base > 36) {
 		return -EINVAL;
 	}
 
-	union PtrType { uintmax_t *U; intmax_t *I; } PtrType = { OutPtr };
+	union PtrType { uintmax_t *U; intmax_t *I; } PtrType = { Out };
 
 	errno = 0;
 	char *TmpStr = NULL;
 
-	if (TypeMin < 0) {
-		*PtrType.I = strtoimax(InpPtr, &TmpStr, Base);
+	if (Min < 0) {
+		if (Min >= (intmax_t)Max) {
+			return -EINVAL;
+		}
+
+		*PtrType.I = strtoimax(Inp, &TmpStr, Base);
 
 		if (errno != 0) {
 			return -errno;
@@ -66,12 +69,16 @@ int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_
 			return -EINVAL;
 		}
 
-		if (*PtrType.I < TypeMin || *PtrType.I > (intmax_t)TypeMax) {
+		if (*PtrType.I < Min || *PtrType.I > (intmax_t)Max) {
 			return -ERANGE;
 		}
 	}
 	else {
-		*PtrType.U = strtoumax(InpPtr, &TmpStr, Base);
+		if ((uintmax_t)Min >= Max) {
+			return -EINVAL;
+		}
+
+		*PtrType.U = strtoumax(Inp, &TmpStr, Base);
 
 		if (errno != 0) {
 			return -errno;
@@ -81,7 +88,7 @@ int BifrostParseInt(const char *InpPtr, void *OutPtr, intmax_t TypeMin, uintmax_
 			return -EINVAL;
 		}
 
-		if (*PtrType.U < (uintmax_t)TypeMin || *PtrType.U > TypeMax) {
+		if (*PtrType.U < (uintmax_t)Min || *PtrType.U > Max) {
 			return -ERANGE;
 		}
 	}

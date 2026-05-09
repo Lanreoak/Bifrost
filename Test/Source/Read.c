@@ -20,126 +20,131 @@
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
-#define TEST_FILE_NAME ".gitignore"
+#define TEST_FILE__ "Test/Utils/GitIgnore"
 
 struct TestArgs {
 	size_t Len;
 	size_t Cap;
-	size_t Length;
-	int RetVal;
+	size_t Max;
+	int Flag;
 	int ResetStream;
 	int ResetLen;
-	int Flag;
+	int Error;
 };
 
-static int BifrostTestRead__(struct BifrostString *String, struct TestArgs Args, struct BifrostSlice Slice, int File) {
-	struct OldStats { size_t Len; size_t Cap; off_t Cursor; } Old = {
-		.Len = String->Len,
-		.Cap = String->Cap,
-		.Cursor = lseek(File, 0, SEEK_CUR)
-	};
-
-	if (Old.Cursor == -1) {
-		(void)fprintf(stderr, "\n[-] TEST FAILED: Failed to get file cursor position: %s\n\n", strerror(errno));
+static int TestRead__(struct BifrostHeap *Heap, int File, struct BifrostSlice Slice, struct TestArgs Args) {
+	if (Args.ResetStream == 1 && lseek(File, 0, SEEK_SET) < 0) {
+		(void)fprintf(stderr,
+			"[-] TEST FAILED: '%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Failed to reset file cursor position.                                                                 |\n"
+			"\t+=======================================================================================================+\n"
+			"\tError code: '%d', Description: '%s'\n", TEST_FILE__, errno, strerror(errno)
+		);
 		abort();
 	}
 
-	int RetVal = BifrostRead(String, Args.Length, File, Args.Flag);
+	if (Args.ResetLen == 1) {
+		Heap->Len = 0;
+	}
 
-	if (Args.RetVal != RetVal) {
-		(void)fprintf(
-			stderr,
-			"\n[-] TEST FAILED: Filename: '%s', Length: '%zu'\n"
-			"+===============================================================================================================+\n"
-			"| Expected Result.                                                                                              |\n"
-			"+===============================================================================================================+\n"
-			"ErrNum: '%03d', Description: '%s'\n"
-			"+===============================================================================================================+\n"
-			"| Actual Result.                                                                                                |\n"
-			"+===============================================================================================================+\n"
-			"ErrNum: '%03d', Description: '%s'\n\n",
-			TEST_FILE_NAME, Args.Length, -Args.RetVal, strerror(-Args.RetVal), -RetVal, strerror(-RetVal)
+	struct OldStat { size_t Len; size_t Cap; off_t Cursor; } Old = {
+		.Len = Heap->Len,
+		.Cap = Heap->Cap,
+		.Cursor = lseek(File, 0, SEEK_CUR),
+	};
+
+	if (Old.Cursor < 0) {
+		(void)fprintf(stderr,
+			"[-] TEST FAILED: '%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Failed to get file cursor position.                                                                   |\n"
+			"\t+=======================================================================================================+\n"
+			"\tError code: '%d', Description: '%s'\n", TEST_FILE__, errno, strerror(errno)
+		);
+		abort();
+	}
+
+	int Error = BifrostRead(Heap, Args.Max, File, Args.Flag);
+	size_t ReadLen = Heap->Len - Old.Len;
+
+	if (Error != Args.Error) {
+		(void)fprintf(stderr,
+			"[-] TEST FAILED: '%s', ReadLen: '%zu'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Expected Result.                                                                                      |\n"
+			"\t+=======================================================================================================+\n"
+			"\tErrNum: '%03d', Description: '%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Actual Result.                                                                                        |\n"
+			"\t+=======================================================================================================+\n"
+			"\tErrNum: '%03d', Description: '%s'\n", TEST_FILE__, ReadLen, -Args.Error, strerror(-Args.Error), -Error, strerror(-Error)
 		);
 		return -1;
 	}
 
-	if (String->Cap != Args.Cap || String->Len != Args.Len) {
-		(void)fprintf(
-			stderr,
-			"\n[-] TEST FAILED: Filename: '%s', Length: '%zu'\n"
-			"+===============================================================================================================+\n"
-			"| Expected Result.                                                                                              |\n"
-			"+===============================================================================================================+\n"
-			"Len: '%zu', Cap: '%zu'\n"
-			"+===============================================================================================================+\n"
-			"| Actual Result.                                                                                                |\n"
-			"+===============================================================================================================+\n"
-			"Len: '%zu', Cap: '%zu'\n\n",
-			TEST_FILE_NAME, Args.Length, Args.Len, Args.Cap, String->Len, String->Cap
+	if (Error < 0 && (Heap->Len != Old.Len || Heap->Cap != Old.Cap)) {
+		(void)fprintf(stderr,
+			"[-] TEST FAILED: '%s', ReadLen: '%zu'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Expected Result.                                                                                      |\n"
+			"\t+=======================================================================================================+\n"
+			"\tLen: '%zu', Cap: '%zu'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Actual Result.                                                                                        |\n"
+			"\t+=======================================================================================================+\n"
+			"\tLen: '%zu', Cap: '%zu'\n", TEST_FILE__, ReadLen, Old.Len, Old.Cap, Heap->Len, Heap->Cap
 		);
 		return -1;
 	}
 
-	if (strncmp(Slice.Ptr + (size_t)Old.Cursor, String->Ptr + Old.Len, (Args.Length == 0) ? String->Len - Old.Len : Args.Length) != 0) {
-		(void)fprintf(
-			stderr,
-			"\n[-] TEST FAILED: Filename: '%s', Length: '%zu'\n"
-			"+===============================================================================================================+\n"
-			"| Expected Result.                                                                                              |\n"
-			"+===============================================================================================================+\n"
-			"Len: '%zu', Ptr: '",
-			TEST_FILE_NAME, Args.Length, Args.Len
-		);
+	if (Error == 0) {
+		size_t ExpLen = (Args.Max == 0 || Args.Max > (Slice.Len - Old.Cursor)) ? Slice.Len - Old.Cursor : Args.Max;
+		size_t ActLen = Heap->Len - Old.Len;
 
-		Slice.Ptr += (size_t)Old.Cursor;
-		(void)BifrostFwrite(Slice, stderr, 0);
-
-		(void)fprintf(
-			stderr,
-			"'\n"
-			"+===============================================================================================================+\n"
-			"| Actual Result.                                                                                                |\n"
-			"+===============================================================================================================+\n"
-			"Len: '%zu', Ptr: '",
-			String->Len - Old.Len
-		);
-
-		Slice.Ptr = String->Ptr + Old.Len;
-		Slice.Len = String->Len - Old.Len;
-		(void)BifrostFwrite(Slice, stderr, 0);
-
-		(void)fprintf(stderr, "'\n\n");
-		return -1;
+		if (Args.Len != Heap->Len || Args.Cap != Heap->Cap || ExpLen != ActLen || memcmp(&Slice.Ptr[(size_t)Old.Cursor], &Heap->Ptr[Old.Len], ExpLen) != 0) {
+			(void)fprintf(stderr,
+				"[-] TEST FAILED: '%s', ReadLen: '%zu'\n"
+				"\t+=======================================================================================================+\n"
+				"\t| Expected Result.                                                                                      |\n"
+				"\t+=======================================================================================================+\n"
+				"\tLen: '%zu', Cap: '%zu', Ptr: '%.*s'\n"
+				"\t+=======================================================================================================+\n"
+				"\t| Actual Result.                                                                                        |\n"
+				"\t+=======================================================================================================+\n"
+				"\tLen: '%zu', Cap: '%zu', Ptr: '%.*s'\n",
+				TEST_FILE__, ReadLen, Args.Len, Args.Cap, (int)ExpLen, &Slice.Ptr[(size_t)Old.Cursor], Heap->Len, Heap->Cap, (int)ActLen, &Heap->Ptr[Old.Len]
+			);
+			return -1;
+		}
 	}
 
-	(void)fprintf(
-		stderr,
-		"[+] TEST PASSED: Filename: '%s', Length: '%zu', ReadLen: '%zu', Allocated: '%zu', Len: '%zu', Cap: '%zu'\n",
-		TEST_FILE_NAME, Args.Length, String->Len - Old.Len, String->Cap - Old.Cap, String->Len, String->Cap
-	);
-	return 0;
+	return fprintf(stderr, "[+] TEST PASSED: '%s', ReadLen: '%zu'\n", TEST_FILE__, ReadLen);
 }
 
-int main(void) {
-	(void)fprintf(
-		stderr,
-		"\n"
+static void RunTest__(struct BifrostHeap *Heap) {
+	(void)fprintf(stderr,
 		"+===============================================================================================================+\n"
 		"| Running BifrostRead() tests.                                                                                  |\n"
 		"+===============================================================================================================+\n"
 	);
-	
-	int File = open(TEST_FILE_NAME, O_RDONLY);
 
-	if (File == -1) {
-		(void)fprintf(stderr, "\n[-] TEST FAILED: Failed to open test file '%s': %s\n\n", TEST_FILE_NAME, strerror(errno));
-		return EXIT_FAILURE;
+	int File = open(TEST_FILE__, O_RDONLY);
+
+	if (File < 0) {
+		(void)fprintf(stderr,
+			"[-] TEST FAILED: '%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Failed to open test file.                                                                             |\n"
+			"\t+=======================================================================================================+\n"
+			"\tError code: '%d', Description: '%s'\n", TEST_FILE__, errno, strerror(errno)
+		);
+		abort();
 	}
 
 	struct BifrostSlice Slice = {
-		.Ptr = (const char []) {
+		.Ptr = (char[]) {
 			"#+==============================================================================================================+\n"
 			"#| Vim swapfiles.                                                                                               |\n"
 			"#+==============================================================================================================+\n"
@@ -152,146 +157,138 @@ int main(void) {
 			"Build/\n"
 			"Cake\n"
 		},
-		.Len = strlen(Slice.Ptr)
+		.Len = strlen(Slice.Ptr),
 	};
 
-	struct TestArgs Args[] = {
+	struct TestArgs TestArgs[] = {
 		{
 			.Len = 1,
-			.Cap = 2,
-			.Length = 1,
-			.RetVal = 0,
+			.Cap = BIFROST_BUFSIZE,
+			.Max = 1,
+			.Flag = 0,
 			.ResetStream = 0,
 			.ResetLen = 0,
-			.Flag = 0
+			.Error = 0,
 		},
 		{
 			.Len = 2,
-			.Cap = 3,
-			.Length = 1,
-			.RetVal = 0,
+			.Cap = BIFROST_BUFSIZE,
+			.Max = 1,
+			.Flag = 0,
 			.ResetStream = 0,
 			.ResetLen = 0,
-			.Flag = 0
+			.Error = 0,
 		},
 		{
 			.Len = 20,
-			.Cap = 21,
-			.Length = 20,
-			.RetVal = 0,
+			.Cap = BIFROST_BUFSIZE,
+			.Max = 20,
+			.Flag = BIFROST_IO_SIZEHINT,
 			.ResetStream = 0,
 			.ResetLen = 1,
-			.Flag = BIFROST_IO_SIZEHINT
+			.Error = 0,
 		},
 		{
 			.Len = 20,
-			.Cap = 21,
-			.Length = 20,
-			.RetVal = 0,
+			.Cap = BIFROST_BUFSIZE,
+			.Max = 20,
+			.Flag = BIFROST_IO_SIZEHINT,
 			.ResetStream = 0,
 			.ResetLen = 1,
-			.Flag = BIFROST_IO_SIZEHINT
+			.Error = 0,
 		},
 		{
 			.Len = 20,
-			.Cap = 21,
-			.Length = 20,
-			.RetVal = 0,
+			.Cap = BIFROST_BUFSIZE,
+			.Max = 20,
+			.Flag = 0,
 			.ResetStream = 0,
 			.ResetLen = 1,
-			.Flag = 0
+			.Error = 0,
 		},
 		{
 			.Len = 30,
-			.Cap = 31,
-			.Length = 10,
-			.RetVal = 0,
+			.Cap = BIFROST_BUFSIZE,
+			.Max = 10,
+			.Flag = 0,
 			.ResetStream = 0,
 			.ResetLen = 0,
-			.Flag = 0
+			.Error = 0,
 		},
 		{
 			.Len = 10,
-			.Cap = 31,
-			.Length = 10,
-			.RetVal = 0,
+			.Cap = BIFROST_BUFSIZE,
+			.Max = 10,
+			.Flag = BIFROST_IO_SIZEHINT,
 			.ResetStream = 1,
 			.ResetLen = 1,
-			.Flag = BIFROST_IO_SIZEHINT
+			.Error = 0,
 		},
 		{
 			.Len = Slice.Len,
-			.Cap = Slice.Len + 1,
-			.Length = 0,
-			.RetVal = 0,
+			.Cap = BIFROST_BUFSIZE,
+			.Max = 0,
+			.Flag = BIFROST_IO_SIZEHINT,
 			.ResetStream = 1,
 			.ResetLen = 1,
-			.Flag = BIFROST_IO_SIZEHINT
+			.Error = 0,
 		},
 		{
 			.Len = Slice.Len,
-			.Cap = Slice.Len + 1,
-			.Length = 0,
-			.RetVal = 0,
+			.Cap = BIFROST_BUFSIZE,
+			.Max = 0,
+			.Flag = 0,
 			.ResetStream = 0,
 			.ResetLen = 0,
-			.Flag = 0
+			.Error = 0,
 		},
 		{
 			.Len = Slice.Len,
-			.Cap = (Slice.Len * 2) + 1,
-			.Length = 0,
-			.RetVal = 0,
+			.Cap = BIFROST_BUFSIZE,
+			.Max = 0,
+			.Flag = BIFROST_IO_SIZEHINT,
 			.ResetStream = 0,
 			.ResetLen = 0,
-			.Flag = BIFROST_IO_SIZEHINT
+			.Error = 0,
 		},
 		{
 			.Len = Slice.Len * 2,
-			.Cap = (Slice.Len * 2) + 1,
-			.Length = 0,
-			.RetVal = 0,
+			.Cap = BIFROST_BUFSIZE,
+			.Max = 0,
+			.Flag = BIFROST_IO_SIZEHINT,
 			.ResetStream = 1,
 			.ResetLen = 0,
-			.Flag = BIFROST_IO_SIZEHINT
+			.Error = 0,
 		},
 		{
 			.Len = Slice.Len,
-			.Cap = (Slice.Len * 2) + 1,
-			.Length = 0,
-			.RetVal = 0,
+			.Cap = BIFROST_BUFSIZE,
+			.Max = 0,
+			.Flag = BIFROST_IO_SIZEHINT,
 			.ResetStream = 1,
 			.ResetLen = 1,
-			.Flag = BIFROST_IO_SIZEHINT
+			.Error = 0,
 		},
 		{
 			.Len = Slice.Len,
-			.Cap = (Slice.Len * 2) + 1,
-			.Length = 0,
-			.RetVal = 0,
+			.Cap = BIFROST_BUFSIZE,
+			.Max = 0,
+			.Flag = 0,
 			.ResetStream = 1,
 			.ResetLen = 1,
-			.Flag = 0
+			.Error = 0,
 		},
 	};
 
-	struct BifrostString String = { 0 };
-
-	for (size_t Index = 0; Index < BIFROST_ARRLEN(Args); Index += 1) {
-		if (Args[Index].ResetLen == 1) {
-			String.Len = 0;
-		}
-
-		if (Args[Index].ResetStream == 1 && lseek(File, 0, SEEK_SET) == -1) {
-			(void)fprintf(stderr, "\n[-] TEST FAILED: Failed to reset '%s' file cursor: %s\n\n", TEST_FILE_NAME, strerror(errno));
-			return EXIT_FAILURE;
-		}
-
-		(void)BifrostTestRead__(&String, Args[Index], Slice, File);
+	for (size_t Index = 0; Index < BIFROST_ARRLEN(TestArgs); Index += 1) {
+		(void)TestRead__(Heap, File, Slice, TestArgs[Index]);
 	}
 
 	(void)close(File);
-	BifrostFree(String.Ptr, String.Cap, sizeof(*String.Ptr), BIFROST_MEM_ERASE);
+}
 
-	return EXIT_SUCCESS;
+int main(void) {
+	struct BifrostHeap Heap = { 0 };
+		RunTest__(&Heap);
+	return BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED);
 }
