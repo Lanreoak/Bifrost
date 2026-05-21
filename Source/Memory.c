@@ -145,21 +145,14 @@ int BifrostMemAlloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int F
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| This function has no return value.                                                                          |
 //+=============================================================================================================+
-int BifrostMemFree(void *Ptr, size_t Cap, size_t Offset, int Flag) {
-	if (Offset == 0 || Offset >= PTRDIFF_MAX || Cap >= PTRDIFF_MAX / Offset) {
-		return -EINVAL;
-	}
-
+void BifrostMemFree(void *Ptr, size_t Cap, size_t Offset, int Flag) {
 	if (Ptr != NULL) {
-		if ((Flag & BIFROST_MEM_ZEROED) == BIFROST_MEM_ZEROED && Cap != 0) {
+		if ((Flag & BIFROST_MEM_ZEROED) == BIFROST_MEM_ZEROED) {
 			BifrostZeroMemory__(Ptr, Cap * Offset);
 		}
 
 		free(Ptr);
 	}
-
-	return 0;
 }

@@ -467,14 +467,13 @@ int BifrostMemAlloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int F
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| This function has no return value.                                                                          |
 //+=============================================================================================================+
 //| IMPLEMENTATION                                                                                              |
 //+=============================================================================================================+
 //| Refer to ../Source/Memory.c.                                                                                |
 //+=============================================================================================================+
-int BifrostMemFree(void *Ptr, size_t Cap, size_t Offset, int Flag);
+void BifrostMemFree(void *Ptr, size_t Cap, size_t Offset, int Flag);
 
 //+=============================================================================================================+
 //| Normalizes a filepath, eliminating parent directory components (..), current directory components (.),      |
