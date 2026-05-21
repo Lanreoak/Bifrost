@@ -50,8 +50,8 @@ static int BifrostHeapFmt__(struct BifrostHeap *Heap, const char *Fmt, va_list A
 		return -ERANGE;
 	}
 
-	int Error = 0;
 	size_t New = BIFROST_MAX((size_t)Len + Heap->Len + 1, BIFROST_BUFSIZE);
+	int Error = 0;
 
 	if (New > Heap->Cap) {
 		if ((Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, BIFROST_MAX(New, Heap->Cap * 2), BIFROST_MEM_RALLOC)) < 0) {
@@ -133,8 +133,7 @@ int BifrostHeapFwrite(struct BifrostHeap *Heap, FILE *File, int Flag, const char
 	}
 
 	va_list Args; va_start(Args, Fmt);
-		Heap->Len = 0;
-		int Error = BifrostHeapFmt__(Heap, Fmt, Args);
+		int Error = BifrostHeapFmt__((Heap->Len = 0, Heap), Fmt, Args);
 	va_end(Args);
 
 	return (Error < 0) ? Error : BifrostFwrite(Heap->Ptr, Heap->Len, File, Flag);
@@ -175,8 +174,7 @@ int BifrostHeapWrite(struct BifrostHeap *Heap, int File, int Flag, const char *F
 	}
 
 	va_list Args; va_start(Args, Fmt);
-		Heap->Len = 0;
-		int Error = BifrostHeapFmt__(Heap, Fmt, Args);
+		int Error = BifrostHeapFmt__((Heap->Len = 0, Heap), Fmt, Args);
 	va_end(Args);
 
 	return (Error < 0) ? Error : BifrostWrite(Heap->Ptr, Heap->Len, File, Flag);
