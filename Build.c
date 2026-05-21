@@ -50,14 +50,15 @@
 #define STATIC_LIB BUILD_DIR "/libBifrost.a"
 
 //+=============================================================================================================+
-//| The default compiler.                                                                                       |
+//| Compiler.                                                                                                   |
 //+=============================================================================================================+
 #define COMPILER "/usr/bin/gcc"
 // #define COMPILER "/usr/bin/clang", "-fsanitize=memory,undefined"
 // #define COMPILER "/usr/bin/x86_64-w64-mingw32-gcc", "-static"
+// #define COMPILER "/usr/local/bin/aarch64-linux-android/aarch64-linux-android35-clang"
 
 //+=============================================================================================================+
-//| The default archive.                                                                                        |
+//| Archive.                                                                                                    |
 //+=============================================================================================================+
 #define ARCHIVE "/usr/bin/ar"
 
@@ -65,6 +66,7 @@
 //| Compiler flags.                                                                                             |
 //+=============================================================================================================+
 #define FLAGS													\
+	"-ggdb",												\
 	"-O3",													\
 	"-std=c99",												\
 	"-Wall",												\
@@ -263,26 +265,28 @@ static struct SrcBin TestFiles[] = {
 };
 
 static int ArrayAppend__(struct Array *Array, ...) {
-	size_t New = Array->Len + 1;
 	int Error = 0;
 
 	va_list Args; va_start(Args, Array);
+		size_t New = Array->Len + 1;
+
 		while (va_arg(Args, char *) != NULL) {
 			New += 1;
 		}
+
+		if ((New = BIFROST_MAX(New, BIFROST_BUFSIZE)) > Array->Cap) {
+			Error = BifrostMemAlloc((void **)&Array->Ptr, &Array->Cap, sizeof(char *), BIFROST_MAX(New, Array->Cap * 2), BIFROST_MEM_RALLOC);
+		}
 	va_end(Args);
 
-	if ((New = BIFROST_MAX(New, BIFROST_BUFSIZE)) > Array->Cap) {
-		if ((Error = BifrostMemAlloc((void **)&Array->Ptr, &Array->Cap, sizeof(char *), BIFROST_MAX(New, Array->Cap * 2), BIFROST_MEM_RALLOC)) < 0) {
-			return Error;
-		}
+	if (Error == 0) {
+		va_start(Args, Array);
+			while ((Array->Ptr[Array->Len] = va_arg(Args, char *)) != NULL) {
+				Array->Len += 1;
+			}
+		va_end(Args);
 	}
 
-	va_start(Args, Array);
-		while ((Array->Ptr[Array->Len] = va_arg(Args, char *)) != NULL) {
-			Array->Len += 1;
-		}
-	va_end(Args);
 	return Error;
 }
 
@@ -322,7 +326,7 @@ static int BuildStaticLib__(struct BifrostHeap *Heap, struct Array *Array) {
 	intptr_t Procs[BIFROST_ARRLEN(Library)] = { 0 };
 	intptr_t Error = 0;
 
-	for (size_t Index = 0, Len = BIFROST_ARRLEN(Library); Index < Len; Index += 1) {
+	for (size_t Index = 0, FileCount = BIFROST_ARRLEN(Library); Index < FileCount; Index += 1) {
 		Error = ArrayAppend__((Array->Len = 0, Array), COMPILER, FLAGS, "-c", Library[Index].Src, "-o", Library[Index].Bin, (char *)NULL);
 
 		if (Error < 0 || (Error = RunProcess__(Heap, Array)) < 0) {
@@ -333,19 +337,14 @@ static int BuildStaticLib__(struct BifrostHeap *Heap, struct Array *Array) {
 		Procs[Index] = Error;
 	}
 
-	for (size_t Index = 0, Len = BIFROST_ARRLEN(Library); Index < Len; Index += 1) {
+	for (size_t Index = 0, FileCount = BIFROST_ARRLEN(Library); Index < FileCount; Index += 1) {
 		if ((Error = EndProcess__(Heap, Procs[Index])) != 0) {
 			return Error;
 		}
 	}
 
-	for (size_t Index = 0, Len = BIFROST_ARRLEN(Library); Index < Len; Index += 1) {
-		if (Index == 0) {
-			Error = ArrayAppend__((Array->Len = 0, Array), ARCHIVE, "rcs", STATIC_LIB, Library[Index].Bin, (char *)NULL);
-		}
-		else {
-			Error = ArrayAppend__(Array, Library[Index].Bin, (char *)NULL);
-		}
+	for (size_t Index = 0, FileCount = BIFROST_ARRLEN(Library); Index < FileCount; Index += 1) {
+		Error = (Index == 0) ? ArrayAppend__((Array->Len = 0, Array), ARCHIVE, "rcs", STATIC_LIB, Library[Index].Bin, (char *)NULL) : ArrayAppend__(Array, Library[Index].Bin, (char *)NULL);
 
 		if (Error < 0) {
 			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to build ar arguments: %s\n", PROGRAM, strerror((int)-Error));
@@ -361,10 +360,10 @@ static int BuildStaticLib__(struct BifrostHeap *Heap, struct Array *Array) {
 	return EndProcess__(Heap, Error);
 }
 
-static int BuildBin__(struct BifrostHeap *Heap, struct Array *Array, intptr_t Procs[], struct SrcBin Files[], size_t Len) {
+static int BuildBin__(struct BifrostHeap *Heap, struct Array *Array, intptr_t Procs[], struct SrcBin Files[], size_t FileCount) {
 	intptr_t Error = 0;
 
-	for (size_t Index = 0; Index < Len; Index += 1) {
+	for (size_t Index = 0; Index < FileCount; Index += 1) {
 		Error = ArrayAppend__((Array->Len = 0, Array), COMPILER, FLAGS, Files[Index].Src, "-o", Files[Index].Bin, STATIC_LIB, (char *)NULL);
 
 		if (Error < 0 || (Error = RunProcess__(Heap, Array)) < 0) {
@@ -375,7 +374,7 @@ static int BuildBin__(struct BifrostHeap *Heap, struct Array *Array, intptr_t Pr
 		Procs[Index] = Error;
 	}
 
-	for (size_t Index = 0; Index < Len; Index += 1) {
+	for (size_t Index = 0; Index < FileCount; Index += 1) {
 		if ((Error = EndProcess__(Heap, Procs[Index])) != 0) {
 			return Error;
 		}
@@ -384,7 +383,30 @@ static int BuildBin__(struct BifrostHeap *Heap, struct Array *Array, intptr_t Pr
 	return Error;
 }
 
-static int BuildMain__(struct BifrostHeap *Heap, struct Array *Array, int Argc, char *Argv[]) {
+static int Build__(struct BifrostHeap *Heap, struct Array *Array, struct UserOpt UserOpt) {
+	int Error = 0;
+
+	if (((Error = BifrostRemove(Heap, BUILD_DIR, BIFROST_PATH_REMOVEALL)) < 0 && Error != -ENOENT) || (Error = BifrostCreateDir(Heap, BUILD_DIR, 0755, BIFROST_PATH_CREATEALL)) < 0) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to create build directory '%s': %s\n", PROGRAM, BUILD_DIR, strerror(-Error));
+		return EXIT_FAILURE;
+	}
+
+	if ((Error = BuildStaticLib__(Heap, Array)) != 0) {
+		return Error;
+	}
+
+	if (UserOpt.BuildTest == 1) {
+		intptr_t Procs[BIFROST_ARRLEN(TestFiles)] = { 0 };
+
+		if ((Error = BuildBin__(Heap, Array, Procs, TestFiles, BIFROST_ARRLEN(TestFiles))) != 0) {
+			return Error;
+		}
+	}
+
+	return EXIT_SUCCESS;
+}
+
+static int BuildMain__(struct BifrostHeap *Heap, int Argc, char *Argv[]) {
 	struct ApolloOpt OptList[] = {
 		{
 			.LngOpt = "--help",
@@ -460,30 +482,15 @@ static int BuildMain__(struct BifrostHeap *Heap, struct Array *Array, int Argc, 
 		return EXIT_FAILURE;
 	}
 
-	if (((Error = BifrostRemove(Heap, BUILD_DIR, BIFROST_PATH_REMOVEALL)) < 0 && Error != -ENOENT) || (Error = BifrostCreateDir(Heap, BUILD_DIR, 0755, BIFROST_PATH_CREATEALL)) < 0) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to create build directory '%s': %s\n", PROGRAM, BUILD_DIR, strerror(-Error));
-		return EXIT_FAILURE;
-	}
-
-	if ((Error = BuildStaticLib__(Heap, Array)) != 0) {
-		return Error;
-	}
-
-	if (UserOpt.BuildTest == 1) {
-		intptr_t Procs[BIFROST_ARRLEN(TestFiles)] = { 0 };
-
-		if ((Error = BuildBin__(Heap, Array, Procs, TestFiles, BIFROST_ARRLEN(TestFiles))) != 0) {
-			return Error;
-		}
-	}
-
-	return EXIT_SUCCESS;
+	struct Array Array = { 0 };
+		Error = Build__(Heap, &Array, UserOpt);
+	BifrostMemFree(Array.Ptr, Array.Cap, sizeof(*Array.Ptr), 0);
+	return Error;
 }
 
 int main(int Argc, char *Argv[]) {
 	struct BifrostHeap Heap = { 0 };
-		struct Array Array = { 0 };
-			int Error = BuildMain__(&Heap, &Array, Argc, Argv);
-		(void)BifrostMemFree(Array.Ptr, Array.Cap, sizeof(char *), 0);
-	return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED) < 0) ? EXIT_FAILURE : Error;
+		int Error = BuildMain__(&Heap, Argc, Argv);
+	BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED);
+	return Error;
 }
