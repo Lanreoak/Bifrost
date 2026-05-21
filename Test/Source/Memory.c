@@ -193,11 +193,12 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		TestMemAlloc__(Heap, &Array, TestArgs[Index]);
 	}
 
-	(void)BifrostMemFree(Array.Ptr, Array.Cap, sizeof(*Array.Ptr), BIFROST_MEM_ZEROED);
+	BifrostMemFree(Array.Ptr, Array.Cap, sizeof(*Array.Ptr), BIFROST_MEM_ZEROED);
 }
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
 		RunTest__(&Heap);
-	return BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED);
+	BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED);
+	return 0;
 }
