@@ -275,7 +275,7 @@ static int ArrayAppend__(struct Array *Array, ...) {
 		}
 
 		if ((New = BIFROST_MAX(New, BIFROST_BUFSIZE)) > Array->Cap) {
-			Error = BifrostMemAlloc((void **)&Array->Ptr, &Array->Cap, sizeof(char *), BIFROST_MAX(New, Array->Cap * 2), BIFROST_MEM_RALLOC);
+			Error = BifrostMemAlloc((void **)&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), BIFROST_MAX(New, Array->Cap * 2), BIFROST_MEM_RALLOC);
 		}
 	va_end(Args);
 
@@ -484,13 +484,11 @@ static int BuildMain__(struct BifrostHeap *Heap, int Argc, char *Argv[]) {
 
 	struct Array Array = { 0 };
 		Error = Build__(Heap, &Array, UserOpt);
-	BifrostMemFree(Array.Ptr, Array.Cap, sizeof(*Array.Ptr), 0);
-	return Error;
+	return (BifrostMemFree(Array.Ptr, Array.Cap, sizeof(Array.Ptr[0]), 0), Error);
 }
 
 int main(int Argc, char *Argv[]) {
 	struct BifrostHeap Heap = { 0 };
 		int Error = BuildMain__(&Heap, Argc, Argv);
-	BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED);
-	return Error;
+	return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), Error);
 }

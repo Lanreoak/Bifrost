@@ -196,6 +196,5 @@ static void RunTest__(struct BifrostHeap *Heap) {
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
 		RunTest__(&Heap);
-	BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED);
-	return 0;
+	return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
 }

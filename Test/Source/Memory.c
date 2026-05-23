@@ -35,7 +35,7 @@ struct DynArray {
 
 static void TestMemAlloc__(struct BifrostHeap *Heap, struct DynArray *Array, struct TestArgs Args) {
 	if (Args.Free == 1) {
-		BifrostMemFree(Array->Ptr, Array->Cap, sizeof(*Array->Ptr), 0);
+		BifrostMemFree(Array->Ptr, Array->Cap, sizeof(Array->Ptr[0]), 0);
 		Array->Cap = 0; Array->Ptr = NULL;
 	}
 
@@ -44,7 +44,7 @@ static void TestMemAlloc__(struct BifrostHeap *Heap, struct DynArray *Array, str
 		.Cap = Array->Cap,
 	};
 
-	int Error = BifrostMemAlloc((void **)&Array->Ptr, &Array->Cap, sizeof(*Array->Ptr), Args.NewCap, Args.Flag);
+	int Error = BifrostMemAlloc((void **)&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), Args.NewCap, Args.Flag);
 
 	if (Error != Args.Error) {
 		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
@@ -193,12 +193,11 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		TestMemAlloc__(Heap, &Array, TestArgs[Index]);
 	}
 
-	BifrostMemFree(Array.Ptr, Array.Cap, sizeof(*Array.Ptr), BIFROST_MEM_ZEROED);
+	BifrostMemFree(Array.Ptr, Array.Cap, sizeof(Array.Ptr[0]), BIFROST_MEM_ZEROED);
 }
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
 		RunTest__(&Heap);
-	BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED);
-	return 0;
+	return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
 }
