@@ -58,9 +58,7 @@ static int TestWrite__(struct BifrostHeap *Heap, int File, struct TestArgs Args)
 		abort();
 	}
 
-	Heap->Len = 0;
-
-	if (Args.Error != Error || (Error = BifrostRead(Heap, 0, File, 0)) < 0) {
+	if (Args.Error != Error || (Error = BifrostRead((Heap->Len = 0, Heap), 0, File, 0)) < 0) {
 		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
 			"[-] TEST FAILED: '%s', WriteLen: '%zu'\n"
 			"\t+=======================================================================================================+\n"
@@ -91,7 +89,7 @@ static int TestWrite__(struct BifrostHeap *Heap, int File, struct TestArgs Args)
 		return -1;
 	}
 
-	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s', WriteLen: '%zu'\n", TEST_FILE__, Args.Inp.Len);
+	return (BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s', WriteLen: '%zu'\n", TEST_FILE__, Args.Inp.Len), 0);
 }
 
 static void RunTest__(struct BifrostHeap *Heap) {
@@ -157,7 +155,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		.Len = 319,
 	};
 
-	struct TestArgs TestArgs[] = {
+	struct TestArgs Args[] = {
 		{
 			.Inp = { .Ptr = "", .Len = 0 },
 			.Res = { .Ptr = "", .Len = 0 },
@@ -268,12 +266,11 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 	};
 
-	for (size_t Index = 0; Index < BIFROST_ARRLEN(TestArgs); Index += 1) {
-		(void)TestWrite__(Heap, File, TestArgs[Index]);
+	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
+		(void)TestWrite__(Heap, File, Args[Index]);
 	}
 
-	(void)close(File);
-	int Error = 0;
+	int Error = (close(File), 0);
 
 	if ((Error = BifrostRemove(Heap, TEST_FILE__, 0)) < 0) {
 		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
@@ -289,6 +286,5 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-		RunTest__(&Heap);
-	return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
 }

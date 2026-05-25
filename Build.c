@@ -25,19 +25,19 @@
 //+=============================================================================================================+
 //| Version guards.                                                                                             |
 //+=============================================================================================================+
-#if (APOLLO_VERSION != 20260510L)
-	#error "Only libApollo version 2026.05.10 is currently supported."
+#if (APOLLO_VERSION != 20260601L)
+	#error "Only libApollo version 2026.06.01 is currently supported."
 #endif
 
-#if (BIFROST_VERSION != 20260510L)
-	#error "Only libBifrost version 2026.05.10 is currently supported."
+#if (BIFROST_VERSION != 20260601L)
+	#error "Only libBifrost version 2026.06.01 is currently supported."
 #endif
 
 //+=============================================================================================================+
 //| Program information.                                                                                        |
 //+=============================================================================================================+
 #define PROGRAM "Cake"
-#define VERSION "2026.05.10"
+#define VERSION "2026.06.01"
 
 //+=============================================================================================================+
 //| The directory to store all the compiled objects into.                                                       |
@@ -155,7 +155,7 @@ struct SrcBin {
 //+=============================================================================================================+
 //| Source files.                                                                                               |
 //+=============================================================================================================+
-static struct SrcBin Library[] = {
+static struct SrcBin LibFiles[] = {
 	{
 		.Src = "Source/Create.c",
 		.Bin = BUILD_DIR "/Create.o"
@@ -206,6 +206,10 @@ static struct SrcBin Library[] = {
 //| Test source files.                                                                                          |
 //+=============================================================================================================+
 static struct SrcBin TestFiles[] = {
+	{
+		.Src = "Test/Source/Align.c",
+		.Bin = BUILD_DIR "/Align",
+	},
 	{
 		.Src = "Test/Source/Create.c",
 		.Bin = BUILD_DIR "/Create",
@@ -274,8 +278,8 @@ static int ArrayAppend__(struct Array *Array, ...) {
 			New += 1;
 		}
 
-		if ((New = BIFROST_MAX(New, BIFROST_BUFSIZE)) > Array->Cap) {
-			Error = BifrostMemAlloc((void **)&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), BIFROST_MAX(New, Array->Cap * 2), BIFROST_MEM_RALLOC);
+		if (New > Array->Cap) {
+			Error = BifrostMemAlloc((void **)&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC);
 		}
 	va_end(Args);
 
@@ -323,11 +327,13 @@ static int EndProcess__(struct BifrostHeap *Heap, intptr_t Pid) {
 }
 
 static int BuildStaticLib__(struct BifrostHeap *Heap, struct Array *Array) {
-	intptr_t Procs[BIFROST_ARRLEN(Library)] = { 0 };
-	intptr_t Error = 0;
+	enum { FILE_COUNT = sizeof(LibFiles) / sizeof(LibFiles[0]) };
 
-	for (size_t Index = 0, FileCount = BIFROST_ARRLEN(Library); Index < FileCount; Index += 1) {
-		Error = ArrayAppend__((Array->Len = 0, Array), COMPILER, FLAGS, "-c", Library[Index].Src, "-o", Library[Index].Bin, (char *)NULL);
+	intptr_t Error = 0;
+	intptr_t Procs[FILE_COUNT] = { 0 };
+
+	for (size_t Index = 0; Index < FILE_COUNT; Index += 1) {
+		Error = ArrayAppend__((Array->Len = 0, Array), COMPILER, FLAGS, "-c", LibFiles[Index].Src, "-o", LibFiles[Index].Bin, (char *)NULL);
 
 		if (Error < 0 || (Error = RunProcess__(Heap, Array)) < 0) {
 			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to spawn child process: %s\n", PROGRAM, strerror((int)-Error));
@@ -337,14 +343,14 @@ static int BuildStaticLib__(struct BifrostHeap *Heap, struct Array *Array) {
 		Procs[Index] = Error;
 	}
 
-	for (size_t Index = 0, FileCount = BIFROST_ARRLEN(Library); Index < FileCount; Index += 1) {
+	for (size_t Index = 0; Index < FILE_COUNT; Index += 1) {
 		if ((Error = EndProcess__(Heap, Procs[Index])) != 0) {
 			return Error;
 		}
 	}
 
-	for (size_t Index = 0, FileCount = BIFROST_ARRLEN(Library); Index < FileCount; Index += 1) {
-		Error = (Index == 0) ? ArrayAppend__((Array->Len = 0, Array), ARCHIVE, "rcs", STATIC_LIB, Library[Index].Bin, (char *)NULL) : ArrayAppend__(Array, Library[Index].Bin, (char *)NULL);
+	for (size_t Index = 0; Index < FILE_COUNT; Index += 1) {
+		Error = (Index == 0) ? ArrayAppend__((Array->Len = 0, Array), ARCHIVE, "rcs", STATIC_LIB, LibFiles[Index].Bin, (char *)NULL) : ArrayAppend__(Array, LibFiles[Index].Bin, (char *)NULL);
 
 		if (Error < 0) {
 			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to build ar arguments: %s\n", PROGRAM, strerror((int)-Error));
@@ -396,9 +402,10 @@ static int Build__(struct BifrostHeap *Heap, struct Array *Array, struct UserOpt
 	}
 
 	if (UserOpt.BuildTest == 1) {
-		intptr_t Procs[BIFROST_ARRLEN(TestFiles)] = { 0 };
+		enum { FILE_COUNT = sizeof(TestFiles) / sizeof(TestFiles[0]) };
+		intptr_t Procs[FILE_COUNT] = { 0 };
 
-		if ((Error = BuildBin__(Heap, Array, Procs, TestFiles, BIFROST_ARRLEN(TestFiles))) != 0) {
+		if ((Error = BuildBin__(Heap, Array, Procs, TestFiles, FILE_COUNT)) != 0) {
 			return Error;
 		}
 	}
@@ -433,17 +440,17 @@ static int BuildMain__(struct BifrostHeap *Heap, int Argc, char *Argv[]) {
 
 	struct UserOpt UserOpt = { 0 };
 
-	while ((Error = ApolloParseOpt(Argc, Argv, &Apollo, OptList, APOLLO_ARRLEN(OptList), 0)) == 0) {
+	while ((Error = ApolloParseOpt(Argc, Argv, &Apollo, OptList, sizeof(OptList) / sizeof(OptList[0]), 0)) == 0) {
 		switch (Apollo.Ident) {
 			case 'h':
-				return BifrostWrite(Help, BIFROST_ARRLEN(Help) - 1, STDOUT_FILENO, 0);
+				return BifrostWrite(Help, sizeof(Help) - 1, STDOUT_FILENO, 0);
 
 			case 't':
 				UserOpt.BuildTest = 1;
 				break;
 
 			case 'V':
-				return BifrostWrite(Version, BIFROST_ARRLEN(Version) - 1, STDOUT_FILENO, 0);
+				return BifrostWrite(Version, sizeof(Version) - 1, STDOUT_FILENO, 0);
 
 			default:
 				(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Fatal error: Unhandled Option '%s'\n", PROGRAM, Apollo.Option);
@@ -471,7 +478,6 @@ static int BuildMain__(struct BifrostHeap *Heap, int Argc, char *Argv[]) {
 			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: '%s' does not accept any arguments but '%s' was supplied\n", PROGRAM, Apollo.Option, Apollo.OptArg);
 			return 2;
 
-		case APOLLO_EXIT_VIOLATION:
 		default:
 			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Fatal error: API precondition violation\n", PROGRAM);
 			return 2;
@@ -483,12 +489,10 @@ static int BuildMain__(struct BifrostHeap *Heap, int Argc, char *Argv[]) {
 	}
 
 	struct Array Array = { 0 };
-		Error = Build__(Heap, &Array, UserOpt);
-	return (BifrostMemFree(Array.Ptr, Array.Cap, sizeof(Array.Ptr[0]), 0), Error);
+	return (Error = Build__(Heap, &Array, UserOpt), BifrostMemFree(Array.Ptr, Array.Cap, sizeof(Array.Ptr[0]), 0), Error);
 }
 
 int main(int Argc, char *Argv[]) {
 	struct BifrostHeap Heap = { 0 };
-		int Error = BuildMain__(&Heap, Argc, Argv);
-	return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), Error);
+	return (Argc = BuildMain__(&Heap, Argc, Argv), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), Argc);
 }

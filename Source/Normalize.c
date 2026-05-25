@@ -98,8 +98,7 @@ static ssize_t BifrostProcessUncPrefix__(struct BifrostSlice *Path) {
 		TokLen = 0;
 	}
 
-	Path->Ptr[Path->Len] = '\0';
-	return Prefix;
+	return (Path->Ptr[Path->Len] = '\0', Prefix);
 }
 
 //+=============================================================================================================+
@@ -175,7 +174,9 @@ ssize_t BifrostNormalize(struct BifrostHeap *Heap, const char *Path) {
 	ssize_t Prefix = 0;
 
 	if ((Slice.Len + 1) * 2 > Heap->Cap) {
-		if ((Prefix = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, BIFROST_MAX(BIFROST_BUFSIZE, (Slice.Len + 1) * 2), BIFROST_MEM_RALLOC)) < 0) {
+		size_t New = (Slice.Len + 1) * 2;
+
+		if ((Prefix = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC)) < 0) {
 			return Prefix;
 		}
 	}
@@ -183,8 +184,7 @@ ssize_t BifrostNormalize(struct BifrostHeap *Heap, const char *Path) {
 	// The filepath prefix is '\\?', '\\?\', '\??' or '\??\'. Do not normalize the filepath.
 	if (Slice.Len >= 3 && Slice.Ptr[0] == BIFROST_PATHSEP && (Slice.Ptr[0] == Slice.Ptr[1] || Slice.Ptr[1] == '?') && Slice.Ptr[2] == '?') {
 		if (Slice.Len == 3 || Slice.Ptr[0] == Slice.Ptr[3]) {
-			(void)memcpy(Heap->Ptr, Slice.Ptr, (Heap->Len = Slice.Len) + 1);
-			return (Slice.Len == 3) ? 3 : 4;
+			return (memcpy(Heap->Ptr, Slice.Ptr, (Heap->Len = Slice.Len) + 1), (Slice.Len == 3) ? 3 : 4);
 		}
 	}
 
@@ -253,8 +253,7 @@ ssize_t BifrostNormalize(struct BifrostHeap *Heap, const char *Path) {
 			Heap->Len += 1;
 		}
 
-		Heap->Ptr[Heap->Len] = '\0';
-		return Prefix;
+		return (Heap->Ptr[Heap->Len] = '\0', Prefix);
 }
 
 //+=============================================================================================================+
@@ -293,7 +292,9 @@ ssize_t BifrostNormalize(struct BifrostHeap *Heap, const char *Path) {
 	ssize_t Prefix = 0;
 
 	if (Slice.Len + 1 > Heap->Cap) {
-		if ((Prefix = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, BIFROST_MAX(BIFROST_BUFSIZE, Slice.Len + 1), BIFROST_MEM_RALLOC)) < 0) {
+		size_t New = Slice.Len + 1;
+
+		if ((Prefix = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC)) < 0) {
 			return Prefix;
 		}
 	}
@@ -358,8 +359,7 @@ ssize_t BifrostNormalize(struct BifrostHeap *Heap, const char *Path) {
 			Heap->Len += 1;
 		}
 
-		Heap->Ptr[Heap->Len] = '\0';
-		return Prefix;
+		return (Heap->Ptr[Heap->Len] = '\0', Prefix);
 }
 
 //+=============================================================================================================+

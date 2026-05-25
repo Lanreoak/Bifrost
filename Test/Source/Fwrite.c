@@ -58,9 +58,7 @@ static int TestFwrite__(struct BifrostHeap *Heap, FILE *File, struct TestArgs Ar
 		abort();
 	}
 
-	Heap->Len = 0;
-
-	if (Args.Error != Error || (Error = BifrostFread(Heap, 0, File, 0)) < 0) {
+	if (Args.Error != Error || (Error = BifrostFread((Heap->Len = 0, Heap), 0, File, 0)) < 0) {
 		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
 			"[-] TEST FAILED: '%s', WriteLen: '%zu'\n"
 			"\t+=======================================================================================================+\n"
@@ -157,7 +155,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		.Len = 319,
 	};
 
-	struct TestArgs TestArgs[] = {
+	struct TestArgs Args[] = {
 		{
 			.Inp = { .Ptr = "", .Len = 0 },
 			.Res = { .Ptr = "", .Len = 0 },
@@ -268,12 +266,11 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 	};
 
-	for (size_t Index = 0; Index < BIFROST_ARRLEN(TestArgs); Index += 1) {
-		(void)TestFwrite__(Heap, File, TestArgs[Index]);
+	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
+		(void)TestFwrite__(Heap, File, Args[Index]);
 	}
 
-	(void)fclose(File);
-	int Error = 0;
+	int Error = (fclose(File), 0);
 
 	if ((Error = BifrostRemove(Heap, TEST_FILE__, 0)) < 0) {
 		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
@@ -289,6 +286,5 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-		RunTest__(&Heap);
-	return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
 }

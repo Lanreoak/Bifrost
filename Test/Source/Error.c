@@ -47,8 +47,7 @@ static int TestMapError__(struct BifrostHeap *Heap, struct TestArgs Args) {
 		return -1;
 	}
 
-	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: Error '%d' -> errno '%d'\n", Args.Inp, Error);
-	return 0;
+	return (BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: Error '%d' -> errno '%d'\n", Args.Inp, Error), 0);
 }
 
 static void RunTest__(struct BifrostHeap *Heap) {
@@ -59,7 +58,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 	);
 
 	#if defined(_WIN32)
-		struct TestArgs TestArgs[] = {
+		struct TestArgs Args[] = {
 			{
 				.Inp = ERROR_CANNOT_MAKE,
 				.Out = ENOSPC,
@@ -74,7 +73,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			},
 		};
 	#else
-		struct TestArgs TestArgs[] = {
+		struct TestArgs Args[] = {
 			{
 				.Inp = E2BIG,
 				.Out = EINVAL,
@@ -90,13 +89,12 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		};
 	#endif
 
-	for (size_t Index = 0; Index < BIFROST_ARRLEN(TestArgs); Index += 1) {
-		(void)TestMapError__(Heap, TestArgs[Index]);
+	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
+		(void)TestMapError__(Heap, Args[Index]);
 	}
 }
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-		RunTest__(&Heap);
-	return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
 }

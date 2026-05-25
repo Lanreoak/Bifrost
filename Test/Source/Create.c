@@ -70,7 +70,7 @@ static int TestCreateDir__(struct BifrostHeap *Heap, struct TestArgs Args) {
 		}
 	}
 
-	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Args.Ptr);
+	return (BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Args.Ptr), 0);
 }
 
 static void RunTest__(struct BifrostHeap *Heap) {
@@ -385,9 +385,8 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		};
 	#endif
 
-	for (size_t Index = 0; Index < BIFROST_ARRLEN(Args); Index += 1) {
-		Args[Index].Mode &= (~Mask);
-		(void)TestCreateDir__(Heap, Args[Index]);
+	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
+		(void)TestCreateDir__(Heap, (Args[Index].Mode &= (~Mask), Args[Index]));
 	}
 
 	int Error = 0;
@@ -398,7 +397,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		const char *ToRemove[] = { "    ", "Does", "Testing" };
 	#endif
 
-	for (size_t Index = 0; Index < BIFROST_ARRLEN(ToRemove); Index += 1) {
+	for (size_t Index = 0; Index < sizeof(ToRemove) / sizeof(ToRemove[0]); Index += 1) {
 		if ((Error = BifrostRemove(Heap, ToRemove[Index], BIFROST_PATH_REMOVEALL)) < 0) {
 			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
 				"[-] TEST FAILED: '%s'\n"
@@ -414,6 +413,5 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-		RunTest__(&Heap);
-	return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
 }

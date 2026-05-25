@@ -27,7 +27,7 @@
 //+=============================================================================================================+
 //| Release information. YYYYMMDD.                                                                              |
 //+=============================================================================================================+
-#define BIFROST_VERSION (20260510L)
+#define BIFROST_VERSION (20260601L)
 
 //+=============================================================================================================+
 //| Compiler attribute for format-string type checking.                                                         |
@@ -51,90 +51,6 @@
 #else
 	#define BIFROST_PATHSEP ('/')
 #endif
-
-//+=============================================================================================================+
-//| Calculates and returns an integer suitably aligned to contain Type__ objects.                               |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Type__ is the type of objects that will be stored.                                                        |
-//| * Len__ is the amount of objects that will be stored.                                                       |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This macro will return an integer suitably aligned to contain Type__ objects.                               |
-//+=============================================================================================================+
-#define BIFROST_ALIGNLEN(Type__, Len__) (((Len__) * sizeof(Type__)) + __alignof__(Type__) - 1)
-
-//+=============================================================================================================+
-//| Calculates and returns a pointer suitably aligned to contain Type__ objects.                                |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Type__ is the type of objects that will be stored in Ptr__.                                               |
-//| * Ptr__ is the pointer to the allocated memory.                                                             |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Ptr__ must be passed in as a non-NULL pointer.                                                            |
-//| * Ptr__ must have already been allocated with the results of BIFROST_ALIGNLEN.                              |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This macro will return a suitably aligned pointer within the specified memory range.                        |
-//+=============================================================================================================+
-#define BIFROST_ALIGNPTR(Type__, Ptr__) ((Type__ *)((((uintptr_t)(Ptr__) + __alignof__(Type__) - 1) / __alignof__(Type__)) * __alignof__(Type__)))
-
-//+=============================================================================================================+
-//| Calculates and returns the number of elements in the specified array.                                       |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Array__ is the array to return the size of.                                                               |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Array__ must be an argument without side effects.                                                         |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This macro will the number of elements in the specified array.                                              |
-//+=============================================================================================================+
-#define BIFROST_ARRLEN(Array__) (sizeof(Array__) / sizeof((Array__)[0]))
-
-//+=============================================================================================================+
-//| Compares and returns the larger of two integers.                                                            |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * A__ and B__ are the integers to compare.                                                                  |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * A__ and B__ must be arguments without side effects.                                                       |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This macro will return the larger of the two input integers.                                                |
-//+=============================================================================================================+
-#define BIFROST_MAX(A__, B__) (((A__) > (B__)) ? (A__) : (B__))
-
-//+=============================================================================================================+
-//| Compares and returns the lesser of two integers.                                                            |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * A__ and B__ are the integers to compare.                                                                  |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * A__ and B__ must be arguments without side effects.                                                       |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This macro will return the lesser of the two input integers.                                                |
-//+=============================================================================================================+
-#define BIFROST_MIN(A__, B__) (((A__) < (B__)) ? (A__) : (B__))
 
 //+=============================================================================================================+
 //| IO flags.                                                                                                   |
@@ -410,6 +326,31 @@ int BifrostHeapFwrite(struct BifrostHeap *Heap, FILE *File, int Flag, const char
 int BifrostHeapWrite(struct BifrostHeap *Heap, int File, int Flag, const char *Fmt, ...) BIFROST_PRINTATTR__(4, 5);
 
 //+=============================================================================================================+
+//| Returns a suitably aligned pointer within the specified memory range.                                       |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| * Ptr is the pointer to the allocated memory.                                                               |
+//| * Align is the required alignment.                                                                          |
+//+=============================================================================================================+
+//| FOREWARNING                                                                                                 |
+//+=============================================================================================================+
+//| * Ptr must be passed in as a non-NULL pointer.                                                              |
+//| * Align must be > 0 and < UINTPTR_MAX.                                                                      |
+//| * Ptr must have been allocated with enough memory to contain the required object.                           |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return a suitably aligned pointer on success, and on errors, this function will return   |
+//| NULL.                                                                                                       |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/Memory.c.                                                                                |
+//+=============================================================================================================+
+void *BifrostAlignPtr(void *Ptr, size_t Align);
+
+//+=============================================================================================================+
 //| (Re)allocates *Ptr, handles integer overflows in allocation logic and updates *Cap on success.              |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
@@ -554,7 +495,7 @@ int BifrostParseInt(const char *Inp, void *Out, intmax_t Min, uintmax_t Max, int
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return the PID of the child process on success, and on errors, this function will        |
-//| will return a negative number that corresponds to the detected error.                                       |
+//| return a negative number that corresponds to the detected error.                                            |
 //+=============================================================================================================+
 //| IMPLEMENTATION                                                                                              |
 //+=============================================================================================================+
@@ -585,13 +526,13 @@ intptr_t BifrostProcInit(char *const Argv[], int *StdInp, int *StdErr, int *StdO
 int BifrostProcWait(intptr_t Pid);
 
 //+=============================================================================================================+
-//| Reads the contents of the specified File into Heap, until either Max bytes have been read, an EOF has       |
+//| Reads the contents of the specified File into Heap, until either Limit bytes have been read, an EOF has     |
 //| been detected, or an error that is not EINTR has been detected.                                             |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
 //| * Heap is the BifrostHeap structure to store the data read from the file into.                              |
-//| * Max is the maximum number of bytes to read from the file. If this parameter is the special value 0,       |
+//| * Limit is the maximum number of bytes to read from the file. If this parameter is the special value 0,     |
 //|   this function will attempt to read the entire file.                                                       |
 //| * File is the FILE stream to read from.                                                                     |
 //| * Flag                                                                                                      |
@@ -620,16 +561,16 @@ int BifrostProcWait(intptr_t Pid);
 //+=============================================================================================================+
 //| Refer to ../Source/Read.c.                                                                                  |
 //+=============================================================================================================+
-int BifrostFread(struct BifrostHeap *Heap, size_t Max, FILE *File, int Flag);
+int BifrostFread(struct BifrostHeap *Heap, size_t Limit, FILE *File, int Flag);
 
 //+=============================================================================================================+
-//| Reads the contents of the specified File into Heap, until either Max bytes have been read, an EOF has       |
+//| Reads the contents of the specified File into Heap, until either Limit bytes have been read, an EOF has     |
 //| been detected, or an error that is not EINTR has been detected.                                             |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
 //| * Heap is the BifrostHeap structure to store the data read from the file into.                              |
-//| * Max is the maximum number of bytes to read from the file. If this parameter is the special value 0,       |
+//| * Limit is the maximum number of bytes to read from the file. If this parameter is the special value 0,     |
 //|   this function will attempt to read the entire file.                                                       |
 //| * File is the file descriptor of the file to read from.                                                     |
 //| * Flag                                                                                                      |
@@ -655,7 +596,7 @@ int BifrostFread(struct BifrostHeap *Heap, size_t Max, FILE *File, int Flag);
 //+=============================================================================================================+
 //| Refer to ../Source/Read.c.                                                                                  |
 //+=============================================================================================================+
-int BifrostRead(struct BifrostHeap *Heap, size_t Max, int File, int Flag);
+int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, int Flag);
 
 //+=============================================================================================================+
 //| Deletes the file / directory in the specified path.                                                         |

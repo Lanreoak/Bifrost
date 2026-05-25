@@ -120,7 +120,7 @@ static int TestRead__(struct BifrostHeap *Heap, int File, struct BifrostSlice Sl
 		}
 	}
 
-	return fprintf(stderr, "[+] TEST PASSED: '%s', ReadLen: '%zu'\n", TEST_FILE__, ReadLen);
+	return (fprintf(stderr, "[+] TEST PASSED: '%s', ReadLen: '%zu'\n", TEST_FILE__, ReadLen), 0);
 }
 
 static void RunTest__(struct BifrostHeap *Heap) {
@@ -160,7 +160,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		.Len = strlen(Slice.Ptr),
 	};
 
-	struct TestArgs TestArgs[] = {
+	struct TestArgs Args[] = {
 		{
 			.Len = 1,
 			.Cap = BIFROST_BUFSIZE,
@@ -280,8 +280,8 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 	};
 
-	for (size_t Index = 0; Index < BIFROST_ARRLEN(TestArgs); Index += 1) {
-		(void)TestRead__(Heap, File, Slice, TestArgs[Index]);
+	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
+		(void)TestRead__(Heap, File, Slice, Args[Index]);
 	}
 
 	(void)close(File);
@@ -289,6 +289,5 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-		RunTest__(&Heap);
-	return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
 }

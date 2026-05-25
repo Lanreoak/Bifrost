@@ -91,11 +91,7 @@ static int BifrostRemoveChildren__(struct BifrostHeap *Heap, size_t Prefix) {
 	struct dirent *Dirent = NULL;
 
 	while ((Dirent = readdir(Dir)) != NULL) {
-		if (Dirent->d_name[0] == '\0') {
-			continue;
-		}
-
-		if (Dirent->d_name[0] == '.' && (Dirent->d_name[1] == '\0' || (Dirent->d_name[1] == '.' && Dirent->d_name[2] == '\0'))) {
+		if (Dirent->d_name[0] == '\0' || (Dirent->d_name[0] == '.' && (Dirent->d_name[1] == '\0' || (Dirent->d_name[1] == '.' && Dirent->d_name[2] == '\0')))) {
 			continue;
 		}
 
@@ -118,8 +114,7 @@ static int BifrostRemoveChildren__(struct BifrostHeap *Heap, size_t Prefix) {
 		Heap->Ptr[Heap->Len = OldLen] = '\0';
 	}
 
-	(void)closedir(Dir);
-	return 0;
+	return (closedir(Dir), 0);
 }
 
 //+=============================================================================================================+

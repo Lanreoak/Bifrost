@@ -79,7 +79,7 @@ static int TestRemove__(struct BifrostHeap *Heap, struct TestArgs Args) {
 		return -1;
 	}
 
-	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Args.Path);
+	return (BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Args.Path), 0);
 }
 
 static void RunTest__(struct BifrostHeap *Heap) {
@@ -164,13 +164,12 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 	};
 
-	for (size_t Index = 0; Index < BIFROST_ARRLEN(Args); Index += 1) {
+	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
 		(void)TestRemove__(Heap, Args[Index]);
 	}
 }
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-		RunTest__(&Heap);
-	return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
 }

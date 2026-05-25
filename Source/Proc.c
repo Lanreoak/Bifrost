@@ -137,7 +137,7 @@ static int BifrostArgvToString__(struct BifrostHeap *Heap, char *const Argv[]) {
 	struct BifrostSlice Slice = { 0 };
 	int Error = 0;
 
-	for (size_t Index = 0; Argv[Index] != NULL; Index += 1) {
+	for (size_t Index = Heap->Len = 0; Argv[Index] != NULL; Index += 1) {
 		Slice.Ptr = Argv[Index];
 
 		if (strpbrk(Slice.Ptr, " \t\n\v\"") == NULL) {
@@ -291,7 +291,7 @@ static int BifrostClosePipes__(struct BifrostPipe__ InpPipe, struct BifrostPipe_
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return the PID of the child process on success, and on errors, this function will        |
-//| will return a negative number that corresponds to the detected error.                                       |
+//| return a negative number that corresponds to the detected error.                                            |
 //+=============================================================================================================+
 intptr_t BifrostProcInit(char *const Argv[], int *StdInp, int *StdErr, int *StdOut) {
 	if (Argv == NULL || Argv[0] == NULL) {
@@ -307,19 +307,28 @@ intptr_t BifrostProcInit(char *const Argv[], int *StdInp, int *StdErr, int *StdO
 		return BifrostClosePipes__(InpPipe, ErrPipe, OutPipe, Error);
 	}
 
-	STARTUPINFO StartInfo = { .cb = sizeof(STARTUPINFO), .dwFlags = STARTF_USESTDHANDLES, .hStdInput = InpPipe.RdEnd, .hStdError = ErrPipe.WrEnd, .hStdOutput = OutPipe.WrEnd };
+	struct BifrostHeap Heap = { 0 };
+
+	if ((Error = BifrostArgvToString__(&Heap, Argv)) < 0) {
+		return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), BifrostClosePipes__(InpPipe, ErrPipe, OutPipe, Error));
+	}
+
 	PROCESS_INFORMATION ProcessInfo = { 0 };
 
-	struct BifrostHeap Heap = { 0 };
-		if ((Error = BifrostArgvToString__(&Heap, Argv)) < 0) {
-			BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED);
-			return BifrostClosePipes__(InpPipe, ErrPipe, OutPipe, Error);
-		}
+	Error = CreateProcess(
+		NULL,
+		(LPSTR)Heap.Ptr,
+		NULL,
+		NULL,
+		TRUE,
+		0,
+		NULL,
+		NULL,
+		&(STARTUPINFO) { .cb = sizeof(STARTUPINFO), .dwFlags = STARTF_USESTDHANDLES, .hStdInput = InpPipe.RdEnd, .hStdError = ErrPipe.WrEnd, .hStdOutput = OutPipe.WrEnd },
+		&ProcessInfo
+	);
 
-		Error = CreateProcess(NULL, (LPSTR)Heap.Ptr, NULL, NULL, TRUE, 0, NULL, NULL, &StartInfo, &ProcessInfo);
-	BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED);
-
-	if (Error == FALSE) {
+	if ((BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), Error) == FALSE) {
 		return BifrostClosePipes__(InpPipe, ErrPipe, OutPipe, -BifrostMapError(GetLastError()));
 	}
 
@@ -338,8 +347,7 @@ intptr_t BifrostProcInit(char *const Argv[], int *StdInp, int *StdErr, int *StdO
 			(void)close(*StdOut); *StdOut = -1;
 		}
 
-		(void)BifrostProcWait((intptr_t)ProcessInfo.hProcess);
-		return Error;
+		return (BifrostProcWait((intptr_t)ProcessInfo.hProcess), Error);
 	}
 
 	return (intptr_t)ProcessInfo.hProcess;
@@ -372,8 +380,7 @@ int BifrostProcWait(intptr_t Pid) {
 		Error = -BifrostMapError(GetLastError());
 	}
 
-	(void)CloseHandle((void *)Pid);
-	return Error;
+	return (CloseHandle((void *)Pid), Error);
 }
 
 //+=============================================================================================================+
@@ -575,7 +582,7 @@ static int BifrostClosePipes__(struct BifrostPipe__ InpPipe, struct BifrostPipe_
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return the PID of the child process on success, and on errors, this function will        |
-//| will return a negative number that corresponds to the detected error.                                       |
+//| return a negative number that corresponds to the detected error.                                            |
 //+=============================================================================================================+
 intptr_t BifrostProcInit(char *const Argv[], int *StdInp, int *StdErr, int *StdOut) {
 	if (Argv == NULL || Argv[0] == NULL) {
@@ -644,12 +651,7 @@ int BifrostProcWait(intptr_t Pid) {
 	}
 
 	int Error = 0;
-
-	if (waitpid((int)Pid, &Error, 0) < 0) {
-		return -errno;
-	}
-
-	return (WIFEXITED(Error) != 1) ? 1 : (signed char)WEXITSTATUS(Error);
+	return (waitpid((int)Pid, &Error, 0) < 0) ? -errno : ((WIFEXITED(Error) != 1) ? 1 : (signed char)WEXITSTATUS(Error));
 }
 
 //+=============================================================================================================+

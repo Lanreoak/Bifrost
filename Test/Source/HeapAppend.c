@@ -55,13 +55,13 @@ static int TestHeapAppend__(struct BifrostHeap *Heap, struct TestArgs Args, int 
 		return -1;
 	}
 
-	return fprintf(stderr, "[+] TEST PASSED: '%s'\n", Args.Res.Ptr);
+	return (fprintf(stderr, "[+] TEST PASSED: '%s'\n", Args.Res.Ptr), 0);
 }
 
 static void RunTest__(struct BifrostHeap *Heap) {
 	(void)fprintf(stderr,
 		"+===============================================================================================================+\n"
-		"| Running BifrostArgvInit() tests.                                                                              |\n"
+		"| Running BifrostHeapAppend() tests.                                                                            |\n"
 		"+===============================================================================================================+\n"
 	);
 
@@ -96,13 +96,11 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Error = 0,
 		};
 
-		Heap->Len = 0;
-		(void)TestHeapAppend__(Heap, Args, BifrostHeapAppend(Heap, "Testing 124, TestStr: '%s', TestInt: '%d'\r\n", "0;38;2;71;128;97", 232323));
+		(void)TestHeapAppend__(Heap, Args, BifrostHeapAppend((Heap->Len = 0, Heap), "Testing 124, TestStr: '%s', TestInt: '%d'\r\n", "0;38;2;71;128;97", 232323));
 	}
 }
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-		RunTest__(&Heap);
-	return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
 }

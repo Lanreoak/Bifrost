@@ -106,7 +106,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		"+===============================================================================================================+\n"
 	);
 
-	struct TestArgs TestArgs[] = {
+	struct TestArgs Args[] = {
 		{
 			.NewCap = PTRDIFF_MAX,
 			.Flag = 0,
@@ -189,8 +189,8 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 	struct DynArray Array = { 0 };
 
-	for (size_t Index = 0; Index < BIFROST_ARRLEN(TestArgs); Index += 1) {
-		TestMemAlloc__(Heap, &Array, TestArgs[Index]);
+	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
+		TestMemAlloc__(Heap, &Array, Args[Index]);
 	}
 
 	BifrostMemFree(Array.Ptr, Array.Cap, sizeof(Array.Ptr[0]), BIFROST_MEM_ZEROED);
@@ -198,6 +198,5 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-		RunTest__(&Heap);
-	return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
 }

@@ -46,6 +46,33 @@ static inline void BifrostZeroMemory__(void *Ptr, size_t Len) {
 }
 
 //+=============================================================================================================+
+//| Returns a suitably aligned pointer within the specified memory range.                                       |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| * Ptr is the pointer to the allocated memory.                                                               |
+//| * Align is the required alignment.                                                                          |
+//+=============================================================================================================+
+//| FOREWARNING                                                                                                 |
+//+=============================================================================================================+
+//| * Ptr must be passed in as a non-NULL pointer.                                                              |
+//| * Align must be > 0 and < UINTPTR_MAX.                                                                      |
+//| * Ptr must have been allocated with enough memory to contain the required object.                           |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return a suitably aligned pointer on success, and on errors, this function will return   |
+//| NULL.                                                                                                       |
+//+=============================================================================================================+
+void *BifrostAlignPtr(void *Ptr, size_t Align) {
+	if (Ptr == NULL || Align == 0 || Align >= UINTPTR_MAX - (uintptr_t)Ptr) {
+		return NULL;
+	}
+
+	return (void *)((((uintptr_t)Ptr + Align - 1) / Align) * Align);
+}
+
+//+=============================================================================================================+
 //| (Re)allocates *Ptr, handles integer overflows in allocation logic and updates *Cap on success.              |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |

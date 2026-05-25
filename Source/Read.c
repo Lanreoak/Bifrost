@@ -26,13 +26,13 @@
 #endif
 
 //+=============================================================================================================+
-//| Reads the contents of the specified File into Heap, until either Max bytes have been read, an EOF has       |
+//| Reads the contents of the specified File into Heap, until either Limit bytes have been read, an EOF has     |
 //| been detected, or an error that is not EINTR has been detected.                                             |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
 //| * Heap is the BifrostHeap structure to store the data read from the file into.                              |
-//| * Max is the maximum number of bytes to read from the file. If this parameter is the special value 0,       |
+//| * Limit is the maximum number of bytes to read from the file. If this parameter is the special value 0,     |
 //|   this function will attempt to read the entire file.                                                       |
 //| * File is the FILE stream to read from.                                                                     |
 //| * Flag                                                                                                      |
@@ -57,7 +57,7 @@
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
 //| corresponds to the detected error.                                                                          |
 //+=============================================================================================================+
-int BifrostFread(struct BifrostHeap *Heap, size_t Max, FILE *File, int Flag) {
+int BifrostFread(struct BifrostHeap *Heap, size_t Limit, FILE *File, int Flag) {
 	if (Heap == NULL || (Heap->Len != 0 && Heap->Len >= Heap->Cap) || File == NULL) {
 		return -EINVAL;
 	}
@@ -78,24 +78,28 @@ int BifrostFread(struct BifrostHeap *Heap, size_t Max, FILE *File, int Flag) {
 			return -errno;
 		}
 
-		size_t New = BIFROST_MAX(Heap->Len + 1 + ((SizeHint <= 0) ? 0 : (size_t)SizeHint), BIFROST_BUFSIZE);
+		size_t New = Heap->Len + 1 + ((SizeHint <= 0) ? 0 : (size_t)SizeHint);
 
 		if (New > Heap->Cap) {
-			if ((Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, BIFROST_MAX(New, Heap->Cap * 2), BIFROST_MEM_RALLOC)) < 0) {
+			if ((Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC)) < 0) {
 				return Error;
 			}
 		}
 	}
 
-	for (size_t TmpMax = Max;;) {
+	for (size_t TmpLimit = Limit, Unused = 0, ReadLen = 0;;) {
 		if (Heap->Len == Heap->Cap) {
-			if ((Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, BIFROST_MAX(BIFROST_BUFSIZE, Heap->Cap * 2), BIFROST_MEM_RALLOC)) < 0) {
+			Unused = Heap->Cap * 2;
+
+			if ((Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Unused) ? BIFROST_BUFSIZE : Unused, BIFROST_MEM_RALLOC)) < 0) {
 				return Error;
 			}
 		}
 
+		Unused = Heap->Cap - Heap->Len;
 		errno = 0;
-		size_t ReadLen = fread(&Heap->Ptr[Heap->Len], 1, (TmpMax == 0) ? Heap->Cap - Heap->Len : BIFROST_MIN(Heap->Cap - Heap->Len, Max), File);
+
+		ReadLen = fread(&Heap->Ptr[Heap->Len], 1, (TmpLimit == 0) ? Unused : ((Unused > Limit) ? Limit : Unused), File);
 
 		if (errno != 0 && errno != EINTR) {
 			return -errno;
@@ -103,10 +107,10 @@ int BifrostFread(struct BifrostHeap *Heap, size_t Max, FILE *File, int Flag) {
 
 		if (ReadLen > 0) {
 			Heap->Len += ReadLen;
-			Max -= ((TmpMax == 0) ? 0 : ReadLen);
+			Limit -= ((TmpLimit == 0) ? 0 : ReadLen);
 		}
 
-		if ((ReadLen == 0 && ferror(File) == 0) || (TmpMax != 0 && Max == 0)) {
+		if ((ReadLen == 0 && ferror(File) == 0) || (TmpLimit != 0 && Limit == 0)) {
 			break;
 		}
 	}
@@ -121,13 +125,13 @@ int BifrostFread(struct BifrostHeap *Heap, size_t Max, FILE *File, int Flag) {
 }
 
 //+=============================================================================================================+
-//| Reads the contents of the specified File into Heap, until either Max bytes have been read, an EOF has       |
+//| Reads the contents of the specified File into Heap, until either Limit bytes have been read, an EOF has     |
 //| been detected, or an error that is not EINTR has been detected.                                             |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
 //| * Heap is the BifrostHeap structure to store the data read from the file into.                              |
-//| * Max is the maximum number of bytes to read from the file. If this parameter is the special value 0,       |
+//| * Limit is the maximum number of bytes to read from the file. If this parameter is the special value 0,     |
 //|   this function will attempt to read the entire file.                                                       |
 //| * File is the file descriptor of the file to read from.                                                     |
 //| * Flag                                                                                                      |
@@ -149,7 +153,7 @@ int BifrostFread(struct BifrostHeap *Heap, size_t Max, FILE *File, int Flag) {
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
 //| corresponds to the detected error.                                                                          |
 //+=============================================================================================================+
-int BifrostRead(struct BifrostHeap *Heap, size_t Max, int File, int Flag) {
+int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, int Flag) {
 	if (Heap == NULL || (Heap->Len != 0 && Heap->Len >= Heap->Cap) || File < 0) {
 		return -EINVAL;
 	}
@@ -158,24 +162,28 @@ int BifrostRead(struct BifrostHeap *Heap, size_t Max, int File, int Flag) {
 
 	if ((Flag & BIFROST_IO_SIZEHINT) == BIFROST_IO_SIZEHINT) {
 		struct stat Stat = { 0 };
-		size_t New = BIFROST_MAX(Heap->Len + 1 + ((fstat(File, &Stat) < 0 || Stat.st_size <= 0) ? 0 : (size_t)Stat.st_size), BIFROST_BUFSIZE);
+		size_t New = Heap->Len + 1 + ((fstat(File, &Stat) < 0 || Stat.st_size <= 0) ? 0 : (size_t)Stat.st_size);
 
 		if (New > Heap->Cap) {
-			if ((Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, BIFROST_MAX(New, Heap->Cap * 2), BIFROST_MEM_RALLOC)) < 0) {
+			if ((Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC)) < 0) {
 				return Error;
 			}
 		}
 	}
 
-	for (size_t TmpMax = Max;;) {
+	for (size_t TmpLimit = Limit, Unused = 0;;) {
 		if (Heap->Len == Heap->Cap) {
-			if ((Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, BIFROST_MAX(BIFROST_BUFSIZE, Heap->Cap * 2), BIFROST_MEM_RALLOC)) < 0) {
+			Unused = Heap->Cap * 2;
+
+			if ((Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Unused) ? BIFROST_BUFSIZE : Unused, BIFROST_MEM_RALLOC)) < 0) {
 				return Error;
 			}
 		}
 
+		Unused = Heap->Cap - Heap->Len;
 		errno = 0;
-		ssize_t ReadLen = read(File, &Heap->Ptr[Heap->Len], BIFROST_CAST__((TmpMax == 0) ? Heap->Cap - Heap->Len : BIFROST_MIN(Heap->Cap - Heap->Len, Max)));
+
+		ssize_t ReadLen = read(File, &Heap->Ptr[Heap->Len], BIFROST_CAST__((TmpLimit == 0) ? Unused : ((Unused > Limit) ? Limit : Unused)));
 
 		if (errno != 0 && errno != EINTR) {
 			return -errno;
@@ -183,10 +191,10 @@ int BifrostRead(struct BifrostHeap *Heap, size_t Max, int File, int Flag) {
 
 		if (ReadLen > 0) {
 			Heap->Len += (size_t)ReadLen;
-			Max -= ((TmpMax == 0) ? 0 : (size_t)ReadLen);
+			Limit -= ((TmpLimit == 0) ? 0 : (size_t)ReadLen);
 		}
 
-		if (ReadLen == 0 || (TmpMax != 0 && Max == 0)) {
+		if (ReadLen == 0 || (TmpLimit != 0 && Limit == 0)) {
 			break;
 		}
 	}

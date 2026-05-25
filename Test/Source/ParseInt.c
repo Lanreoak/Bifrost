@@ -81,7 +81,7 @@ static int TestParseInt__(struct BifrostHeap *Heap, struct TestArgs Args) {
 		}
 	}
 
-	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s', Base: '%d'\n", Args.Inp, Args.Base);
+	return (BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s', Base: '%d'\n", Args.Inp, Args.Base), 0);
 }
 
 static void RunTest__(struct BifrostHeap *Heap) {
@@ -91,7 +91,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		"+===============================================================================================================+\n"
 	);
 
-	struct TestArgs TestArgs[] = {
+	struct TestArgs Args[] = {
 		{
 			.Inp = "",
 			.Out.U = 0,
@@ -913,13 +913,12 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 	};
 
-	for (size_t Index = 0; Index < BIFROST_ARRLEN(TestArgs); Index += 1) {
-		(void)TestParseInt__(Heap, TestArgs[Index]);
+	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
+		(void)TestParseInt__(Heap, Args[Index]);
 	}
 }
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-		RunTest__(&Heap);
-	return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
 }

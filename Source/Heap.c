@@ -42,19 +42,17 @@
 //| corresponds to the detected error.                                                                          |
 //+=============================================================================================================+
 static int BifrostHeapFmt__(struct BifrostHeap *Heap, const char *Fmt, va_list Args) {
-	va_list Args__; va_copy(Args__, Args);
-		int Len = vsnprintf(NULL, 0, Fmt, Args__);
-	va_end(Args__);
+	va_list Args__; int Len = 0;
 
-	if (Len < 0 || Heap->Len >= PTRDIFF_MAX - (size_t)Len - 1 || Heap->Len >= SIZE_MAX - (size_t)Len - 1) {
+	if ((va_copy(Args__, Args), Len = vsnprintf(NULL, 0, Fmt, Args__), va_end(Args__), Len) < 0 || Heap->Len >= PTRDIFF_MAX - (size_t)Len - 1 || Heap->Len >= SIZE_MAX - (size_t)Len - 1) {
 		return -ERANGE;
 	}
 
-	size_t New = BIFROST_MAX((size_t)Len + Heap->Len + 1, BIFROST_BUFSIZE);
+	size_t New = (size_t)Len + Heap->Len + 1;
 	int Error = 0;
 
 	if (New > Heap->Cap) {
-		if ((Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, BIFROST_MAX(New, Heap->Cap * 2), BIFROST_MEM_RALLOC)) < 0) {
+		if ((Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC)) < 0) {
 			return Error;
 		}
 	}
@@ -88,11 +86,8 @@ int BifrostHeapAppend(struct BifrostHeap *Heap, const char *Fmt, ...) {
 		return -EINVAL;
 	}
 
-	va_list Args; va_start(Args, Fmt);
-		int Error = BifrostHeapFmt__(Heap, Fmt, Args);
-	va_end(Args);
-
-	return Error;
+	va_list Args; int Error = 0;
+	return (va_start(Args, Fmt), Error = BifrostHeapFmt__(Heap, Fmt, Args), va_end(Args), Error);
 }
 
 //+=============================================================================================================+
@@ -132,11 +127,8 @@ int BifrostHeapFwrite(struct BifrostHeap *Heap, FILE *File, int Flag, const char
 		return -EINVAL;
 	}
 
-	va_list Args; va_start(Args, Fmt);
-		int Error = BifrostHeapFmt__((Heap->Len = 0, Heap), Fmt, Args);
-	va_end(Args);
-
-	return (Error < 0) ? Error : BifrostFwrite(Heap->Ptr, Heap->Len, File, Flag);
+	va_list Args; int Error = 0;
+	return (va_start(Args, Fmt), Error = BifrostHeapFmt__((Heap->Len = 0, Heap), Fmt, Args), va_end(Args), (Error < 0) ? Error : BifrostFwrite(Heap->Ptr, Heap->Len, File, Flag));
 }
 
 //+=============================================================================================================+
@@ -173,9 +165,6 @@ int BifrostHeapWrite(struct BifrostHeap *Heap, int File, int Flag, const char *F
 		return -EINVAL;
 	}
 
-	va_list Args; va_start(Args, Fmt);
-		int Error = BifrostHeapFmt__((Heap->Len = 0, Heap), Fmt, Args);
-	va_end(Args);
-
-	return (Error < 0) ? Error : BifrostWrite(Heap->Ptr, Heap->Len, File, Flag);
+	va_list Args; int Error = 0;
+	return (va_start(Args, Fmt), Error = BifrostHeapFmt__((Heap->Len = 0, Heap), Fmt, Args), va_end(Args), (Error < 0) ? Error : BifrostWrite(Heap->Ptr, Heap->Len, File, Flag));
 }
