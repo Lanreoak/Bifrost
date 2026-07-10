@@ -25,19 +25,19 @@
 //+=============================================================================================================+
 //| Version guards.                                                                                             |
 //+=============================================================================================================+
-#if (APOLLO_VERSION != 20260601L)
-	#error "Only libApollo version 2026.06.01 is currently supported."
+#if (APOLLO_VERSION != 20260710L)
+	#error "Only libApollo version 2026.07.10 is currently supported."
 #endif
 
-#if (BIFROST_VERSION != 20260601L)
-	#error "Only libBifrost version 2026.06.01 is currently supported."
+#if (BIFROST_VERSION != 20260710L)
+	#error "Only libBifrost version 2026.07.10 is currently supported."
 #endif
 
 //+=============================================================================================================+
 //| Program information.                                                                                        |
 //+=============================================================================================================+
 #define PROGRAM "Cake"
-#define VERSION "2026.06.01"
+#define VERSION "2026.07.10"
 
 //+=============================================================================================================+
 //| Build directory.                                                                                            |
@@ -81,7 +81,7 @@ static const char Help[] = {
 	"    -h, --help\n"
 	"          Display this help message and exit.\n\n"
 	"    -t, --target <TARGET>\n"
-	"          Specify the build target to run. Where TARGET is either of;\n"
+	"          Specify the build target. Where TARGET is either of;\n"
 	"          android    -- Build release binaries for Android.\n"
 	"          linux      -- Build release binaries for Linux.\n"
 	"          linux-asan -- Build sanitized release binaries for Linux.\n"
