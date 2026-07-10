@@ -15,7 +15,7 @@
 //| <https://www.gnu.org/licenses/>.                                                                            |
 //+=============================================================================================================+
 
-#if !defined(__ANDROID__) && !defined(_POSIX_C_SOURCE)
+#if !defined(_POSIX_C_SOURCE)
 	#define _POSIX_C_SOURCE (200809L)
 #endif
 
@@ -24,7 +24,9 @@
 #include <fcntl.h>
 
 #if defined(_WIN32)
-	#define WIN32_LEAN_AND_MEAN (1)
+	#if !defined(WIN32_LEAN_AND_MEAN)
+		#define WIN32_LEAN_AND_MEAN (1)
+	#endif
 	#include <windows.h>
 #else
 	#include <sys/wait.h>
@@ -33,7 +35,7 @@
 #if defined(_WIN32)
 
 //+=============================================================================================================+
-//| Anonymous pipe to the standard streams of a child process.                                                  |
+//| Anonymous pipes to the standard streams of a child process.                                                 |
 //+=============================================================================================================+
 struct BifrostPipe__ {
 	//+=====================================================================================================+
@@ -53,23 +55,26 @@ struct BifrostPipe__ {
 };
 
 //+=============================================================================================================+
-//| Creates and sets inheritance information on the specified pipe handles.                                     |
+//| Creates and sets inheritance information on the standard streams for the child process.                     |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * InpPipe is the BifrostPipe__ structure containing the standard input of the child process.                |
-//| * ErrPipe is the BifrostPipe__ structure containing the standard error of the child process.                |
-//| * OutPipe is the BifrostPipe__ structure containing the standard output of the child process.               |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * InpPipe, ErrPipe, OutPipe must be passed in as non-NULL pointers.                                         |
-//| * InpPipe, ErrPipe, OutPipe must not contain any valid pipe handles.                                        |
+//| * InpPipe:                                                                                                  |
+//|   The structure containing pipes to the standard input of the child process. InpPipe must be passed in      |
+//|   as a non-NULL pointer. InpPipe must not contain any valid file handles or opened pipe ends.               |
+//|                                                                                                             |
+//| * ErrPipe:                                                                                                  |
+//|   The structure containing pipes to the standard error of the child process. ErrPipe must be passed in      |
+//|   as a non-NULL pointer. ErrPipe must not contain any valid file handles or opened pipe ends.               |
+//|                                                                                                             |
+//| * OutPipe:                                                                                                  |
+//|   The structure containing pipes to the standard output of the child process. OutPipe must be passed in     |
+//|   as a non-NULL pointer. OutPipe must not contain any valid file handles or opened pipe ends.               |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 static int BifrostCreatePipes__(struct BifrostPipe__ *InpPipe, struct BifrostPipe__ *ErrPipe, struct BifrostPipe__ *OutPipe) {
 	SECURITY_ATTRIBUTES SecAttr = { .nLength = sizeof(SECURITY_ATTRIBUTES), .bInheritHandle = TRUE };
@@ -115,50 +120,51 @@ static int BifrostCreatePipes__(struct BifrostPipe__ *InpPipe, struct BifrostPip
 }
 
 //+=============================================================================================================+
-//| Converts an Argv style array into a single string.                                                          |
+//| Flattens an Argv style array into a single string, applying quoting rules as needed.                        |
 //+=============================================================================================================+
-//| * Heap is the BifrostHeap structure to store the string into.                                               |
-//| * Argv is the command line of the program to execute.                                                       |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Heap, Argv must be passed in as non-NULL pointers.                                                        |
-//| * Argv must be a NULL terminated array containing NUL terminated strings.                                   |
-//| * Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is (re)allocated by this function and must    |
-//|   be freed by the caller.                                                                                   |
-//| * On success, this function adds a terminating NUL byte to Heap->Ptr[Heap->Len].                            |
+//| * Heap:                                                                                                     |
+//|   The memory to store the flattened string into. Heap must be passed in as non-NULL pointer, Heap->Cap      |
+//|   must be 0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be         |
+//|   freed by the caller. Heap is NUL terminated on success.                                                   |
+//|                                                                                                             |
+//| * Argv:                                                                                                     |
+//|   The command line of the program to execute. Argv must be passed in as a non-NULL pointer to a NULL        |
+//|   terminated array of NUL terminated strings.                                                               |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-static int BifrostArgvToString__(struct BifrostHeap *Heap, char *const Argv[]) {
-	struct BifrostSlice Slice = { 0 };
-	int Error = 0;
+static int BifrostArgvToString__(struct BifrostHeap *Heap, char *Argv[]) {
+	struct BifrostSlice Arg = { 0 }; int Error = 0;
 
 	for (size_t Index = Heap->Len = 0; Argv[Index] != NULL; Index += 1) {
-		Slice.Ptr = Argv[Index];
+		Arg.Ptr = Argv[Index];
 
-		if (strpbrk(Slice.Ptr, " \t\n\v\"") == NULL) {
-			if ((Error = BifrostHeapAppend(Heap, "%s%s", Slice.Ptr, (Argv[Index + 1] == NULL) ? "" : " ")) < 0) {
+		if (strpbrk(Arg.Ptr, " \t\n\v\"") == NULL) {
+			Error = BifrostHeapAppend(Heap, "%s%s", (Arg.Ptr[0] == '\0') ? "\\0" : Arg.Ptr, (Argv[Index + 1] == NULL) ? "" : " ");
+
+			if (Error < 0) {
 				return Error;
 			}
 		}
 		else {
-			Slice.Len = strlen(Slice.Ptr);
+			Arg.Len = strlen(Arg.Ptr), Error = BifrostHeapAppend(Heap, "\"");
 
-			if ((Error = BifrostHeapAppend(Heap, "\"")) < 0) {
-				return Error;
-			}
+			if (Error == 0) {
+				for (size_t Cursor = 0; Cursor < Arg.Len; Cursor += 1) {
+					Error = BifrostHeapAppend(Heap, "%s%c", (Arg.Ptr[Cursor] == '"') ? "\\" : "", Arg.Ptr[Cursor]);
 
-			for (size_t Cursor = 0; Cursor < Slice.Len; Cursor += 1) {
-				if ((Error = BifrostHeapAppend(Heap, "%s%c", (Slice.Ptr[Cursor] == '"') ? "\\" : "", Slice.Ptr[Cursor])) < 0) {
-					return Error;
+					if (Error < 0) {
+						return Error;
+					}
 				}
+
+				Error = BifrostHeapAppend(Heap, "\"%s", (Argv[Index + 1] == NULL) ? "" : " ");
 			}
 
-			if ((Error = BifrostHeapAppend(Heap, "\"%s", (Argv[Index + 1] == NULL) ? "" : " ")) < 0) {
+			if (Error < 0) {
 				return Error;
 			}
 		}
@@ -168,69 +174,73 @@ static int BifrostArgvToString__(struct BifrostHeap *Heap, char *const Argv[]) {
 }
 
 //+=============================================================================================================+
-//| Closes unused pipe handles and converts used pipe handles to file descriptors.                              |
+//| Closes all unused pipe ends and converts the handles of the used ones to file descriptors.                  |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * InpPipe is the BifrostPipe__ structure containing the standard input of the child process.                |
-//| * ErrPipe is the BifrostPipe__ structure containing the standard error of the child process.                |
-//| * OutPipe is the BifrostPipe__ structure containing the standard output of the child process.               |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * InpPipe, ErrPipe, OutPipe must be passed in as non-NULL pointers.                                         |
-//| * InpPipe, ErrPipe, OutPipe must either contain valid pipe handles or NULL.                                 |
+//| * InpPipe:                                                                                                  |
+//|   The structure containing pipes to the standard input of the child process. InpPipe must be passed in      |
+//|   as a non-NULL pointer. InpPipe must contain valid file handles or NULL for unopened pipe ends.            |
+//|                                                                                                             |
+//| * ErrPipe:                                                                                                  |
+//|   The structure containing pipes to the standard error of the child process. ErrPipe must be passed in      |
+//|   as a non-NULL pointer. ErrPipe must contain valid file handles or NULL for unopened pipe ends.            |
+//|                                                                                                             |
+//| * OutPipe:                                                                                                  |
+//|   The structure containing pipes to the standard output of the child process. OutPipe must be passed in     |
+//|   as a non-NULL pointer. OutPipe must contain valid file handles or NULL for unopened pipe ends.            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 static int BifrostExtractFile__(struct BifrostPipe__ *InpPipe, struct BifrostPipe__ *ErrPipe, struct BifrostPipe__ *OutPipe) {
 	int Error = 0;
 
 	if (InpPipe->File != NULL) {
-		if ((*InpPipe->File = _open_osfhandle((intptr_t)InpPipe->WrEnd, _O_WRONLY)) < 0) {
-			Error = -errno;
-			(void)CloseHandle(InpPipe->WrEnd);
+		if ((*InpPipe->File = _open_osfhandle((long long int)InpPipe->WrEnd, _O_WRONLY)) < 0) {
+			Error = -errno, (void)CloseHandle(InpPipe->WrEnd);
 		}
 
-		(void)CloseHandle(InpPipe->RdEnd); InpPipe->RdEnd = InpPipe->WrEnd = NULL;
+		(void)CloseHandle(InpPipe->RdEnd), InpPipe->RdEnd = InpPipe->WrEnd = NULL;
 	}
 
 	if (ErrPipe->File != NULL) {
-		if ((*ErrPipe->File = _open_osfhandle((intptr_t)ErrPipe->RdEnd, _O_RDONLY)) < 0) {
-			Error = -errno;
-			(void)CloseHandle(ErrPipe->RdEnd);
+		if ((*ErrPipe->File = _open_osfhandle((long long int)ErrPipe->RdEnd, _O_RDONLY)) < 0) {
+			Error = -errno, (void)CloseHandle(ErrPipe->RdEnd);
 		}
 
-		(void)CloseHandle(ErrPipe->WrEnd); ErrPipe->RdEnd = ErrPipe->WrEnd = NULL;
+		(void)CloseHandle(ErrPipe->WrEnd), ErrPipe->RdEnd = ErrPipe->WrEnd = NULL;
 	}
 
 	if (OutPipe->File != NULL) {
-		if ((*OutPipe->File = _open_osfhandle((intptr_t)OutPipe->RdEnd, _O_RDONLY)) < 0) {
-			Error = -errno;
-			(void)CloseHandle(OutPipe->RdEnd);
+		if ((*OutPipe->File = _open_osfhandle((long long int)OutPipe->RdEnd, _O_RDONLY)) < 0) {
+			Error = -errno, (void)CloseHandle(OutPipe->RdEnd);
 		}
 
-		(void)CloseHandle(OutPipe->WrEnd); OutPipe->RdEnd = OutPipe->WrEnd = NULL;
+		(void)CloseHandle(OutPipe->WrEnd), OutPipe->RdEnd = OutPipe->WrEnd = NULL;
 	}
 
 	return Error;
 }
 
 //+=============================================================================================================+
-//| Closes all the pipes handles opened by BifrostProcInit() and returns Error.                                 |
+//| Closes all the pipes opened by BifrostProcInit() and returns Error.                                         |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * InpPipe is the BifrostPipe__ structure containing the standard input of the child process.                |
-//| * ErrPipe is the BifrostPipe__ structure containing the standard error of the child process.                |
-//| * OutPipe is the BifrostPipe__ structure containing the standard output of the child process.               |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * InpPipe, ErrPipe, OutPipe must either contain valid pipe handles or NULL.                                 |
+//| * InpPipe:                                                                                                  |
+//|   The structure containing pipes to the standard input of the child process. InpPipe must contain valid     |
+//|   file handles or NULL for unopened pipe ends.                                                              |
+//|                                                                                                             |
+//| * ErrPipe:                                                                                                  |
+//|   The structure containing pipes to the standard error of the child process. ErrPipe must contain valid     |
+//|   file handles or NULL for unopened pipe ends.                                                              |
+//|                                                                                                             |
+//| * OutPipe:                                                                                                  |
+//|   The structure containing pipes to the standard output of the child process. OutPipe must contain valid    |
+//|   file handles or NULL for unopened pipe ends.                                                              |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -275,82 +285,90 @@ static int BifrostClosePipes__(struct BifrostPipe__ InpPipe, struct BifrostPipe_
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Argv is the command line of the program to execute.                                                       |
-//| * StdInp is the standard input file descriptor of the child process.                                        |
-//| * StdErr is the standard error file descriptor of the child process.                                        |
-//| * StdOut is the standard output file descriptor of the child process.                                       |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Argv must be passed in as a non-NULL pointer.                                                             |
-//| * Argv must be a NULL terminated array containing NUL terminated strings.                                   |
-//| * If Std{ Inp, Err, Out } is passed in as NULL:                                                             |
-//|   - The specified standard stream will be inherited from the parent process.                                |
-//| * The process created by this function should be waited on using BifrostProcWait().                         |
+//| * Argv:                                                                                                     |
+//|   The command line of the program to execute. Argv must be passed in as a non-NULL pointer to a NULL        |
+//|   terminated array of NUL terminated strings.                                                               |
+//|                                                                                                             |
+//| * StdInp:                                                                                                   |
+//|   The standard input file descriptor of the child process. If StdInp is passed in as NULL, the standard     |
+//|   input stream of the parent process will be inherited by the child process.                                |
+//|                                                                                                             |
+//| * StdErr:                                                                                                   |
+//|   The standard error file descriptor of the child process. If StdErr is passed in as NULL, the standard     |
+//|   error stream of the parent process will be inherited by the child process.                                |
+//|                                                                                                             |
+//| * StdOut:                                                                                                   |
+//|   The standard output file descriptor of the child process. If StdOut is passed in as NULL, the standard    |
+//|   output stream of the parent process will be inherited by the child process.                               |
+//|                                                                                                             |
+//| * Pid:                                                                                                      |
+//|   The process ID of the newly spawned child process. Pid must be passed in as a non-NULL pointer. The       |
+//|   returned process ID must be waited on using BifrostProcWait().                                            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return the PID of the child process on success, and on errors, this function will        |
-//| return a negative number that corresponds to the detected error.                                            |
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-intptr_t BifrostProcInit(char *const Argv[], int *StdInp, int *StdErr, int *StdOut) {
-	if (Argv == NULL || Argv[0] == NULL) {
+int BifrostProcInit(char *Argv[], int *StdInp, int *StdErr, int *StdOut, long long int *Pid) {
+	if (Argv == NULL || Argv[0] == NULL || Pid == NULL) {
 		return -EINVAL;
 	}
 
 	struct BifrostPipe__ InpPipe = { NULL, NULL, StdInp };
 	struct BifrostPipe__ ErrPipe = { NULL, NULL, StdErr };
 	struct BifrostPipe__ OutPipe = { NULL, NULL, StdOut };
-	int Error = 0;
 
-	if ((Error = BifrostCreatePipes__(&InpPipe, &ErrPipe, &OutPipe)) < 0) {
+	int Error = BifrostCreatePipes__(&InpPipe, &ErrPipe, &OutPipe);
+
+	if (Error < 0) {
 		return BifrostClosePipes__(InpPipe, ErrPipe, OutPipe, Error);
 	}
 
-	struct BifrostHeap Heap = { 0 };
+	PROCESS_INFORMATION ProcessInfo = { 0 }; struct BifrostHeap Heap = { 0 }; Error = BifrostArgvToString__(&Heap, Argv);
 
-	if ((Error = BifrostArgvToString__(&Heap, Argv)) < 0) {
-		return (BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), BifrostClosePipes__(InpPipe, ErrPipe, OutPipe, Error));
+	if (Error == 0) {
+		Error = CreateProcessA(
+			NULL,
+			(LPSTR)Heap.Ptr,
+			NULL,
+			NULL,
+			TRUE,
+			0,
+			NULL,
+			NULL,
+			&(STARTUPINFO) { .cb = sizeof(STARTUPINFO), .dwFlags = STARTF_USESTDHANDLES, .hStdInput = InpPipe.RdEnd, .hStdError = ErrPipe.WrEnd, .hStdOutput = OutPipe.WrEnd },
+			&ProcessInfo
+		);
+
+		Error = (Error == 0) ? -BifrostMapError(GetLastError()) : 0;
 	}
 
-	PROCESS_INFORMATION ProcessInfo = { 0 };
+	BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED);
 
-	Error = CreateProcess(
-		NULL,
-		(LPSTR)Heap.Ptr,
-		NULL,
-		NULL,
-		TRUE,
-		0,
-		NULL,
-		NULL,
-		&(STARTUPINFO) { .cb = sizeof(STARTUPINFO), .dwFlags = STARTF_USESTDHANDLES, .hStdInput = InpPipe.RdEnd, .hStdError = ErrPipe.WrEnd, .hStdOutput = OutPipe.WrEnd },
-		&ProcessInfo
-	);
-
-	if ((BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), Error) == FALSE) {
-		return BifrostClosePipes__(InpPipe, ErrPipe, OutPipe, -BifrostMapError(GetLastError()));
+	if (Error < 0) {
+		return BifrostClosePipes__(InpPipe, ErrPipe, OutPipe, Error);
 	}
 
-	(void)CloseHandle(ProcessInfo.hThread);
+	(void)CloseHandle(ProcessInfo.hThread), Error = BifrostExtractFile__(&InpPipe, &ErrPipe, &OutPipe);
 
-	if ((Error = BifrostExtractFile__(&InpPipe, &ErrPipe, &OutPipe)) < 0) {
+	if (Error < 0) {
 		if (StdInp != NULL && *StdInp >= 0) {
-			(void)close(*StdInp); *StdInp = -1;
+			(void)close(*StdInp), *StdInp = -1;
 		}
 
 		if (StdErr != NULL && *StdErr >= 0) {
-			(void)close(*StdErr); *StdErr = -1;
+			(void)close(*StdErr), *StdErr = -1;
 		}
 
 		if (StdOut != NULL && *StdOut >= 0) {
-			(void)close(*StdOut); *StdOut = -1;
+			(void)close(*StdOut), *StdOut = -1;
 		}
 
-		return (BifrostProcWait((intptr_t)ProcessInfo.hProcess), Error);
+		return BifrostProcWait((long long int)ProcessInfo.hProcess), Error;
 	}
 
-	return (intptr_t)ProcessInfo.hProcess;
+	return *Pid = (long long int)ProcessInfo.hProcess, 0;
 }
 
 //+=============================================================================================================+
@@ -358,18 +376,16 @@ intptr_t BifrostProcInit(char *const Argv[], int *StdInp, int *StdErr, int *StdO
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Pid is the child process to wait for.                                                                     |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Pid must be a valid identifier to a process created by BifrostProcInit().                                 |
+//| * Pid:                                                                                                      |
+//|   The process ID of the child process to wait for. Pid must refer to a valid child process spawned by       |
+//|   BifrostProcInit().                                                                                        |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return the exit code of the child process on success, and on errors, this function       |
-//| will return a negative number that corresponds to the detected error.                                       |
+//| will return a negative number that corresponds to the detected error, i.e., -errno.                         |
 //+=============================================================================================================+
-int BifrostProcWait(intptr_t Pid) {
+int BifrostProcWait(long long int Pid) {
 	if (Pid <= 0) {
 		return -EINVAL;
 	}
@@ -377,10 +393,10 @@ int BifrostProcWait(intptr_t Pid) {
 	int Error = 0;
 
 	if (WaitForSingleObject((void *)Pid, INFINITE) == WAIT_FAILED || GetExitCodeProcess((void *)Pid, (void *)&Error) == 0) {
-		Error = -BifrostMapError(GetLastError());
+		return -BifrostMapError(GetLastError());
 	}
 
-	return (CloseHandle((void *)Pid), Error);
+	return CloseHandle((void *)Pid), Error;
 }
 
 //+=============================================================================================================+
@@ -389,7 +405,7 @@ int BifrostProcWait(intptr_t Pid) {
 #else
 
 //+=============================================================================================================+
-//| Anonymous pipe to the standard streams of a child process.                                                  |
+//| Anonymous pipes to the standard streams of a child process.                                                 |
 //+=============================================================================================================+
 struct BifrostPipe__ {
 	//+=====================================================================================================+
@@ -409,34 +425,36 @@ struct BifrostPipe__ {
 };
 
 //+=============================================================================================================+
-//| Creates non-blocking pipes for the specified standard streams.                                              |
+//| Creates non-blocking pipes for the standard streams of the child process.                                   |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * InpPipe is the BifrostPipe__ structure containing the standard input of the child process.                |
-//| * ErrPipe is the BifrostPipe__ structure containing the standard error of the child process.                |
-//| * OutPipe is the BifrostPipe__ structure containing the standard output of the child process.               |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * InpPipe, ErrPipe, OutPipe must be passed in as non-NULL pointers.                                         |
-//| * InpPipe, ErrPipe, OutPipe must not contain any valid pipe descriptors.                                    |
+//| * InpPipe:                                                                                                  |
+//|   The structure containing pipes to the standard input of the child process. InpPipe must be passed in      |
+//|   as a non-NULL pointer. InpPipe must not contain any valid file descriptors or opened pipe ends.           |
+//|                                                                                                             |
+//| * ErrPipe:                                                                                                  |
+//|   The structure containing pipes to the standard error of the child process. ErrPipe must be passed in      |
+//|   as a non-NULL pointer. ErrPipe must not contain any valid file descriptors or opened pipe ends.           |
+//|                                                                                                             |
+//| * OutPipe:                                                                                                  |
+//|   The structure containing pipes to the standard output of the child process. OutPipe must be passed in     |
+//|   as a non-NULL pointer. OutPipe must not contain any valid file descriptors or opened pipe ends.           |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 static int BifrostCreatePipes__(struct BifrostPipe__ *InpPipe, struct BifrostPipe__ *ErrPipe, struct BifrostPipe__ *OutPipe) {
-	int Pipe[2] = { -1, -1 };
-	int Error = 0;
+	int Pipe[2] = { -1, -1 }; int Error = 0;
 
 	if (InpPipe->File != NULL) {
 		if (pipe(Pipe) < 0 || fcntl(Pipe[0], F_SETFL, O_RDONLY | O_NONBLOCK) < 0 || fcntl(Pipe[1], F_SETFL, O_WRONLY | O_NONBLOCK) < 0) {
 			Error = -errno;
 		}
 
-		InpPipe->RdEnd = Pipe[0]; InpPipe->WrEnd = Pipe[1];
+		InpPipe->RdEnd = Pipe[0], InpPipe->WrEnd = Pipe[1];
 	}
 
 	if (ErrPipe->File != NULL) {
@@ -444,7 +462,7 @@ static int BifrostCreatePipes__(struct BifrostPipe__ *InpPipe, struct BifrostPip
 			Error = -errno;
 		}
 
-		ErrPipe->RdEnd = Pipe[0]; ErrPipe->WrEnd = Pipe[1];
+		ErrPipe->RdEnd = Pipe[0], ErrPipe->WrEnd = Pipe[1];
 	}
 
 	if (OutPipe->File != NULL) {
@@ -452,30 +470,33 @@ static int BifrostCreatePipes__(struct BifrostPipe__ *InpPipe, struct BifrostPip
 			Error = -errno;
 		}
 
-		OutPipe->RdEnd = Pipe[0]; OutPipe->WrEnd = Pipe[1];
+		OutPipe->RdEnd = Pipe[0], OutPipe->WrEnd = Pipe[1];
 	}
 
 	return Error;
 }
 
 //+=============================================================================================================+
-//| Closes unused pipe file descriptors and duplicates the used ones.                                           |
+//| Closes all unused pipe ends and duplicates the file descriptors of the used ones.                           |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * InpPipe is the BifrostPipe__ structure containing the standard input of the child process.                |
-//| * ErrPipe is the BifrostPipe__ structure containing the standard error of the child process.                |
-//| * OutPipe is the BifrostPipe__ structure containing the standard output of the child process.               |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * InpPipe, ErrPipe, OutPipe must be passed in as non-NULL pointers.                                         |
-//| * InpPipe, ErrPipe, OutPipe must either contain valid pipe descriptors or -1.                               |
+//| * InpPipe:                                                                                                  |
+//|   The structure containing pipes to the standard input of the child process. InpPipe must be passed in      |
+//|   as a non-NULL pointer. InpPipe must contain valid file descriptors or -1 for unopened pipe ends.          |
+//|                                                                                                             |
+//| * ErrPipe:                                                                                                  |
+//|   The structure containing pipes to the standard error of the child process. ErrPipe must be passed in      |
+//|   as a non-NULL pointer. ErrPipe must contain valid file descriptors or -1 for unopened pipe ends.          |
+//|                                                                                                             |
+//| * OutPipe:                                                                                                  |
+//|   The structure containing pipes to the standard output of the child process. OutPipe must be passed in     |
+//|   as a non-NULL pointer. OutPipe must contain valid file descriptors or -1 for unopened pipe ends.          |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 static int BifrostDuplicatePipes__(struct BifrostPipe__ *InpPipe, struct BifrostPipe__ *ErrPipe, struct BifrostPipe__ *OutPipe) {
 	int Error = 0;
@@ -485,8 +506,8 @@ static int BifrostDuplicatePipes__(struct BifrostPipe__ *InpPipe, struct Bifrost
 			Error = -errno;
 		}
 
-		(void)close(InpPipe->RdEnd); InpPipe->RdEnd = -1;
-		(void)close(InpPipe->WrEnd); InpPipe->WrEnd = -1;
+		(void)close(InpPipe->RdEnd), InpPipe->RdEnd = -1;
+		(void)close(InpPipe->WrEnd), InpPipe->WrEnd = -1;
 	}
 
 	if (ErrPipe->File != NULL) {
@@ -494,8 +515,8 @@ static int BifrostDuplicatePipes__(struct BifrostPipe__ *InpPipe, struct Bifrost
 			Error = -errno;
 		}
 
-		(void)close(ErrPipe->RdEnd); ErrPipe->RdEnd = -1;
-		(void)close(ErrPipe->WrEnd); ErrPipe->WrEnd = -1;
+		(void)close(ErrPipe->RdEnd), ErrPipe->RdEnd = -1;
+		(void)close(ErrPipe->WrEnd), ErrPipe->WrEnd = -1;
 	}
 
 	if (OutPipe->File != NULL) {
@@ -503,25 +524,29 @@ static int BifrostDuplicatePipes__(struct BifrostPipe__ *InpPipe, struct Bifrost
 			Error = -errno;
 		}
 
-		(void)close(OutPipe->RdEnd); OutPipe->RdEnd = -1;
-		(void)close(OutPipe->WrEnd); OutPipe->WrEnd = -1;
+		(void)close(OutPipe->RdEnd), OutPipe->RdEnd = -1;
+		(void)close(OutPipe->WrEnd), OutPipe->WrEnd = -1;
 	}
 
 	return Error;
 }
 
 //+=============================================================================================================+
-//| Closes all the pipes descriptors opened by BifrostProcInit() and returns Error.                             |
+//| Closes all the pipes opened by BifrostProcInit() and returns Error.                                         |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * InpPipe is the BifrostPipe__ structure containing the standard input of the child process.                |
-//| * ErrPipe is the BifrostPipe__ structure containing the standard error of the child process.                |
-//| * OutPipe is the BifrostPipe__ structure containing the standard output of the child process.               |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * InpPipe, ErrPipe, OutPipe must either contain valid pipe descriptors or -1.                               |
+//| * InpPipe:                                                                                                  |
+//|   The structure containing pipes to the standard input of the child process. InpPipe must contain valid     |
+//|   file descriptors or -1 for unopened pipe ends.                                                            |
+//|                                                                                                             |
+//| * ErrPipe:                                                                                                  |
+//|   The structure containing pipes to the standard error of the child process. ErrPipe must contain valid     |
+//|   file descriptors or -1 for unopened pipe ends.                                                            |
+//|                                                                                                             |
+//| * OutPipe:                                                                                                  |
+//|   The structure containing pipes to the standard output of the child process. OutPipe must contain valid    |
+//|   file descriptors or -1 for unopened pipe ends.                                                            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -566,67 +591,75 @@ static int BifrostClosePipes__(struct BifrostPipe__ InpPipe, struct BifrostPipe_
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Argv is the command line of the program to execute.                                                       |
-//| * StdInp is the standard input file descriptor of the child process.                                        |
-//| * StdErr is the standard error file descriptor of the child process.                                        |
-//| * StdOut is the standard output file descriptor of the child process.                                       |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Argv must be passed in as a non-NULL pointer.                                                             |
-//| * Argv must be a NULL terminated array containing NUL terminated strings.                                   |
-//| * If Std{ Inp, Err, Out } is passed in as NULL:                                                             |
-//|   - The specified standard stream will be inherited from the parent process.                                |
-//| * The process created by this function should be waited on using BifrostProcWait().                         |
+//| * Argv:                                                                                                     |
+//|   The command line of the program to execute. Argv must be passed in as a non-NULL pointer to a NULL        |
+//|   terminated array of NUL terminated strings.                                                               |
+//|                                                                                                             |
+//| * StdInp:                                                                                                   |
+//|   The standard input file descriptor of the child process. If StdInp is passed in as NULL, the standard     |
+//|   input stream of the parent process will be inherited by the child process.                                |
+//|                                                                                                             |
+//| * StdErr:                                                                                                   |
+//|   The standard error file descriptor of the child process. If StdErr is passed in as NULL, the standard     |
+//|   error stream of the parent process will be inherited by the child process.                                |
+//|                                                                                                             |
+//| * StdOut:                                                                                                   |
+//|   The standard output file descriptor of the child process. If StdOut is passed in as NULL, the standard    |
+//|   output stream of the parent process will be inherited by the child process.                               |
+//|                                                                                                             |
+//| * Pid:                                                                                                      |
+//|   The process ID of the newly spawned child process. Pid must be passed in as a non-NULL pointer. The       |
+//|   returned process ID must be waited on using BifrostProcWait().                                            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return the PID of the child process on success, and on errors, this function will        |
-//| return a negative number that corresponds to the detected error.                                            |
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-intptr_t BifrostProcInit(char *const Argv[], int *StdInp, int *StdErr, int *StdOut) {
-	if (Argv == NULL || Argv[0] == NULL) {
+int BifrostProcInit(char *Argv[], int *StdInp, int *StdErr, int *StdOut, long long int *Pid) {
+	if (Argv == NULL || Argv[0] == NULL || Pid == NULL) {
 		return -EINVAL;
 	}
 
 	struct BifrostPipe__ InpPipe = { -1, -1, StdInp };
 	struct BifrostPipe__ ErrPipe = { -1, -1, StdErr };
 	struct BifrostPipe__ OutPipe = { -1, -1, StdOut };
-	int Error = 0;
 
-	if ((Error = BifrostCreatePipes__(&InpPipe, &ErrPipe, &OutPipe)) < 0) {
+	int Error = BifrostCreatePipes__(&InpPipe, &ErrPipe, &OutPipe);
+
+	if (Error < 0) {
 		return BifrostClosePipes__(InpPipe, ErrPipe, OutPipe, Error);
 	}
 
-	if ((Error = fork()) > 0) {
-		if (StdInp != NULL) {
-			(void)close(InpPipe.RdEnd); *StdInp = InpPipe.WrEnd;
-		}
+	switch (*Pid = fork()) {
+		case -1:
+			return BifrostClosePipes__(InpPipe, ErrPipe, OutPipe, -errno);
 
-		if (StdErr != NULL) {
-			(void)close(ErrPipe.WrEnd); *StdErr = ErrPipe.RdEnd;
-		}
+		case 0:
+			Error = BifrostDuplicatePipes__(&InpPipe, &ErrPipe, &OutPipe);
 
-		if (StdOut != NULL) {
-			(void)close(OutPipe.WrEnd); *StdOut = OutPipe.RdEnd;
-		}
+			if (Error == 0) {
+				extern char **environ;
+				Error = (execve(Argv[0], Argv, environ) < 0) ? -errno : 0;
+			}
 
-		return (intptr_t)Error;
-	}
-
-	if (Error == 0) {
-		if ((Error = BifrostDuplicatePipes__(&InpPipe, &ErrPipe, &OutPipe)) < 0) {
 			_exit(Error);
-		}
 
-		extern char **environ;
+		default:
+			if (StdInp != NULL) {
+				(void)close(InpPipe.RdEnd), *StdInp = InpPipe.WrEnd;
+			}
 
-		if (execve(Argv[0], Argv, environ) < 0) {
-			_exit(-errno);
-		}
+			if (StdErr != NULL) {
+				(void)close(ErrPipe.WrEnd), *StdErr = ErrPipe.RdEnd;
+			}
+
+			if (StdOut != NULL) {
+				(void)close(OutPipe.WrEnd), *StdOut = OutPipe.RdEnd;
+			}
+
+			return 0;
 	}
-
-	return BifrostClosePipes__(InpPipe, ErrPipe, OutPipe, -errno);
 }
 
 //+=============================================================================================================+
@@ -634,24 +667,33 @@ intptr_t BifrostProcInit(char *const Argv[], int *StdInp, int *StdErr, int *StdO
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Pid is the child process to wait for.                                                                     |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Pid must be a valid identifier to a process created by BifrostProcInit().                                 |
+//| * Pid:                                                                                                      |
+//|   The process ID of the child process to wait for. Pid must refer to a valid child process spawned by       |
+//|   BifrostProcInit().                                                                                        |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return the exit code of the child process on success, and on errors, this function       |
-//| will return a negative number that corresponds to the detected error.                                       |
+//| will return a negative number that corresponds to the detected error, i.e., -errno.                         |
 //+=============================================================================================================+
-int BifrostProcWait(intptr_t Pid) {
+int BifrostProcWait(long long int Pid) {
 	if (Pid <= 0) {
 		return -EINVAL;
 	}
 
-	int Error = 0;
-	return (waitpid((int)Pid, &Error, 0) < 0) ? -errno : ((WIFEXITED(Error) != 1) ? 1 : (signed char)WEXITSTATUS(Error));
+	for (int Error = 0; /* ( x _ x ) */; /* ( x _ x) */) {
+		if (waitpid((pid_t)Pid, &Error, 0) < 0) {
+			return -errno;
+		}
+
+		if (WIFEXITED(Error) == 1) {
+			return (signed char)WEXITSTATUS(Error);
+		}
+
+		if (WIFSIGNALED(Error) == 1) {
+			return 1;
+		}
+	}
 }
 
 //+=============================================================================================================+

@@ -19,7 +19,9 @@
 #include <errno.h>
 
 #if defined(_WIN32)
-	#define WIN32_LEAN_AND_MEAN (1)
+	#if !defined(WIN32_LEAN_AND_MEAN)
+		#define WIN32_LEAN_AND_MEAN (1)
+	#endif
 	#include <windows.h>
 #endif
 
@@ -30,14 +32,16 @@
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * ErrNum is the error code to translate.                                                                    |
+//| * Error:                                                                                                    |
+//|   The Windows error code to translate.                                                                      |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return the translated errno value.                                                       |
+//| This function will return the translated errno value. Calling this function on a non-Windows operating      |
+//| system will always yield ENOSYS.                                                                            |
 //+=============================================================================================================+
-int BifrostMapError(unsigned int ErrNum) {
-	switch (ErrNum) {
+int BifrostMapError(unsigned int Error) {
+	switch (Error) {
 		case 0:
 			return 0;
 
@@ -200,15 +204,16 @@ int BifrostMapError(unsigned int ErrNum) {
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * ErrNum is the error code to translate.                                                                    |
+//| * Error:                                                                                                    |
+//|   The Windows error code to translate.                                                                      |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return the translated errno value.                                                       |
+//| This function will return the translated errno value. Calling this function on a non-Windows operating      |
+//| system will always yield ENOSYS.                                                                            |
 //+=============================================================================================================+
-int BifrostMapError(unsigned int ErrNum) {
-	(void)ErrNum;
-	return EINVAL;
+int BifrostMapError(unsigned int Error) {
+	return (void)Error, ENOSYS;
 }
 
 //+=============================================================================================================+

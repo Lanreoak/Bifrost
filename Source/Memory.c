@@ -17,7 +17,6 @@
 
 #include <Bifrost.h>
 #include <errno.h>
-#include <limits.h>
 #include <stdlib.h>
 
 //+=============================================================================================================+
@@ -25,24 +24,41 @@
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr is the memory to fill.                                                                                |
-//| * Len is the range / amount of Ptr to fill with zeroes.                                                     |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Ptr must be passed in as a non-NULL pointer.                                                              |
-//| * Len must be a size within the memory range referred to by Ptr.                                            |
+//| * Ptr:                                                                                                      |
+//|   The pointer to the memory fill. Ptr must be passed in as a non-NULL pointer.                              |
+//|                                                                                                             |
+//| * Len:                                                                                                      |
+//|   The range / amount of Ptr to fill with zeroes.                                                            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function has no return value.                                                                          |
+//| This function has no return value. Invalid function parameters are not handled by this function.            |
 //+=============================================================================================================+
 static inline void BifrostZeroMemory__(void *Ptr, size_t Len) {
-	volatile unsigned char *Ptr__ = (volatile unsigned char *)Ptr;
+	for (volatile char *Ptr__ = (volatile char *)Ptr; Len > 0; Ptr__[Len -= 1] = 0);
+}
 
-	while (Len > 0) {
-		Ptr__[Len -= 1] = 0;
-	}
+//+=============================================================================================================+
+//| Computes and returns an aligned length that can hold Cap elements of the specified TypeSize.                |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| * Cap:                                                                                                      |
+//|   The amount of objects / elements required. Cap must be > 0 and < PTRDIFF_MAX.                             |
+//|                                                                                                             |
+//| * TypeSize:                                                                                                 |
+//|   The size of the type of the required object, i.e., sizeof(T). TypeSize must be > 0 and < PTRDIFF_MAX.     |
+//|                                                                                                             |
+//| * Align:                                                                                                    |
+//|   The alignment of the required object, i.e., alignof(T). Align must be > 0 and < PTRDIFF_MAX.              |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return the computed length. Invalid function parameters are not handled by this          |
+//| function.                                                                                                   |
+//+=============================================================================================================+
+size_t BifrostAlignLen(size_t Cap, size_t TypeSize, size_t Align) {
+	return (Cap * TypeSize) + Align - 1;
 }
 
 //+=============================================================================================================+
@@ -50,101 +66,94 @@ static inline void BifrostZeroMemory__(void *Ptr, size_t Len) {
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr is the pointer to the allocated memory.                                                               |
-//| * Align is the required alignment.                                                                          |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Ptr must be passed in as a non-NULL pointer.                                                              |
-//| * Align must be > 0 and < UINTPTR_MAX.                                                                      |
-//| * Ptr must have been allocated with enough memory to contain the required object.                           |
+//| * Ptr:                                                                                                      |
+//|   The pointer to the allocated memory. Ptr must be passed in as a non-NULL pointer to a memory range        |
+//|   allocated using the result of BifrostAlignLen().                                                          |
+//|                                                                                                             |
+//| * Align:                                                                                                    |
+//|   The alignment of the required object, i.e., alignof(T). Align must be > 0 and < PTRDIFF_MAX.              |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return a suitably aligned pointer on success, and on errors, this function will return   |
-//| NULL.                                                                                                       |
+//| This function will return the aligned pointer. Invalid function parameters are not handled by this          |
+//| function.                                                                                                   |
 //+=============================================================================================================+
 void *BifrostAlignPtr(void *Ptr, size_t Align) {
-	if (Ptr == NULL || Align == 0 || Align >= UINTPTR_MAX - (uintptr_t)Ptr) {
-		return NULL;
-	}
-
-	return (void *)((((uintptr_t)Ptr + Align - 1) / Align) * Align);
+	return (void *)((((unsigned long long int)Ptr + Align - 1) / Align) * Align);
 }
 
 //+=============================================================================================================+
-//| (Re)allocates *Ptr, handles integer overflows in allocation logic and updates *Cap on success.              |
+//| (Re)allocates Ptr, handles overflows and updates Cap on success.                                            |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr is the memory to (re)allocate.                                                                        |
-//| * Cap is the integer to store the amount of allocated memory into.                                          |
-//| * Offset is the size of the type of the objects in *Ptr.                                                    |
-//| * NewCap is the number of objects that *Ptr should be able to contain on success.                           |
-//| * Flag                                                                                                      |
+//| * Ptr:                                                                                                      |
+//|   The memory to (re)allocate. Ptr must be passed in as a non-NULL pointer. Ptr[0] must be a NULL pointer    |
+//|   if the BIFROST_MEM_RALLOC flag is not set.                                                                |
+//|                                                                                                             |
+//| * Cap:                                                                                                      |
+//|   The amount of memory currently allocated to Ptr. Cap must be passed in as a non-NULL pointer if the       |
+//|   BIFROST_MEM_RALLOC flag is set.                                                                           |
+//|                                                                                                             |
+//| * TypeSize:                                                                                                 |
+//|   The size of the type of the objects in Ptr, i.e., sizeof(Ptr[0][0]).                                      |
+//|                                                                                                             |
+//| * NewCap:                                                                                                   |
+//|   The amount of memory to allocate to Ptr. NewCap must be > Cap[0] if the BIFROST_MEM_RALLOC flag is set.   |
+//|                                                                                                             |
+//| * Flag:                                                                                                     |
 //|   BIFROST_MEM_ZEROED                                                                                        |
 //|   Fill the newly allocated memory range with zeroes.                                                        |
 //|                                                                                                             |
 //|   BIFROST_MEM_RALLOC                                                                                        |
-//|   (Re)allocate *Ptr using realloc(3) instead of malloc(3).                                                  |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * If BIFROST_MEM_RALLOC is set in Flag:                                                                     |
-//|   - Ptr, Cap must be passed in as non-NULL pointers.                                                        |
-//|   - *Cap must be < NewCap.                                                                                  |
-//|   Else:                                                                                                     |
-//|   - Ptr must be passed in as a non-NULL pointer, and *Ptr must be a NULL pointer.                           |
-//|   - Cap can be optionally NULL, if the amount of allocated memory is not needed.                            |
-//| * NewCap, Offset, (NewCap * Offset) must be > 0 and < PTRDIFF_MAX.                                          |
+//|   (Re)allocate Ptr using realloc(3) instead of malloc(3).                                                   |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-int BifrostMemAlloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int Flag) {
+int BifrostMemAlloc(void **Ptr, size_t *Cap, size_t TypeSize, size_t NewCap, int Flag) {
 	if ((Flag & BIFROST_MEM_RALLOC) == BIFROST_MEM_RALLOC) {
-		if (Ptr == NULL || Cap == NULL || *Cap >= NewCap || NewCap == 0 || Offset == 0) {
+		if (Ptr == NULL || Cap == NULL || *Cap >= NewCap || NewCap == 0 || NewCap >= PTRDIFF_MAX || TypeSize == 0 || TypeSize >= PTRDIFF_MAX) {
 			return -EINVAL;
 		}
 
-		if (NewCap >= (PTRDIFF_MAX / Offset) || NewCap >= (SIZE_MAX / Offset)) {
+		if (NewCap >= (PTRDIFF_MAX / TypeSize)) {
 			return -ERANGE;
 		}
 
-		void *NewPtr = realloc(*Ptr, NewCap * Offset);
+		void *NewPtr = realloc(*Ptr, NewCap * TypeSize);
 
 		if (NewPtr == NULL) {
 			return -errno;
 		}
 
 		if ((Flag & BIFROST_MEM_ZEROED) == BIFROST_MEM_ZEROED) {
-			BifrostZeroMemory__(&((char *)NewPtr)[*Cap * Offset], (NewCap * Offset) - (*Cap * Offset));
+			BifrostZeroMemory__(&((char *)NewPtr)[*Cap * TypeSize], (NewCap - *Cap) * TypeSize);
 		}
 
-		*Ptr = NewPtr;
-		*Cap = NewCap;
+		*Ptr = NewPtr, *Cap = NewCap;
 	}
 	else {
-		if (Ptr == NULL || *Ptr != NULL || NewCap == 0 || Offset == 0) {
+		if (Ptr == NULL || *Ptr != NULL || NewCap == 0 || NewCap >= PTRDIFF_MAX || TypeSize == 0 || TypeSize >= PTRDIFF_MAX) {
 			return -EINVAL;
 		}
 
-		if (NewCap >= (PTRDIFF_MAX / Offset) || NewCap >= (SIZE_MAX / Offset)) {
+		if (NewCap >= (PTRDIFF_MAX / TypeSize)) {
 			return -ERANGE;
 		}
 
-		if ((*Ptr = malloc(NewCap * Offset)) == NULL) {
+		if ((*Ptr = malloc(NewCap * TypeSize)) == NULL) {
 			return -errno;
+		}
+
+		if ((Flag & BIFROST_MEM_ZEROED) == BIFROST_MEM_ZEROED) {
+			BifrostZeroMemory__((char *)*Ptr, NewCap * TypeSize);
 		}
 
 		if (Cap != NULL) {
 			*Cap = NewCap;
-		}
-
-		if ((Flag & BIFROST_MEM_ZEROED) == BIFROST_MEM_ZEROED) {
-			BifrostZeroMemory__((char *)*Ptr, NewCap * Offset);
 		}
 	}
 
@@ -156,28 +165,28 @@ int BifrostMemAlloc(void **Ptr, size_t *Cap, size_t Offset, size_t NewCap, int F
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr is the memory to deallocate.                                                                          |
-//| * Cap is the total amount of memory already allocated to Ptr.                                               |
-//| * Offset is the size of the type of the objects in *Ptr.                                                    |
-//| * Flag                                                                                                      |
+//| * Ptr:                                                                                                      |
+//|   The memory to deallocate. Ptr must be passed in as a NULL pointer or a pointer to memory allocated        |
+//|   using BifrostMemAlloc() or a function in the malloc(3) family.                                            |
+//|                                                                                                             |
+//| * Cap:                                                                                                      |
+//|   The amount of memory currently allocated to Ptr.                                                          |
+//|                                                                                                             |
+//| * TypeSize:                                                                                                 |
+//|   The size of the type of the objects in Ptr, i.e., sizeof(Ptr[0]).                                         |
+//|                                                                                                             |
+//| * Flag:                                                                                                     |
 //|   BIFROST_MEM_ZEROED                                                                                        |
-//|   Fill the allocated memory range with zeroes before deallocating it.                                       |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * If Ptr is a non-NULL pointer:                                                                             |
-//|   - It must have been allocated by BifrostMemAlloc() or a function in the malloc(3) family.                 |
-//|   - Cap must refer to the total amount of memory allocated to Ptr.                                          |
-//| * Offset must be > 0 and < PTRDIFF_MAX.                                                                     |
+//|   Fill the memory range (Ptr[0]..Ptr[Cap - 1]) with zeroes before deallocating Ptr.                         |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function has no return value.                                                                          |
+//| This function has no return value. Invalid function parameters are not handled by this function.            |
 //+=============================================================================================================+
-void BifrostMemFree(void *Ptr, size_t Cap, size_t Offset, int Flag) {
+void BifrostMemFree(void *Ptr, size_t Cap, size_t TypeSize, int Flag) {
 	if (Ptr != NULL) {
 		if ((Flag & BIFROST_MEM_ZEROED) == BIFROST_MEM_ZEROED) {
-			BifrostZeroMemory__(Ptr, Cap * Offset);
+			BifrostZeroMemory__(Ptr, Cap * TypeSize);
 		}
 
 		free(Ptr);

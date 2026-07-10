@@ -32,22 +32,23 @@ struct TestArgs {
 	int FileType;
 	int Flag;
 	int Error;
+	int Padding__;
 };
 
 static int TestRemove__(struct BifrostHeap *Heap, struct TestArgs Args) {
-	int Error = 0;
+	long long int Error = 0;
 
 	if (Args.Path != NULL && Args.Path[0] != '\0') {
 		unsigned int Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH;
 		Error = BifrostCreateDirName(Heap, Args.Path, Mode);
 
 		if (Args.FileType == FT_FILE) {
-			if ((Error == 0 || Error == -EEXIST) && (Error = open(Heap->Ptr, O_WRONLY | O_CREAT, Mode)) >= 0) {
-				(void)close(Error);
+			if ((Error >= 0 || Error == -EEXIST) && (Error = open(Heap->Ptr, O_WRONLY | O_CREAT, Mode)) >= 0) {
+				(void)close((int)Error);
 			}
 		}
 		else {
-			if (Error == 0 || Error == -EEXIST) {
+			if (Error >= 0 || Error == -EEXIST) {
 				Error = BifrostCreateDir(Heap, Args.Path, Mode, 0);
 			}
 		}
@@ -59,7 +60,7 @@ static int TestRemove__(struct BifrostHeap *Heap, struct TestArgs Args) {
 			"\t+=======================================================================================================+\n"
 			"\t| Failed to create test file.                                                                           |\n"
 			"\t+=======================================================================================================+\n"
-			"\tError code: '%d', Description: '%s'\n", Args.Path, -Error, strerror(-Error)
+			"\tError code: '%lld', Description: '%s'\n", Args.Path, -Error, strerror((int)-Error)
 		);
 		abort();
 	}
@@ -74,12 +75,12 @@ static int TestRemove__(struct BifrostHeap *Heap, struct TestArgs Args) {
 			"\t+=======================================================================================================+\n"
 			"\t| Actual Result.                                                                                        |\n"
 			"\t+=======================================================================================================+\n"
-			"\tErrNum: '%03d', Description: '%s'\n", Args.Path, -Args.Error, strerror(-Args.Error), -Error, strerror(-Error)
+			"\tErrNum: '%03lld', Description: '%s'\n", Args.Path, -Args.Error, strerror((int)-Args.Error), -Error, strerror((int)-Error)
 		);
 		return -1;
 	}
 
-	return (BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Args.Path), 0);
+	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Args.Path), 0;
 }
 
 static void RunTest__(struct BifrostHeap *Heap) {
@@ -171,5 +172,5 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
 }

@@ -49,7 +49,7 @@ static int TestFread__(struct BifrostHeap *Heap, FILE *File, struct BifrostSlice
 		Heap->Len = 0;
 	}
 
-	struct OldStat { size_t Len; size_t Cap; off_t Cursor; } Old = {
+	struct OldStat { size_t Len; size_t Cap; long long int Cursor; } Old = {
 		.Len = Heap->Len,
 		.Cap = Heap->Cap,
 		.Cursor = ftell(File),
@@ -100,7 +100,7 @@ static int TestFread__(struct BifrostHeap *Heap, FILE *File, struct BifrostSlice
 	}
 
 	if (Error == 0) {
-		size_t ExpLen = (Args.Max == 0 || Args.Max > (Slice.Len - Old.Cursor)) ? Slice.Len - Old.Cursor : Args.Max;
+		size_t ExpLen = (Args.Max == 0 || Args.Max > (Slice.Len - (size_t)Old.Cursor)) ? Slice.Len - (size_t)Old.Cursor : Args.Max;
 		size_t ActLen = Heap->Len - Old.Len;
 
 		if (Args.Len != Heap->Len || Args.Cap != Heap->Cap || ExpLen != ActLen || memcmp(&Slice.Ptr[(size_t)Old.Cursor], &Heap->Ptr[Old.Len], ExpLen) != 0) {
@@ -120,7 +120,7 @@ static int TestFread__(struct BifrostHeap *Heap, FILE *File, struct BifrostSlice
 		}
 	}
 
-	return (fprintf(stderr, "[+] TEST PASSED: '%s', ReadLen: '%zu'\n", TEST_FILE__, ReadLen), 0);
+	return fprintf(stderr, "[+] TEST PASSED: '%s', ReadLen: '%zu'\n", TEST_FILE__, ReadLen), 0;
 }
 
 static void RunTest__(struct BifrostHeap *Heap) {
@@ -289,5 +289,5 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
 }

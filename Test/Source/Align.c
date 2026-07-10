@@ -25,31 +25,20 @@ struct TestArgs {
 };
 
 static void TestAlignPtr__(struct BifrostHeap *Heap, struct TestArgs Args) {
-	uintptr_t Out = (uintptr_t)BifrostAlignPtr(Args.Inp, Args.Align);
+	void *Out = BifrostAlignPtr(Args.Inp, Args.Align);
 
-	if ((Args.Align == 0 || Args.Inp == NULL) && Out != 0) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-			"[-] TEST FAILED: OldPtr: '%p', Align: '%zu'\n"
-			"\t+=======================================================================================================+\n"
-			"\t| Invalid pointer.                                                                                      |\n"
-			"\t+=======================================================================================================+\n"
-			"\tNewPtr: '%p'\n", Args.Inp, Args.Align, (void *)Out
-		);
-		abort();
-	}
-
-	if (Out != 0 && Out % Args.Align != 0) {
+	if (Out != NULL && (unsigned long long int)Out % Args.Align != 0) {
 		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
 			"[-] TEST FAILED: OldPtr: '%p', Align: '%zu'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Unaligned pointer.                                                                                    |\n"
 			"\t+=======================================================================================================+\n"
-			"\tNewPtr: '%p'\n", Args.Inp, Args.Align, (void *)Out
+			"\tNewPtr: '%p'\n", Args.Inp, Args.Align, Out
 		);
 		abort();
 	}
 
-	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: OldPtr: '%p', Align: '%zu', NewPtr: '%p'\n", Args.Inp, Args.Align, (void *)Out);
+	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: OldPtr: '%p', Align: '%zu', NewPtr: '%p'\n", Args.Inp, Args.Align, Out);
 }
 
 static void RunTest__(struct BifrostHeap *Heap) {
@@ -63,14 +52,6 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 	struct TestArgs Args[] = {
 		{
-			.Inp = NULL,
-			.Align = 8,
-		},
-		{
-			.Inp = Block,
-			.Align = 0,
-		},
-		{
 			.Inp = &Block[23],
 			.Align = 8,
 		},
@@ -82,6 +63,10 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Inp = &Block[442],
 			.Align = 61,
 		},
+		{
+			.Inp = &Block[4],
+			.Align = BifrostAlignLen(12, sizeof(char *), __alignof__(char *)),
+		},
 	};
 
 	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
@@ -91,5 +76,5 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
 }

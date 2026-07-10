@@ -25,6 +25,7 @@ struct TestArgs {
 	int Free;
 	int Flag;
 	int Error;
+	int Padding__;
 };
 
 struct DynArray {
@@ -111,7 +112,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.NewCap = PTRDIFF_MAX,
 			.Flag = 0,
 			.Free = 0,
-			.Error = -ERANGE,
+			.Error = -EINVAL,
 		},
 		{
 			.NewCap = PTRDIFF_MAX / 8,
@@ -123,7 +124,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.NewCap = PTRDIFF_MAX,
 			.Flag = BIFROST_MEM_RALLOC,
 			.Free = 0,
-			.Error = -ERANGE,
+			.Error = -EINVAL,
 		},
 		{
 			.NewCap = PTRDIFF_MAX / 8,
@@ -198,5 +199,5 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
 }

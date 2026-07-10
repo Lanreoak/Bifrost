@@ -17,7 +17,6 @@
 
 #include <Bifrost.h>
 #include <errno.h>
-#include <stdlib.h>
 #include <string.h>
 
 //+=============================================================================================================+
@@ -25,17 +24,14 @@
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Heap is the BifrostHeap structure containing the filepath to check.                                       |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Heap, Heap->Ptr must be passed in as non-NULL pointers.                                                   |
-//| * Heap->Ptr must be a non-empty, (optionally) NUL terminated string, and Heap->Len must be the exact        |
-//|   length of the string, excluding the terminating NUL byte.                                                 |
+//| * Heap:                                                                                                     |
+//|   The memory to containing the filepath to check. Heap, Heap->Ptr must be passed in as non-NULL pointers    |
+//|   Heap->Len must be the exact length of the filepath in Heap->Ptr, excluding the terminating NUL byte.      |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return 0 if the last component is the parent directory component and -1 if not.          |
+//| This function will return 0 if the last component is the parent directory component, and will return -1     |
+//| if not.                                                                                                     |
 //+=============================================================================================================+
 static int BifrostIsLastCompParentDir__(struct BifrostHeap *Heap) {
 	if (Heap->Len < 3) {
@@ -43,7 +39,7 @@ static int BifrostIsLastCompParentDir__(struct BifrostHeap *Heap) {
 	}
 
 	struct BifrostSlice Slice = {
-		.Ptr = (char [5]) { BIFROST_PATHSEP, '.', '.', BIFROST_PATHSEP, '\0' },
+		.Ptr = (char [5]) { BIFROST_PATHSEP[0], '.', '.', BIFROST_PATHSEP[0], '\0' },
 		.Len = (Heap->Len == 3) ? 3 : 4
 	};
 
@@ -53,27 +49,24 @@ static int BifrostIsLastCompParentDir__(struct BifrostHeap *Heap) {
 #if defined(_WIN32)
 
 //+=============================================================================================================+
-//| Processes the UNC absolute filepath in OldHeap->Ptr.                                                        |
+//| Detects and computes the length of the UNC filepath prefix.                                                 |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Path is the BifrostSlice structure containing the filepath to process.                                    |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Path, Path->Ptr must be passed in as non-NULL pointers.                                                   |
-//| * Path->Ptr must be a non-empty NUL terminated string, and Path->Len must be the exact length of the        |
-//|   string, excluding the terminating NUL byte.                                                               |
+//| * Path:                                                                                                     |
+//|   The string slice containing the filepath to process. Path, Path->Ptr must be passed in as non-NULL        |
+//|   pointers and Path->Len must be exact length of the filepath in Path->Ptr, excluding the terminating NUL   |
+//|   byte.                                                                                                     |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return the length of the filepath prefix.                                                |
 //+=============================================================================================================+
-static ssize_t BifrostProcessUncPrefix__(struct BifrostSlice *Path) {
-	ssize_t Prefix = 2;
+static size_t BifrostProcessUncPrefix__(struct BifrostSlice *Path) {
+	size_t Prefix = 2;
 
-	for (size_t Cursor = (size_t)Prefix, TokLen = 0, TokBeg = 0, Seen = 0; Cursor < Path->Len + 1; Cursor += 1) {
-		if (Cursor != Path->Len && Path->Ptr[Cursor] != BIFROST_PATHSEP) {
+	for (size_t Cursor = Prefix, TokLen = 0, TokBeg = 0, Seen = 0; Cursor < Path->Len + 1; Cursor += 1) {
+		if (Cursor != Path->Len && Path->Ptr[Cursor] != BIFROST_PATHSEP[0]) {
 			TokLen += 1;
 			continue;
 		}
@@ -86,10 +79,8 @@ static ssize_t BifrostProcessUncPrefix__(struct BifrostSlice *Path) {
 			break;
 		}
 
-		(void)memmove(&Path->Ptr[(size_t)Prefix], &Path->Ptr[TokBeg], Path->Len - TokBeg);
-		Path->Len -= (TokBeg - (size_t)Prefix);
-		Cursor -= (TokBeg - (size_t)Prefix);
-		Prefix = Cursor + ((Cursor == Path->Len) ? 0 : 1);
+		(void)memmove(&Path->Ptr[Prefix], &Path->Ptr[TokBeg], Path->Len - TokBeg);
+		Path->Len -= (TokBeg - Prefix), Cursor -= (TokBeg - Prefix), Prefix = Cursor + ((Cursor == Path->Len) ? 0 : 1);
 
 		if (Cursor == Path->Len || (Seen += 1) == 2) {
 			break;
@@ -98,49 +89,46 @@ static ssize_t BifrostProcessUncPrefix__(struct BifrostSlice *Path) {
 		TokLen = 0;
 	}
 
-	return (Path->Ptr[Path->Len] = '\0', Prefix);
+	return Path->Ptr[Path->Len] = '\0', Prefix;
 }
 
 //+=============================================================================================================+
-//| Detects and handles filepath prefixes and their conventions.                                                |
+//| Detects and computes the length of the filepath prefix.                                                     |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Path is the BifrostSlice structure containing the filepath to process.                                    |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Path, Path->Ptr must be passed in as non-NULL pointers.                                                   |
-//| * Path->Ptr must be a non-empty NUL terminated string, and Path->Len must be the exact length of the        |
-//|   string, excluding the terminating NUL byte.                                                               |
+//| * Path:                                                                                                     |
+//|   The string slice containing the filepath to process. Path, Path->Ptr must be passed in as non-NULL        |
+//|   pointers and Path->Len must be exact length of the filepath in Path->Ptr, excluding the terminating NUL   |
+//|   byte.                                                                                                     |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return the length of the filepath prefix.                                                |
 //+=============================================================================================================+
-static ssize_t BifrostProcessPrefix__(struct BifrostSlice *Path) {
+static size_t BifrostProcessPrefix__(struct BifrostSlice *Path) {
 	// The filepath prefix is '\\.' or '\\.\'.
-	if (Path->Len >= 3 && Path->Ptr[0] == BIFROST_PATHSEP && Path->Ptr[0] == Path->Ptr[1] && Path->Ptr[2] == '.') {
+	if (Path->Len >= 3 && Path->Ptr[0] == BIFROST_PATHSEP[0] && Path->Ptr[0] == Path->Ptr[1] && Path->Ptr[2] == '.') {
 		if (Path->Len == 3 || Path->Ptr[0] == Path->Ptr[3]) {
 			return (Path->Len == 3) ? 3 : 4;
 		}
 	}
 
 	// The filepath prefix is 'X:' or 'X:\' (where X is an ASCII letter).
-	if (Path->Len >= 2 && ((Path->Ptr[0] >= 65 && Path->Ptr[0] <= 90) || (Path->Ptr[0] >= 97 && Path->Ptr[0] <= 122)) && Path->Ptr[1] == ':') {
-		if (Path->Len == 2 || Path->Ptr[2] == BIFROST_PATHSEP) {
+	if (Path->Len >= 2 && BifrostIsAlpha(Path->Ptr[0]) == 0 && Path->Ptr[1] == ':') {
+		if (Path->Len == 2 || Path->Ptr[2] == BIFROST_PATHSEP[0]) {
 			return (Path->Len == 2) ? 2 : 3;
 		}
 	}
 
 	// The filepath prefix is '\\'.
-	if (Path->Len >= 2 && Path->Ptr[0] == BIFROST_PATHSEP && Path->Ptr[0] == Path->Ptr[1]) {
+	if (Path->Len >= 2 && Path->Ptr[0] == BIFROST_PATHSEP[0] && Path->Ptr[0] == Path->Ptr[1]) {
 		if (Path->Len == 2 || Path->Ptr[0] != Path->Ptr[2]) {
 			return BifrostProcessUncPrefix__(Path);
 		}
 	}
 
-	return (Path->Len >= 1 && Path->Ptr[0] == BIFROST_PATHSEP) ? 1 : 0;
+	return (Path->Len >= 1 && Path->Ptr[0] == BIFROST_PATHSEP[0]) ? 1 : 0;
 }
 
 //+=============================================================================================================+
@@ -149,111 +137,102 @@ static ssize_t BifrostProcessPrefix__(struct BifrostSlice *Path) {
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Heap is the BifrostHeap structure to store the normalized filepath into.                                  |
-//| * Path is the filepath to normalize.                                                                        |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Heap, Path must be passed in as non-NULL pointers.                                                        |
-//| * Path must be a non-empty, NUL terminated string.                                                          |
-//| * Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is (re)allocated by this function and must    |
-//|   be freed by the caller.                                                                                   |
-//| * On success, this function adds a terminating NUL byte to Heap->Ptr[Heap->Len].                            |
+//| * Heap:                                                                                                     |
+//|   The memory to store the normalized filepath into. Heap must be passed in as non-NULL pointer and          |
+//|   Heap->Cap must be 0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and       |
+//|   must be freed by the caller. Heap is NUL terminated on success.                                           |
+//|                                                                                                             |
+//| * Path:                                                                                                     |
+//|   The filepath to normalize. Path must be passed in as a non-NULL pointer to a non-empty, NUL terminated    |
+//|   string.                                                                                                   |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return the length of the filepath prefix on success, and on errors, this function will   |
-//| return a negative number that corresponds to the detected error.                                            |
+//| return a negative number that corresponds to the detected error, i.e., -errno.                              |
 //+=============================================================================================================+
-ssize_t BifrostNormalize(struct BifrostHeap *Heap, const char *Path) {
-	if (Heap == NULL || (Heap->Len != 0 && Heap->Len >= Heap->Cap) || Path == NULL || Path[0] == '\0') {
+long long int BifrostNormalize(struct BifrostHeap *Heap, const char *Path) {
+	if (Heap == NULL || Heap->Cap >= PTRDIFF_MAX || (Heap->Cap != 0 && Heap->Ptr == NULL) || Path == NULL || Path[0] == '\0') {
 		return -EINVAL;
 	}
 
-	struct BifrostSlice Slice = { .Ptr = (char *)Path, .Len = strlen(Path) };
-	ssize_t Prefix = 0;
-
-	if ((Slice.Len + 1) * 2 > Heap->Cap) {
-		size_t New = (Slice.Len + 1) * 2;
-
-		if ((Prefix = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC)) < 0) {
-			return Prefix;
-		}
-	}
+	size_t PathLen = strlen(Path);
 
 	// The filepath prefix is '\\?', '\\?\', '\??' or '\??\'. Do not normalize the filepath.
-	if (Slice.Len >= 3 && Slice.Ptr[0] == BIFROST_PATHSEP && (Slice.Ptr[0] == Slice.Ptr[1] || Slice.Ptr[1] == '?') && Slice.Ptr[2] == '?') {
-		if (Slice.Len == 3 || Slice.Ptr[0] == Slice.Ptr[3]) {
-			return (memcpy(Heap->Ptr, Slice.Ptr, (Heap->Len = Slice.Len) + 1), (Slice.Len == 3) ? 3 : 4);
-		}
-	}
+	if (PathLen >= 3 && Path[0] == '\\' && (Path[0] == Path[1] || Path[1] == '?') && Path[2] == '?' && (PathLen == 3 || Path[0] == Path[3])) {
+		size_t Prefix = PathLen + 1;
 
-	struct BifrostSlice OldPath = { .Ptr = memcpy(&Heap->Ptr[Slice.Len + 1], Slice.Ptr, Slice.Len + 1), .Len = Slice.Len };
-	{
-		for (size_t Cursor = 0; Cursor < OldPath.Len; Cursor += 1) {
-			if (OldPath.Ptr[Cursor] == '/') {
-				OldPath.Ptr[Cursor] = BIFROST_PATHSEP;
+		if (Prefix > Heap->Cap) {
+			int Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Prefix) ? BIFROST_BUFSIZE : Prefix, BIFROST_MEM_RALLOC);
+
+			if (Error < 0) {
+				return Error;
 			}
 		}
 
-		(void)memcpy(Heap->Ptr, OldPath.Ptr, Heap->Len = (size_t)(Prefix = BifrostProcessPrefix__(&OldPath)));
+		return (void)memcpy(Heap->Ptr, Path, (Heap->Len = PathLen) + 1), (long long int)((PathLen == 3) ? 3 : 4);
 	}
 
-	if (OldPath.Len == Heap->Len) {
-		goto ExitFunction;
+	size_t Prefix = (PathLen + 1) * 2;
+
+	if (Prefix > Heap->Cap) {
+		int Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Prefix) ? BIFROST_BUFSIZE : Prefix, BIFROST_MEM_RALLOC);
+
+		if (Error < 0) {
+			return Error;
+		}
 	}
 
-	struct BifrostSlice Token = { 0 };
+	struct BifrostSlice Slice = { .Ptr = memcpy(&Heap->Ptr[PathLen + 1], Path, PathLen + 1), .Len = PathLen };
 
-	for (size_t Cursor = (size_t)Prefix; Cursor < OldPath.Len + 1; Cursor += 1) {
-		if (Cursor != OldPath.Len && OldPath.Ptr[Cursor] != BIFROST_PATHSEP) {
-			Token.Len += 1;
+	for (size_t Cursor = 0; Cursor < Slice.Len; Cursor += 1) {
+		if (Slice.Ptr[Cursor] == '/') {
+			Slice.Ptr[Cursor] = BIFROST_PATHSEP[0];
+		}
+	}
+
+	Heap->Len = 0;
+	Prefix = BifrostProcessPrefix__(&Slice);
+
+	if (Prefix != 0) {
+		(void)memcpy(Heap->Ptr, Slice.Ptr, Heap->Len = Prefix);
+
+		if (Slice.Len == Heap->Len) {
+			goto ExitFunction;
+		}
+	}
+
+	Slice.Ptr += Prefix, Slice.Len -= Prefix;
+
+	for (struct BifrostToken Token = { 0 }, Inner = { 0 }; BifrostSplit(&Token, Slice.Ptr, Slice.Len, BIFROST_PATHSEP) == 0; /* ( x _ x) */) {
+		if (Token.Len == 0 || (Token.Len == 1 && Token.Ptr[0] == '.')) {
 			continue;
 		}
 
-		Token.Ptr = &OldPath.Ptr[Cursor - Token.Len];
-
-		if (Token.Len == 0 || (Token.Len == 1 && Token.Ptr[0] == '.')) {
-			goto ResumeParsing;
-		}
-
 		if (Token.Len == 2 && Token.Ptr[0] == '.' && Token.Ptr[1] == '.') {
-			if (Prefix != 0 && Heap->Len == (size_t)Prefix) {
-				goto ResumeParsing;
+			if (Prefix != 0 && Heap->Len == Prefix) {
+				continue;
 			}
 
 			if (Heap->Len == 0 || BifrostIsLastCompParentDir__(Heap) == 0) {
 				goto AddComponent;
 			}
 
-			Heap->Len -= 1;
-
-			while (Heap->Len > (size_t)Prefix) {
-				if (Heap->Ptr[Heap->Len -= 1] == BIFROST_PATHSEP) {
-					Heap->Len += 1;
-					goto ResumeParsing;
-				}
+			for (Inner.Ind = 0; BifrostSplitReversed(&Inner, Heap->Ptr, Heap->Len -= 1, BIFROST_PATHSEP) == 0; /* ( x _ x) */) {
+				Heap->Len -= Inner.Len;
+				break;
 			}
 
-			Heap->Len = (size_t)Prefix;
-			goto ResumeParsing;
+			continue;
 		}
 
-		AddComponent:
-			(void)memcpy(&Heap->Ptr[Heap->Len], Token.Ptr, Token.Len += ((Cursor != OldPath.Len) ? 1 : 0));
-			Heap->Len += Token.Len;
-
-		ResumeParsing:
-			Token.Len = 0;
+	AddComponent:
+		(void)memcpy(&Heap->Ptr[Heap->Len], Token.Ptr, Token.Len += ((Token.Ind <= Slice.Len) ? 1 : 0));
+		Heap->Len += Token.Len;
 	}
 
-	ExitFunction:
-		if (Heap->Len == 0) {
-			Heap->Ptr[0] = '.';
-			Heap->Len += 1;
-		}
-
-		return (Heap->Ptr[Heap->Len] = '\0', Prefix);
+ExitFunction:
+	return Heap->Ptr[(Heap->Len == 0) ? (Heap->Ptr[0] = '.', Heap->Len += 1) : Heap->Len] = '\0', (long long int)Prefix;
 }
 
 //+=============================================================================================================+
@@ -267,99 +246,81 @@ ssize_t BifrostNormalize(struct BifrostHeap *Heap, const char *Path) {
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Heap is the BifrostHeap structure to store the normalized filepath into.                                  |
-//| * Path is the filepath to normalize.                                                                        |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Heap, Path must be passed in as non-NULL pointers.                                                        |
-//| * Path must be a non-empty, NUL terminated string.                                                          |
-//| * Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is (re)allocated by this function and must    |
-//|   be freed by the caller.                                                                                   |
-//| * On success, this function adds a terminating NUL byte to Heap->Ptr[Heap->Len].                            |
+//| * Heap:                                                                                                     |
+//|   The memory to store the normalized filepath into. Heap must be passed in as non-NULL pointer and          |
+//|   Heap->Cap must be 0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and       |
+//|   must be freed by the caller. Heap is NUL terminated on success.                                           |
+//|                                                                                                             |
+//| * Path:                                                                                                     |
+//|   The filepath to normalize. Path must be passed in as a non-NULL pointer to a non-empty, NUL terminated    |
+//|   string.                                                                                                   |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return the length of the filepath prefix on success, and on errors, this function will   |
-//| return a negative number that corresponds to the detected error.                                            |
+//| return a negative number that corresponds to the detected error, i.e., -errno.                              |
 //+=============================================================================================================+
-ssize_t BifrostNormalize(struct BifrostHeap *Heap, const char *Path) {
-	if (Heap == NULL || (Heap->Len != 0 && Heap->Len >= Heap->Cap) || Path == NULL || Path[0] == '\0') {
+long long int BifrostNormalize(struct BifrostHeap *Heap, const char *Path) {
+	if (Heap == NULL || Heap->Cap >= PTRDIFF_MAX || (Heap->Cap != 0 && Heap->Ptr == NULL) || Path == NULL || Path[0] == '\0') {
 		return -EINVAL;
 	}
 
-	struct BifrostSlice Slice = { .Ptr = (char *)Path, .Len = strlen(Path) };
-	ssize_t Prefix = 0;
+	struct BifrostHeap Slice = { .Ptr = (char *)Path, .Len = strlen(Path), .Cap = Slice.Len + 1 };
 
-	if (Slice.Len + 1 > Heap->Cap) {
-		size_t New = Slice.Len + 1;
+	if (Slice.Cap > Heap->Cap) {
+		int Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Slice.Cap) ? BIFROST_BUFSIZE : Slice.Cap, BIFROST_MEM_RALLOC);
 
-		if ((Prefix = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC)) < 0) {
-			return Prefix;
+		if (Error < 0) {
+			return Error;
 		}
 	}
 
-	if (Slice.Ptr[0] == BIFROST_PATHSEP) {
-		Prefix = (Slice.Len >= 2 && Slice.Ptr[0] == Slice.Ptr[1] && (Slice.Len == 2 || Slice.Ptr[0] != Slice.Ptr[2])) ? 2 : 1;
+	size_t Prefix = (Slice.Ptr[0] == BIFROST_PATHSEP[0]) ? 1 : 0;
+	Heap->Len = 0;
+
+	if (Prefix == 1) {
+		if (Slice.Len >= 2 && Slice.Ptr[0] == Slice.Ptr[1] && (Slice.Len == 2 || Slice.Ptr[0] != Slice.Ptr[2])) {
+			Prefix = 2;
+		}
+
+		(void)memcpy(Heap->Ptr, Slice.Ptr, Heap->Len = Prefix);
+
+		if (Slice.Len == Heap->Len) {
+			goto ExitFunction;
+		}
 	}
 
-	(void)memcpy(Heap->Ptr, Slice.Ptr, Heap->Len = (size_t)Prefix);
+	Slice.Ptr += Prefix, Slice.Len -= Prefix;
 
-	if (Slice.Len == Heap->Len) {
-		goto ExitFunction;
-	}
-
-	struct BifrostSlice Token = { 0 };
-
-	for (size_t Cursor = (size_t)Prefix; Cursor < Slice.Len + 1; Cursor += 1) {
-		if (Cursor != Slice.Len && Slice.Ptr[Cursor] != BIFROST_PATHSEP) {
-			Token.Len += 1;
+	for (struct BifrostToken Token = { 0 }, Inner = { 0 }; BifrostSplit(&Token, Slice.Ptr, Slice.Len, BIFROST_PATHSEP) == 0; /* ( x _ x) */) {
+		if (Token.Len == 0 || (Token.Len == 1 && Token.Ptr[0] == '.')) {
 			continue;
 		}
 
-		Token.Ptr = &Slice.Ptr[Cursor - Token.Len];
-
-		if (Token.Len == 0 || (Token.Len == 1 && Token.Ptr[0] == '.')) {
-			goto ResumeParsing;
-		}
-
 		if (Token.Len == 2 && Token.Ptr[0] == '.' && Token.Ptr[1] == '.') {
-			if (Prefix != 0 && Heap->Len == (size_t)Prefix) {
-				goto ResumeParsing;
+			if (Prefix != 0 && Heap->Len == Prefix) {
+				continue;
 			}
 
 			if (Heap->Len == 0 || BifrostIsLastCompParentDir__(Heap) == 0) {
 				goto AddComponent;
 			}
 
-			Heap->Len -= 1;
-
-			while (Heap->Len > (size_t)Prefix) {
-				if (Heap->Ptr[Heap->Len -= 1] == BIFROST_PATHSEP) {
-					Heap->Len += 1;
-					goto ResumeParsing;
-				}
+			for (Inner.Ind = 0; BifrostSplitReversed(&Inner, Heap->Ptr, Heap->Len -= 1, BIFROST_PATHSEP) == 0; /* ( x _ x) */) {
+				Heap->Len -= Inner.Len;
+				break;
 			}
 
-			Heap->Len = (size_t)Prefix;
-			goto ResumeParsing;
+			continue;
 		}
 
-		AddComponent:
-			(void)memcpy(&Heap->Ptr[Heap->Len], Token.Ptr, Token.Len += ((Cursor != Slice.Len) ? 1 : 0));
-			Heap->Len += Token.Len;
-
-		ResumeParsing:
-			Token.Len = 0;
+	AddComponent:
+		(void)memcpy(&Heap->Ptr[Heap->Len], Token.Ptr, Token.Len += ((Token.Ind <= Slice.Len) ? 1 : 0));
+		Heap->Len += Token.Len;
 	}
 
-	ExitFunction:
-		if (Heap->Len == 0) {
-			Heap->Ptr[0] = '.';
-			Heap->Len += 1;
-		}
-
-		return (Heap->Ptr[Heap->Len] = '\0', Prefix);
+ExitFunction:
+	return Heap->Ptr[(Heap->Len == 0) ? (Heap->Ptr[0] = '.', Heap->Len += 1) : Heap->Len] = '\0', (long long int)Prefix;
 }
 
 //+=============================================================================================================+

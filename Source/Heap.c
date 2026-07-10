@@ -17,7 +17,6 @@
 
 #include <Bifrost.h>
 #include <errno.h>
-#include <limits.h>
 #include <stdarg.h>
 
 //+=============================================================================================================+
@@ -25,39 +24,41 @@
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Fmt is the printf style format string to use for parsing the va_list.                                     |
-//| * Args is the variable arguments list.                                                                      |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Heap, Fmt must be passed in as non-NULL pointers.                                                         |
-//| * Fmt must contain a valid printf style format string.                                                      |
-//| * Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is (re)allocated by this function and must    |
-//|   be freed by the caller.                                                                                   |
-//| * On success, this function adds a terminating NUL byte to Heap->Ptr[Heap->Len].                            |
+//| * Heap:                                                                                                     |
+//|   The memory to append the formatted string into. Heap must be passed in as non-NULL pointer, Heap->Cap     |
+//|   must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is             |
+//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
+//|                                                                                                             |
+//| * Format:                                                                                                   |
+//|   The printf style format string for parsing the variadic arguments. Format must be passed in a non-NULL    |
+//|   pointer to a non-empty, NUL terminated string.                                                            |
+//|                                                                                                             |
+//| * Args:                                                                                                     |
+//|   The variable arguments list.                                                                              |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-static int BifrostHeapFmt__(struct BifrostHeap *Heap, const char *Fmt, va_list Args) {
-	va_list Args__; int Len = 0;
+static int BifrostHeapFormat__(struct BifrostHeap *Heap, const char *Format, va_list Args) {
+	va_list Args__; va_copy(Args__, Args); int Len = vsnprintf(NULL, 0, Format, Args__); va_end(Args__);
 
-	if ((va_copy(Args__, Args), Len = vsnprintf(NULL, 0, Fmt, Args__), va_end(Args__), Len) < 0 || Heap->Len >= PTRDIFF_MAX - (size_t)Len - 1 || Heap->Len >= SIZE_MAX - (size_t)Len - 1) {
+	if (Len < 0 || Heap->Len >= PTRDIFF_MAX - (size_t)Len - 1) {
 		return -ERANGE;
 	}
 
 	size_t New = (size_t)Len + Heap->Len + 1;
-	int Error = 0;
 
 	if (New > Heap->Cap) {
-		if ((Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC)) < 0) {
+		int Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC);
+
+		if (Error < 0) {
 			return Error;
 		}
 	}
 
-	return ((Error = vsnprintf(&Heap->Ptr[Heap->Len], Heap->Cap - Heap->Len, Fmt, Args)) < 0) ? -errno : ((Error == Len) ? (Heap->Ptr[Heap->Len += (size_t)Len] = '\0') : -EFAULT);
+	return (vsnprintf(&Heap->Ptr[Heap->Len], Heap->Cap - Heap->Len, Format, Args) < 0) ? -errno : (Heap->Ptr[Heap->Len += (size_t)Len] = '\0');
 }
 
 //+=============================================================================================================+
@@ -65,39 +66,44 @@ static int BifrostHeapFmt__(struct BifrostHeap *Heap, const char *Fmt, va_list A
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Heap is the BifrostHeap structure to append the formatted string to.                                      |
-//| * Fmt is the printf style format string to use for parsing the variadic arguments.                          |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Heap, Fmt must be passed in as non-NULL pointers.                                                         |
-//| * Fmt must contain a valid printf style format string.                                                      |
-//| * Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is (re)allocated by this function and must    |
-//|   be freed by the caller.                                                                                   |
-//| * On success, this function adds a terminating NUL byte to Heap->Ptr[Heap->Len].                            |
+//| * Heap:                                                                                                     |
+//|   The memory to append the formatted string into. Heap must be passed in as non-NULL pointer, Heap->Cap     |
+//|   must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is             |
+//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
+//|                                                                                                             |
+//| * Format:                                                                                                   |
+//|   The printf style format string for parsing the variadic arguments. Format must be passed in a non-NULL    |
+//|   pointer to a non-empty, NUL terminated string.                                                            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-int BifrostHeapAppend(struct BifrostHeap *Heap, const char *Fmt, ...) {
-	if (Heap == NULL || (Heap->Len != 0 && Heap->Len >= Heap->Cap) || Fmt == NULL) {
+int BifrostHeapAppend(struct BifrostHeap *Heap, const char *Format, ...) {
+	if (Heap == NULL || Heap->Cap >= PTRDIFF_MAX || (Heap->Cap != 0 && Heap->Ptr == NULL) || (Heap->Len != 0 && Heap->Len >= Heap->Cap) || Format == NULL) {
 		return -EINVAL;
 	}
 
-	va_list Args; int Error = 0;
-	return (va_start(Args, Fmt), Error = BifrostHeapFmt__(Heap, Fmt, Args), va_end(Args), Error);
+	va_list Args; va_start(Args, Format); int Error = BifrostHeapFormat__(Heap, Format, Args); va_end(Args); return Error;
 }
 
 //+=============================================================================================================+
-//| Overwrites Heap with the formatted output string and writes the contents of Heap->Ptr into File, until      |
-//| Heap->Len bytes have been written, or an error that is not EINTR is detected.                               |
+//| Overwrites (or appends) the formatted output string into Heap, and writes the contents of Heap into the     |
+//| specified File, until Heap->Len bytes have been written, or an error that is not EINTR is detected.         |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * File is the FILE stream to write into.                                                                    |
-//| * Flag                                                                                                      |
+//| * Heap:                                                                                                     |
+//|   The memory to ovewrite with the formatted string. Heap must be passed in as non-NULL pointer, Heap->Cap   |
+//|   must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is             |
+//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
+//|                                                                                                             |
+//| * File:                                                                                                     |
+//|   The FILE stream to write into. File must be passed in as a non-NULL pointer to a FILE stream already      |
+//|   opened for writing. The file cursor is not positioned at the start of the FILE before writing.            |
+//|                                                                                                             |
+//| * Flag:                                                                                                     |
 //|   BIFROST_IO_NOBUFFER                                                                                       |
 //|   Perform an explicit fflush(3) and setvbuf(3) with _IONBF on the specified FILE before writing into it.    |
 //|                                                                                                             |
@@ -106,65 +112,75 @@ int BifrostHeapAppend(struct BifrostHeap *Heap, const char *Fmt, ...) {
 //|                                                                                                             |
 //|   BIFROST_IO_DBGPRINT                                                                                       |
 //|   Escape every control character encountered while writing into the specified FILE.                         |
-//| * Fmt is the printf style format string to use for parsing the variadic arguments.                          |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Heap, File, Fmt must be passed in as non-NULL pointers.                                                   |
-//| * Fmt must contain a valid printf style format string.                                                      |
-//| * Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is (re)allocated by this function and must    |
-//|   be freed by the caller.                                                                                   |
-//| * File must refer to a FILE already opened for writing.                                                     |
-//| * The file cursor is not positioned at the start of File before writing into it.                            |
+//|                                                                                                             |
+//|   BIFROST_IO_PROTHEAP                                                                                       |
+//|   Do not reset Heap->Len to 0 before writing data into Heap->Ptr. Heap is overwritten with the contents     |
+//|   of the formatted output string if this flag is not set.                                                   |
+//|                                                                                                             |
+//| * Format:                                                                                                   |
+//|   The printf style format string for parsing the variadic arguments. Format must be passed in a non-NULL    |
+//|   pointer to a non-empty, NUL terminated string.                                                            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-int BifrostHeapFwrite(struct BifrostHeap *Heap, FILE *File, int Flag, const char *Fmt, ...) {
-	if (Heap == NULL || (Heap->Len != 0 && Heap->Len >= Heap->Cap) || File == NULL || Fmt == NULL) {
+int BifrostHeapFwrite(struct BifrostHeap *Heap, FILE *File, int Flag, const char *Format, ...) {
+	if (Heap == NULL || Heap->Cap >= PTRDIFF_MAX || (Heap->Cap != 0 && Heap->Ptr == NULL) || (Heap->Len != 0 && Heap->Len >= Heap->Cap) || File == NULL || Format == NULL) {
 		return -EINVAL;
 	}
 
-	va_list Args; int Error = 0;
-	return (va_start(Args, Fmt), Error = BifrostHeapFmt__((Heap->Len = 0, Heap), Fmt, Args), va_end(Args), (Error < 0) ? Error : BifrostFwrite(Heap->Ptr, Heap->Len, File, Flag));
+	if ((Flag & BIFROST_IO_PROTHEAP) != BIFROST_IO_PROTHEAP) {
+		Heap->Len = 0;
+	}
+
+	va_list Args; va_start(Args, Format); int Error = BifrostHeapFormat__(Heap, Format, Args); va_end(Args); return (Error < 0) ? Error : BifrostFwrite(Heap->Ptr, Heap->Len, File, Flag);
 }
 
 //+=============================================================================================================+
-//| Overwrites Heap with the formatted output string and writes the contents of Heap->Ptr into File, until      |
-//| Heap->Len bytes have been written, or an error that is not EINTR is detected.                               |
+//| Overwrites (or appends) the formatted output string into Heap, and writes the contents of Heap into the     |
+//| specified File, until Heap->Len bytes have been written, or an error that is not EINTR is detected.         |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * File is the file descriptor of the file to write into.                                                    |
-//| * Flag                                                                                                      |
+//| * Heap:                                                                                                     |
+//|   The memory to ovewrite with the formatted string. Heap must be passed in as non-NULL pointer, Heap->Cap   |
+//|   must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is             |
+//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
+//|                                                                                                             |
+//| * File:                                                                                                     |
+//|   The file descriptor of the file to write into. File must refer to a file already opened for writing.      |
+//|   The file cursor is not positioned at the start of the file before writing.                                |
+//|                                                                                                             |
+//| * Flag:                                                                                                     |
 //|   BIFROST_IO_SYNCDATA                                                                                       |
 //|   Perform an explicit fsync(2) on the specified file descriptor after writing into it.                      |
 //|                                                                                                             |
 //|   BIFROST_IO_DBGPRINT                                                                                       |
 //|   Escape every control character encountered while writing into the specified File.                         |
-//| * Fmt is the printf style format string to use for parsing the variadic arguments.                          |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Heap, Fmt must be passed in as non-NULL pointers.                                                         |
-//| * Fmt must contain a valid printf style format string.                                                      |
-//| * Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is (re)allocated by this function and must    |
-//|   be freed by the caller.                                                                                   |
-//| * File must refer to a file already opened for writing.                                                     |
-//| * The file cursor is not positioned at the start of File before writing into it.                            |
+//|                                                                                                             |
+//|   BIFROST_IO_PROTHEAP                                                                                       |
+//|   Do not reset Heap->Len to 0 before writing data into Heap->Ptr. Heap is overwritten with the contents     |
+//|   of the formatted output string if this flag is not set.                                                   |
+//|                                                                                                             |
+//| * Format:                                                                                                   |
+//|   The printf style format string for parsing the variadic arguments. Format must be passed in a non-NULL    |
+//|   pointer to a non-empty, NUL terminated string.                                                            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-int BifrostHeapWrite(struct BifrostHeap *Heap, int File, int Flag, const char *Fmt, ...) {
-	if (Heap == NULL || (Heap->Len != 0 && Heap->Len >= Heap->Cap) || File < 0 || Fmt == NULL) {
+int BifrostHeapWrite(struct BifrostHeap *Heap, int File, int Flag, const char *Format, ...) {
+	if (Heap == NULL || Heap->Cap >= PTRDIFF_MAX || (Heap->Cap != 0 && Heap->Ptr == NULL) || (Heap->Len != 0 && Heap->Len >= Heap->Cap) || File < 0 || Format == NULL) {
 		return -EINVAL;
 	}
 
-	va_list Args; int Error = 0;
-	return (va_start(Args, Fmt), Error = BifrostHeapFmt__((Heap->Len = 0, Heap), Fmt, Args), va_end(Args), (Error < 0) ? Error : BifrostWrite(Heap->Ptr, Heap->Len, File, Flag));
+	if ((Flag & BIFROST_IO_PROTHEAP) != BIFROST_IO_PROTHEAP) {
+		Heap->Len = 0;
+	}
+
+	va_list Args; va_start(Args, Format); int Error = BifrostHeapFormat__(Heap, Format, Args); va_end(Args); return (Error < 0) ? Error : BifrostWrite(Heap->Ptr, Heap->Len, File, Flag);
 }

@@ -39,11 +39,11 @@ static int TestParseInt__(struct BifrostHeap *Heap, struct TestArgs Args) {
 			"\t+=======================================================================================================+\n"
 			"\t| Expected Result.                                                                                      |\n"
 			"\t+=======================================================================================================+\n"
-			"\tErrNum: '%03d', Description: '%s'\n"
+			"\tError: '%03d', Description: '%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Actual Result.                                                                                        |\n"
 			"\t+=======================================================================================================+\n"
-			"\tErrNum: '%03d', Description: '%s'\n", Args.Inp, Args.Base, -Args.Error, strerror(-Args.Error), -Error, strerror(-Error)
+			"\tError: '%03d', Description: '%s'\n", Args.Inp, Args.Base, -Args.Error, strerror(-Args.Error), -Error, strerror(-Error)
 		);
 		return -1;
 	}
@@ -81,7 +81,7 @@ static int TestParseInt__(struct BifrostHeap *Heap, struct TestArgs Args) {
 		}
 	}
 
-	return (BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s', Base: '%d'\n", Args.Inp, Args.Base), 0);
+	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s', Base: '%d'\n", Args.Inp, Args.Base), 0;
 }
 
 static void RunTest__(struct BifrostHeap *Heap) {
@@ -920,5 +920,5 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
 }

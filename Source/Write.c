@@ -17,6 +17,7 @@
 
 #include <Bifrost.h>
 #include <errno.h>
+#include <string.h>
 
 #if defined(_WIN32)
 	#define BIFROST_CAST__(Var__) ((unsigned int)(Var__))
@@ -34,23 +35,20 @@
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * File is the file descriptor of the opened file.                                                           |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * File must refer to a valid open file descriptor.                                                          |
+//| * File:                                                                                                     |
+//|   The file descriptor of the opened file. File must refer to a file already opened for reading or writing.  |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 static inline int BifrostFsync__(int File) {
-	#if defined(_WIN32)
-		return (_commit(File) < 0) ? -errno : 0;
-	#else
-		return (fsync(File) < 0) ? -errno : 0;
-	#endif
+#if defined(_WIN32)
+	return (_commit(File) < 0) ? -errno : 0;
+#else
+	return (fsync(File) < 0) ? -errno : 0;
+#endif
 }
 
 //+=============================================================================================================+
@@ -59,27 +57,27 @@ static inline int BifrostFsync__(int File) {
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr is the string containing the data to write into the file.                                             |
-//| * Len is the amount of data to write from Ptr.                                                              |
-//| * File is the FILE stream to write into.                                                                    |
-//| * Flag                                                                                                      |
+//| * Ptr:                                                                                                      |
+//|   The string containing the data to write into the file.                                                    |
+//|                                                                                                             |
+//| * Len:                                                                                                      |
+//|   The amount of data to write from Ptr. Len must be < PTRDIFF_MAX.                                          |
+//|                                                                                                             |
+//| * File:                                                                                                     |
+//|   The FILE stream to write into. File must be passed in as a non-NULL pointer to a FILE stream already      |
+//|   opened for writing. The file cursor is not positioned at the start of the FILE before writing.            |
+//|                                                                                                             |
+//| * Flag:                                                                                                     |
 //|   BIFROST_IO_NOBUFFER                                                                                       |
 //|   Perform an explicit fflush(3) and setvbuf(3) with _IONBF on the specified FILE before writing into it.    |
 //|                                                                                                             |
 //|   BIFROST_IO_FLUSHBUF                                                                                       |
 //|   Perform an explicit fflush(3) on the specified FILE after writing into it.                                |
 //+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * File must be passed in as a non-NULL pointer.                                                             |
-//| * Len must be < SSIZE_MAX.                                                                                  |
-//| * File must refer to a FILE already opened for writing.                                                     |
-//| * The file cursor is not positioned at the start of File before writing into it.                            |
-//+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 static int BifrostFwrite__(const char *Ptr, size_t Len, FILE *File, int Flag) {
 	if ((Flag & BIFROST_IO_NOBUFFER) == BIFROST_IO_NOBUFFER) {
@@ -88,17 +86,15 @@ static int BifrostFwrite__(const char *Ptr, size_t Len, FILE *File, int Flag) {
 		}
 	}
 
-	while (Len != 0) {
-		errno = 0;
-		size_t WriteLen = fwrite(Ptr, 1, Len, File);
+	for (size_t WriteLen = 0; Len != 0; /* ( x _ x) */) {
+		errno = 0, WriteLen = fwrite(Ptr, 1, Len, File);
 
 		if (errno != 0 && errno != EINTR) {
 			return -errno;
 		}
 
 		if (WriteLen > 0) {
-			Ptr += WriteLen;
-			Len -= WriteLen;
+			Ptr += WriteLen, Len -= WriteLen;
 		}
 	}
 
@@ -111,27 +107,27 @@ static int BifrostFwrite__(const char *Ptr, size_t Len, FILE *File, int Flag) {
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr is the string containing the data to write into the file.                                             |
-//| * Len is the amount of data to write from Ptr.                                                              |
-//| * File is the FILE stream to write into.                                                                    |
-//| * Flag                                                                                                      |
+//| * Ptr:                                                                                                      |
+//|   The string containing the data to write into the file.                                                    |
+//|                                                                                                             |
+//| * Len:                                                                                                      |
+//|   The amount of data to write from Ptr. Len must be < PTRDIFF_MAX.                                          |
+//|                                                                                                             |
+//| * File:                                                                                                     |
+//|   The FILE stream to write into. File must be passed in as a non-NULL pointer to a FILE stream already      |
+//|   opened for writing. The file cursor is not positioned at the start of the FILE before writing.            |
+//|                                                                                                             |
+//| * Flag:                                                                                                     |
 //|   BIFROST_IO_NOBUFFER                                                                                       |
 //|   Perform an explicit fflush(3) and setvbuf(3) with _IONBF on the specified FILE before writing into it.    |
 //|                                                                                                             |
 //|   BIFROST_IO_FLUSHBUF                                                                                       |
 //|   Perform an explicit fflush(3) on the specified FILE after writing into it.                                |
 //+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * File must be passed in as a non-NULL pointer.                                                             |
-//| * Len must be < SSIZE_MAX.                                                                                  |
-//| * File must refer to a FILE already opened for writing.                                                     |
-//| * The file cursor is not positioned at the start of File before writing into it.                            |
-//+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 static int BifrostFwriteEscaped__(const char *Ptr, size_t Len, FILE *File, int Flag) {
 	int Error = 0;
@@ -146,95 +142,87 @@ static int BifrostFwriteEscaped__(const char *Ptr, size_t Len, FILE *File, int F
 		goto ExitFunction;
 	}
 
-	struct BifrostSlice Escape = { .Ptr = (char[5]) { '\\', '\0', '\0', '\0', '\0' }, .Len = 0 };
-	struct BifrostSlice Printable = { 0 };
+	struct BifrostHeap Buf = { .Ptr = (char[BIFROST_BUFSIZE]) { 0 }, .Len = 0, .Cap = BIFROST_BUFSIZE };
+	unsigned char Char = '\0';
 
-	for (size_t Cursor = 0; Cursor < Len + 1; Cursor += 1) {
-		if (Cursor != Len && Ptr[Cursor] >= 32 && Ptr[Cursor] <= 126) {
-			Printable.Len += 1;
+	for (size_t Cursor = 0, ToPrint = 0; Cursor < Len + 1; Cursor += 1) {
+		if (Cursor != Len && Ptr[Cursor] >= ' ' && Ptr[Cursor] <= '~') {
+			ToPrint += 1;
 			continue;
 		}
 
-		Printable.Ptr = (char *)&Ptr[Cursor - Printable.Len];
+		while (ToPrint > Buf.Cap - Buf.Len) {
+			(void)memcpy(&Buf.Ptr[Buf.Len], &Ptr[Cursor - ToPrint], Buf.Cap - Buf.Len);
 
-		if (Cursor == Len) {
-			if (Printable.Len != 0) {
-				Error = BifrostFwrite__(Printable.Ptr, Printable.Len, File, 0);
+			if ((Error = BifrostFwrite__(Buf.Ptr, Buf.Cap, File, 0)) < 0) {
+				return Error;
 			}
 
+			ToPrint -= (Buf.Cap - Buf.Len), Buf.Len = 0;
+		}
+
+		(void)memcpy(&Buf.Ptr[Buf.Len], &Ptr[Cursor - ToPrint], ToPrint);
+		Buf.Len += ToPrint, ToPrint = 0;
+
+		if (Cursor == Len) {
+			if (Buf.Len != 0) {
+				if ((Error = BifrostFwrite__(Buf.Ptr, Buf.Len, File, 0)) < 0) {
+					return Error;
+				}
+			}
+			
 			goto ExitFunction;
 		}
 
-		unsigned char Char = (unsigned char)Ptr[Cursor];
+		if (Buf.Cap - Buf.Len < 4) {
+			if ((Error = BifrostFwrite__(Buf.Ptr, Buf.Len, File, 0)) < 0) {
+				return Error;
+			}
 
-		switch (Char) {
+			Buf.Len = 0;
+		}
+
+		switch (Char = (unsigned char)Ptr[Cursor]) {
 			case '\0':
-				Escape.Ptr[1] = '0';
-				Escape.Ptr[2] = '\0';
-				Escape.Len = 2;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = '0', Buf.Len += 2;
 				break;
 
 			case '\a':
-				Escape.Ptr[1] = 'a';
-				Escape.Ptr[2] = '\0';
-				Escape.Len = 2;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'a', Buf.Len += 2;
 				break;
 
 			case '\b':
-				Escape.Ptr[1] = 'b';
-				Escape.Ptr[2] = '\0';
-				Escape.Len = 2;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'b', Buf.Len += 2;
 				break;
 
 			case '\f':
-				Escape.Ptr[1] = 'f';
-				Escape.Ptr[2] = '\0';
-				Escape.Len = 2;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'f', Buf.Len += 2;
 				break;
 
 			case '\n':
-				Escape.Ptr[1] = 'n';
-				Escape.Ptr[2] = '\n';
-				Escape.Ptr[3] = '\0';
-				Escape.Len = 3;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'n', Buf.Ptr[Buf.Len + 2] = '\n', Buf.Len += 3;
 				break;
 
 			case '\r':
-				Escape.Ptr[1] = 'r';
-				Escape.Ptr[2] = '\0';
-				Escape.Len = 2;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'r', Buf.Len += 2;
 				break;
 
 			case '\t':
-				Escape.Ptr[1] = 't';
-				Escape.Ptr[2] = '\0';
-				Escape.Len = 2;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 't', Buf.Len += 2;
 				break;
 
 			case '\v':
-				Escape.Ptr[1] = 'v';
-				Escape.Ptr[2] = '\0';
-				Escape.Len = 2;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'v', Buf.Len += 2;
 				break;
 
 			default:
-				Escape.Ptr[1] = 'x';
-				Escape.Ptr[2] = BIFROST_HEXDIGITS__[(Char >> 4) & 15];
-				Escape.Ptr[3] = BIFROST_HEXDIGITS__[Char & 15];
-				Escape.Ptr[4] = '\0';
-				Escape.Len = 4;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'x', Buf.Ptr[Buf.Len + 2] = BIFROST_HEXDIGITS__[(Char >> 4) & 15], Buf.Ptr[Buf.Len + 3] = BIFROST_HEXDIGITS__[Char & 15], Buf.Len += 4;
 				break;
 		}
-
-		if ((Error = BifrostFwrite__(Printable.Ptr, Printable.Len, File, 0)) < 0 || (Error = BifrostFwrite__(Escape.Ptr, Escape.Len, File, 0)) < 0) {
-			goto ExitFunction;
-		}
-
-		Printable.Len = 0;
 	}
 
-	ExitFunction:
-		return (Error == 0 && (Flag & BIFROST_IO_FLUSHBUF) == BIFROST_IO_FLUSHBUF && fflush(File) != 0) ? -errno : Error;
+ExitFunction:
+	return (Error == 0 && (Flag & BIFROST_IO_FLUSHBUF) == BIFROST_IO_FLUSHBUF && fflush(File) != 0) ? -errno : Error;
 }
 
 //+=============================================================================================================+
@@ -243,36 +231,35 @@ static int BifrostFwriteEscaped__(const char *Ptr, size_t Len, FILE *File, int F
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr is the string containing the data to write into the file.                                             |
-//| * Len is the amount of data to write from Ptr.                                                              |
-//| * File is the file descriptor of the file to write into.                                                    |
-//| * Flag                                                                                                      |
+//| * Ptr:                                                                                                      |
+//|   The string containing the data to write into the file.                                                    |
+//|                                                                                                             |
+//| * Len:                                                                                                      |
+//|   The amount of data to write from Ptr. Len must be < PTRDIFF_MAX.                                          |
+//|                                                                                                             |
+//| * File:                                                                                                     |
+//|   The file descriptor of the file to write into. File must refer to a file already opened for writing.      |
+//|   The file cursor is not positioned at the start of the file before writing.                                |
+//|                                                                                                             |
+//| * Flag:                                                                                                     |
 //|   BIFROST_IO_SYNCDATA                                                                                       |
 //|   Perform an explicit fsync(2) on the specified file descriptor after writing into it.                      |
-//+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Len must be < SSIZE_MAX.                                                                                  |
-//| * File must refer to a file descriptor already opened for writing.                                          |
-//| * The file cursor is not positioned at the start of File before writing into it.                            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 static int BifrostWrite__(const char *Ptr, size_t Len, int File, int Flag) {
-	while (Len != 0) {
-		errno = 0;
-		ssize_t WriteLen = write(File, Ptr, BIFROST_CAST__(Len));
+	for (long long int WriteLen = 0; Len != 0; /* ( x _ x) */) {
+		errno = 0, WriteLen = write(File, Ptr, BIFROST_CAST__(Len));
 
 		if (errno != 0 && errno != EINTR) {
 			return -errno;
 		}
 
 		if (WriteLen > 0) {
-			Ptr += (size_t)WriteLen;
-			Len -= (size_t)WriteLen;
+			Ptr += (size_t)WriteLen, Len -= (size_t)WriteLen;
 		}
 	}
 
@@ -285,23 +272,24 @@ static int BifrostWrite__(const char *Ptr, size_t Len, int File, int Flag) {
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr is the string containing the data to write into the file.                                             |
-//| * Len is the amount of data to write from Ptr.                                                              |
-//| * File is the file descriptor of the file to write into.                                                    |
+//| * Ptr:                                                                                                      |
+//|   The string containing the data to write into the file.                                                    |
+//|                                                                                                             |
+//| * Len:                                                                                                      |
+//|   The amount of data to write from Ptr. Len must be < PTRDIFF_MAX.                                          |
+//|                                                                                                             |
+//| * File:                                                                                                     |
+//|   The file descriptor of the file to write into. File must refer to a file already opened for writing.      |
+//|   The file cursor is not positioned at the start of the file before writing.                                |
+//|                                                                                                             |
 //| * Flag                                                                                                      |
 //|   BIFROST_IO_SYNCDATA                                                                                       |
 //|   Perform an explicit fsync(2) on the specified file descriptor after writing into it.                      |
 //+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Len must be < SSIZE_MAX.                                                                                  |
-//| * File must refer to a file descriptor already opened for writing.                                          |
-//| * The file cursor is not positioned at the start of File before writing into it.                            |
-//+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 static int BifrostWriteEscaped__(const char *Ptr, size_t Len, int File, int Flag) {
 	int Error = 0;
@@ -310,95 +298,87 @@ static int BifrostWriteEscaped__(const char *Ptr, size_t Len, int File, int Flag
 		goto ExitFunction;
 	}
 
-	struct BifrostSlice Escape = { .Ptr = (char[5]) { '\\', '\0', '\0', '\0', '\0' }, .Len = 0 };
-	struct BifrostSlice Printable = { 0 };
+	struct BifrostHeap Buf = { .Ptr = (char[BIFROST_BUFSIZE]) { 0 }, .Len = 0, .Cap = BIFROST_BUFSIZE };
+	unsigned char Char = '\0';
 
-	for (size_t Cursor = 0; Cursor < Len + 1; Cursor += 1) {
-		if (Cursor != Len && Ptr[Cursor] >= 32 && Ptr[Cursor] <= 126) {
-			Printable.Len += 1;
+	for (size_t Cursor = 0, ToPrint = 0; Cursor < Len + 1; Cursor += 1) {
+		if (Cursor != Len && Ptr[Cursor] >= ' ' && Ptr[Cursor] <= '~') {
+			ToPrint += 1;
 			continue;
 		}
 
-		Printable.Ptr = (char *)&Ptr[Cursor - Printable.Len];
+		while (ToPrint > Buf.Cap - Buf.Len) {
+			(void)memcpy(&Buf.Ptr[Buf.Len], &Ptr[Cursor - ToPrint], Buf.Cap - Buf.Len);
 
-		if (Cursor == Len) {
-			if (Printable.Len != 0) {
-				Error = BifrostWrite__(Printable.Ptr, Printable.Len, File, 0);
+			if ((Error = BifrostWrite__(Buf.Ptr, Buf.Cap, File, 0)) < 0) {
+				return Error;
 			}
 
+			ToPrint -= (Buf.Cap - Buf.Len), Buf.Len = 0;
+		}
+
+		(void)memcpy(&Buf.Ptr[Buf.Len], &Ptr[Cursor - ToPrint], ToPrint);
+		Buf.Len += ToPrint, ToPrint = 0;
+
+		if (Cursor == Len) {
+			if (Buf.Len != 0) {
+				if ((Error = BifrostWrite__(Buf.Ptr, Buf.Len, File, 0)) < 0) {
+					return Error;
+				}
+			}
+			
 			goto ExitFunction;
 		}
 
-		unsigned char Char = (unsigned char)Ptr[Cursor];
+		if (Buf.Cap - Buf.Len < 4) {
+			if ((Error = BifrostWrite__(Buf.Ptr, Buf.Len, File, 0)) < 0) {
+				return Error;
+			}
 
-		switch (Char) {
+			Buf.Len = 0;
+		}
+
+		switch (Char = (unsigned char)Ptr[Cursor]) {
 			case '\0':
-				Escape.Ptr[1] = '0';
-				Escape.Ptr[2] = '\0';
-				Escape.Len = 2;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = '0', Buf.Len += 2;
 				break;
 
 			case '\a':
-				Escape.Ptr[1] = 'a';
-				Escape.Ptr[2] = '\0';
-				Escape.Len = 2;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'a', Buf.Len += 2;
 				break;
 
 			case '\b':
-				Escape.Ptr[1] = 'b';
-				Escape.Ptr[2] = '\0';
-				Escape.Len = 2;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'b', Buf.Len += 2;
 				break;
 
 			case '\f':
-				Escape.Ptr[1] = 'f';
-				Escape.Ptr[2] = '\0';
-				Escape.Len = 2;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'f', Buf.Len += 2;
 				break;
 
 			case '\n':
-				Escape.Ptr[1] = 'n';
-				Escape.Ptr[2] = '\n';
-				Escape.Ptr[3] = '\0';
-				Escape.Len = 3;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'n', Buf.Ptr[Buf.Len + 2] = '\n', Buf.Len += 3;
 				break;
 
 			case '\r':
-				Escape.Ptr[1] = 'r';
-				Escape.Ptr[2] = '\0';
-				Escape.Len = 2;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'r', Buf.Len += 2;
 				break;
 
 			case '\t':
-				Escape.Ptr[1] = 't';
-				Escape.Ptr[2] = '\0';
-				Escape.Len = 2;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 't', Buf.Len += 2;
 				break;
 
 			case '\v':
-				Escape.Ptr[1] = 'v';
-				Escape.Ptr[2] = '\0';
-				Escape.Len = 2;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'v', Buf.Len += 2;
 				break;
 
 			default:
-				Escape.Ptr[1] = 'x';
-				Escape.Ptr[2] = BIFROST_HEXDIGITS__[(Char >> 4) & 15];
-				Escape.Ptr[3] = BIFROST_HEXDIGITS__[Char & 15];
-				Escape.Ptr[4] = '\0';
-				Escape.Len = 4;
+				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'x', Buf.Ptr[Buf.Len + 2] = BIFROST_HEXDIGITS__[(Char >> 4) & 15], Buf.Ptr[Buf.Len + 3] = BIFROST_HEXDIGITS__[Char & 15], Buf.Len += 4;
 				break;
 		}
-
-		if ((Error = BifrostWrite__(Printable.Ptr, Printable.Len, File, 0)) < 0 || (Error = BifrostWrite__(Escape.Ptr, Escape.Len, File, 0)) < 0) {
-			goto ExitFunction;
-		}
-
-		Printable.Len = 0;
 	}
 
-	ExitFunction:
-		return (Error == 0 && (Flag & BIFROST_IO_SYNCDATA) == BIFROST_IO_SYNCDATA) ? BifrostFsync__(File) : Error;
+ExitFunction:
+	return (Error == 0 && (Flag & BIFROST_IO_SYNCDATA) == BIFROST_IO_SYNCDATA) ? BifrostFsync__(File) : Error;
 }
 
 //+=============================================================================================================+
@@ -407,10 +387,17 @@ static int BifrostWriteEscaped__(const char *Ptr, size_t Len, int File, int Flag
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr is the string containing the data to write into the file.                                             |
-//| * Len is the amount of data to write from Ptr.                                                              |
-//| * File is the FILE stream to write into.                                                                    |
-//| * Flag                                                                                                      |
+//| * Ptr:                                                                                                      |
+//|   The string containing the data to write into the file.                                                    |
+//|                                                                                                             |
+//| * Len:                                                                                                      |
+//|   The amount of data to write from Ptr. Len must be < PTRDIFF_MAX.                                          |
+//|                                                                                                             |
+//| * File:                                                                                                     |
+//|   The FILE stream to write into. File must be passed in as a non-NULL pointer to a FILE stream already      |
+//|   opened for writing. The file cursor is not positioned at the start of the FILE before writing.            |
+//|                                                                                                             |
+//| * Flag:                                                                                                     |
 //|   BIFROST_IO_NOBUFFER                                                                                       |
 //|   Perform an explicit fflush(3) and setvbuf(3) with _IONBF on the specified FILE before writing into it.    |
 //|                                                                                                             |
@@ -420,20 +407,13 @@ static int BifrostWriteEscaped__(const char *Ptr, size_t Len, int File, int Flag
 //|   BIFROST_IO_DBGPRINT                                                                                       |
 //|   Escape every control character encountered while writing into the specified FILE.                         |
 //+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * File must be passed in as a non-NULL pointer.                                                             |
-//| * Len must be < SSIZE_MAX.                                                                                  |
-//| * File must refer to a FILE already opened for writing.                                                     |
-//| * The file cursor is not positioned at the start of File before writing into it.                            |
-//+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 int BifrostFwrite(const char *Ptr, size_t Len, FILE *File, int Flag) {
-	if (File == NULL || (Ptr == NULL && Len != 0)) {
+	if (File == NULL || Len >= PTRDIFF_MAX || (Ptr == NULL && Len != 0)) {
 		return -EINVAL;
 	}
 
@@ -446,29 +426,30 @@ int BifrostFwrite(const char *Ptr, size_t Len, FILE *File, int Flag) {
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr is the string containing the data to write into the file.                                             |
-//| * Len is the amount of data to write from Ptr.                                                              |
-//| * File is the file descriptor of the file to write into.                                                    |
-//| * Flag                                                                                                      |
+//| * Ptr:                                                                                                      |
+//|   The string containing the data to write into the file.                                                    |
+//|                                                                                                             |
+//| * Len:                                                                                                      |
+//|   The amount of data to write from Ptr. Len must be < PTRDIFF_MAX.                                          |
+//|                                                                                                             |
+//| * File:                                                                                                     |
+//|   The file descriptor of the file to write into. File must refer to a file already opened for writing.      |
+//|   The file cursor is not positioned at the start of the file before writing.                                |
+//|                                                                                                             |
+//| * Flag:                                                                                                     |
 //|   BIFROST_IO_SYNCDATA                                                                                       |
 //|   Perform an explicit fsync(2) on the specified file descriptor after writing into it.                      |
 //|                                                                                                             |
 //|   BIFROST_IO_DBGPRINT                                                                                       |
 //|   Escape every control character encountered while writing into the specified File.                         |
 //+=============================================================================================================+
-//| FOREWARNING                                                                                                 |
-//+=============================================================================================================+
-//| * Len must be < SSIZE_MAX.                                                                                  |
-//| * File must refer to a file descriptor already opened for writing.                                          |
-//| * The file cursor is not positioned at the start of File before writing into it.                            |
-//+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error.                                                                          |
+//| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 int BifrostWrite(const char *Ptr, size_t Len, int File, int Flag) {
-	if (File < 0 || (Ptr == NULL && Len != 0)) {
+	if (File < 0 || Len >= PTRDIFF_MAX || (Ptr == NULL && Len != 0)) {
 		return -EINVAL;
 	}
 

@@ -89,7 +89,7 @@ static int TestFwrite__(struct BifrostHeap *Heap, FILE *File, struct TestArgs Ar
 		return -1;
 	}
 
-	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s', WriteLen: '%zu'\n", TEST_FILE__, Args.Inp.Len);
+	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s', WriteLen: '%zu'\n", TEST_FILE__, Args.Inp.Len), 0;
 }
 
 static void RunTest__(struct BifrostHeap *Heap) {
@@ -270,15 +270,15 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		(void)TestFwrite__(Heap, File, Args[Index]);
 	}
 
-	int Error = (fclose(File), 0);
+	(void)fclose(File); long long int Error = BifrostRemove(Heap, TEST_FILE__, 0);
 
-	if ((Error = BifrostRemove(Heap, TEST_FILE__, 0)) < 0) {
+	if (Error < 0) {
 		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
 			"[-] TEST FAILED: '%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Failed to remove test file.                                                                           |\n"
 			"\t+=======================================================================================================+\n"
-			"\tError code: '%d', Description: '%s'\n", TEST_FILE__, -Error, strerror(-Error)
+			"\tError code: '%lld', Description: '%s'\n", TEST_FILE__, -Error, strerror((int)-Error)
 		);
 		abort();
 	}
@@ -286,5 +286,5 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
 }

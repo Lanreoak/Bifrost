@@ -40,65 +40,64 @@
 #define VERSION "2026.06.01"
 
 //+=============================================================================================================+
-//| The directory to store all the compiled objects into.                                                       |
+//| Build directory.                                                                                            |
 //+=============================================================================================================+
 #define BUILD_DIR "Build"
 
 //+=============================================================================================================+
-//| The filename of the static lib .a file to create.                                                           |
+//| Static lib.                                                                                                 |
 //+=============================================================================================================+
 #define STATIC_LIB BUILD_DIR "/libBifrost.a"
-
-//+=============================================================================================================+
-//| Compiler.                                                                                                   |
-//+=============================================================================================================+
-#define COMPILER "/usr/bin/gcc"
-// #define COMPILER "/usr/bin/clang", "-fsanitize=memory,undefined"
-// #define COMPILER "/usr/bin/x86_64-w64-mingw32-gcc", "-static"
-// #define COMPILER "/usr/local/bin/aarch64-linux-android/aarch64-linux-android35-clang"
-
-//+=============================================================================================================+
-//| Archive.                                                                                                    |
-//+=============================================================================================================+
-#define ARCHIVE "/usr/bin/ar"
 
 //+=============================================================================================================+
 //| Compiler flags.                                                                                             |
 //+=============================================================================================================+
 #define FLAGS													\
-	"-ggdb",												\
 	"-O3",													\
 	"-std=c99",												\
 	"-Wall",												\
+	"-Wconversion",												\
 	"-Wextra",												\
+	"-Winline",												\
+	"-Wpadded",												\
 	"-Wpedantic",												\
+	"-Wshadow",												\
+	"-Wsign-conversion",											\
 	"-Wswitch-enum",											\
 	"-Wvla",												\
-	"-Wshadow",												\
-	"-Winline",												\
-	"-IInclude"
+	"-IInclude",												\
+	"-DNDEBUG"
 
 //+=============================================================================================================+
 //| Usage information.                                                                                          |
 //+=============================================================================================================+
 static const char Help[] = {
-	PROGRAM " - Build tool for libBifrost.\n\n"
+	PROGRAM " - Simple build tool.\n\n"
 	"Usage:\n"
-	"    " PROGRAM " [OPTION]\n\n"
+	"    " PROGRAM " OPTION...\n\n"
 	"Options:\n"
+	"    -b, --build-test\n"
+	"          Build the test binaries.\n\n"
 	"    -h, --help\n"
 	"          Display this help message and exit.\n\n"
-	"    -t, --test\n"
-	"          Build libBifrost and the test binaries specified in TestFiles[].\n\n"
+	"    -t, --target <TARGET>\n"
+	"          Specify the build target to run. Where TARGET is either of;\n"
+	"          android    -- Build release binaries for Android.\n"
+	"          linux      -- Build release binaries for Linux.\n"
+	"          linux-asan -- Build sanitized release binaries for Linux.\n"
+	"          windows    -- Build release binaries for Windows.\n\n"
 	"    -V, --version\n"
 	"          Display the version and license information of this program and exit.\n\n"
+	"    -v, --verbose\n"
+	"          Show what action is being performed. Note that error messages will always be\n"
+	"          printed to the standard error stream, even when this option is not specified.\n\n"
 	"Send your bug reports to /dev/null.\n"
 };
 
 //+=============================================================================================================+
 //| Version information.                                                                                        |
 //+=============================================================================================================+
-static const char Version[] = {
+static const char Info[] = {
 	PROGRAM " " VERSION "\n"
 	"Copyright (C) 2026, Kolade Ayomide.\n"
 	"License GPLv3+: GNU GPL version 3 or later <https://www.gnu.org/licenses/gpl.html>.\n"
@@ -108,58 +107,68 @@ static const char Version[] = {
 };
 
 //+=============================================================================================================+
-//| Dynamic array of command line arguments.                                                                    |
+//| Structures.                                                                                                 |
 //+=============================================================================================================+
-struct Array {
-	//+=====================================================================================================+
-	//| The array.                                                                                          |
-	//+=====================================================================================================+
-	char **Ptr;
-
-	//+=====================================================================================================+
-	//| The amount of objects in Ptr.                                                                       |
-	//+=====================================================================================================+
-	size_t Len;
-
-	//+=====================================================================================================+
-	//| The amount of memory allocated to Ptr.                                                              |
-	//+=====================================================================================================+
-	size_t Cap;
+struct TargetInfo {
+	char **Flag;
+	const char *Comp;
+	const char *Arch;
+	const char *Name;
 };
 
-//+=============================================================================================================+
-//| User options.                                                                                               |
-//+=============================================================================================================+
-struct UserOpt {
-	//+=====================================================================================================+
-	//| '--test' / '-t'.                                                                                    |
-	//+=====================================================================================================+
-	int BuildTest;
-};
-
-//+=============================================================================================================+
-//| Source files.                                                                                               |
-//+=============================================================================================================+
-struct SrcBin {
-	//+=====================================================================================================+
-	//| The source file.                                                                                    |
-	//+=====================================================================================================+
+struct SourceFile {
 	const char *Src;
-
-	//+=====================================================================================================+
-	//| The corresponding binary.                                                                           |
-	//+=====================================================================================================+
 	const char *Bin;
 };
 
+struct DynArray {
+	char **Ptr;
+	size_t Len;
+	size_t Cap;
+};
+
+struct UserOpt {
+	struct { const char *Opt; const char *Arg; size_t Ind; } Target;
+	short int Help;
+	short int Info;
+	short int Test;
+	short int Verbose;
+};
+
 //+=============================================================================================================+
-//| Source files.                                                                                               |
+//| Build targets.                                                                                              |
 //+=============================================================================================================+
-static struct SrcBin LibFiles[] = {
+static struct TargetInfo Targets[] = {
 	{
-		.Src = "Source/Create.c",
-		.Bin = BUILD_DIR "/Create.o"
+		.Flag = (char *[]) { FLAGS, NULL },
+		.Comp = "/usr/local/bin/aarch64-linux-android/aarch64-linux-android35-clang",
+		.Arch = "/usr/bin/ar",
+		.Name = "android",
 	},
+	{
+		.Flag = (char *[]) { FLAGS, NULL },
+		.Comp = "/usr/bin/gcc",
+		.Arch = "/usr/bin/ar",
+		.Name = "linux",
+	},
+	{
+		.Flag = (char *[]) { "-fsanitize=memory,undefined", FLAGS, NULL },
+		.Comp = "/usr/bin/clang",
+		.Arch = "/usr/bin/ar",
+		.Name = "linux-asan",
+	},
+	{
+		.Flag = (char *[]) { "-static", FLAGS, NULL },
+		.Comp = "/usr/bin/x86_64-w64-mingw32-gcc",
+		.Arch = "/usr/bin/ar",
+		.Name = "windows",
+	},
+};
+
+//+=============================================================================================================+
+//| Static lib source files.                                                                                    |
+//+=============================================================================================================+
+static struct SourceFile LibFiles[] = {
 	{
 		.Src = "Source/Error.c",
 		.Bin = BUILD_DIR "/Error.o"
@@ -181,6 +190,10 @@ static struct SrcBin LibFiles[] = {
 		.Bin = BUILD_DIR "/ParseInt.o"
 	},
 	{
+		.Src = "Source/Path.c",
+		.Bin = BUILD_DIR "/Path.o"
+	},
+	{
 		.Src = "Source/Proc.c",
 		.Bin = BUILD_DIR "/Proc.o"
 	},
@@ -189,8 +202,8 @@ static struct SrcBin LibFiles[] = {
 		.Bin = BUILD_DIR "/Read.o"
 	},
 	{
-		.Src = "Source/Remove.c",
-		.Bin = BUILD_DIR "/Remove.o"
+		.Src = "Source/String.c",
+		.Bin = BUILD_DIR "/String.o"
 	},
 	{
 		.Src = "Source/TestBin.c",
@@ -201,14 +214,19 @@ static struct SrcBin LibFiles[] = {
 		.Bin = BUILD_DIR "/Write.o"
 	},
 };
+enum { LIB_MAX = sizeof(LibFiles) / sizeof(LibFiles[0]) };
 
 //+=============================================================================================================+
-//| Test source files.                                                                                          |
+//| Test source files                                                                                           |
 //+=============================================================================================================+
-static struct SrcBin TestFiles[] = {
+static struct SourceFile TestFiles[] = {
 	{
 		.Src = "Test/Source/Align.c",
 		.Bin = BUILD_DIR "/Align",
+	},
+	{
+		.Src = "Test/Source/Char.c",
+		.Bin = BUILD_DIR "/Char",
 	},
 	{
 		.Src = "Test/Source/Create.c",
@@ -263,151 +281,181 @@ static struct SrcBin TestFiles[] = {
 		.Bin = BUILD_DIR "/Remove",
 	},
 	{
+		.Src = "Test/Source/String.c",
+		.Bin = BUILD_DIR "/String",
+	},
+	{
 		.Src = "Test/Source/Write.c",
 		.Bin = BUILD_DIR "/Write",
 	},
 };
+enum { TEST_MAX = sizeof(TestFiles) / sizeof(TestFiles[0]) };
 
-static int ArrayAppend__(struct Array *Array, ...) {
-	int Error = 0;
+//+=============================================================================================================+
+//| Functions.                                                                                                  |
+//+=============================================================================================================+
+static int ArrayAppend__(struct DynArray *Array, ...) {
+	size_t New = Array->Len + 1;
+	va_list Args; va_start(Args, Array); while (va_arg(Args, char *) != NULL) { New += 1; } va_end(Args);
 
-	va_list Args; va_start(Args, Array);
-		size_t New = Array->Len + 1;
+	if (New > Array->Cap) {
+		int Error = BifrostMemAlloc((void **)&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC);
 
-		while (va_arg(Args, char *) != NULL) {
-			New += 1;
-		}
-
-		if (New > Array->Cap) {
-			Error = BifrostMemAlloc((void **)&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC);
-		}
-	va_end(Args);
-
-	if (Error == 0) {
-		va_start(Args, Array);
-			while ((Array->Ptr[Array->Len] = va_arg(Args, char *)) != NULL) {
-				Array->Len += 1;
-			}
-		va_end(Args);
-	}
-
-	return Error;
-}
-
-static intptr_t RunProcess__(struct BifrostHeap *Heap, struct Array *Array) {
-	intptr_t Error = 0;
-
-	for (size_t Index = Heap->Len = 0; Index < Array->Len; Index += 1) {
-		if ((Error = BifrostHeapAppend(Heap, "%s%s%s", (Index == 0) ? "[INFO]: '" : "", Array->Ptr[Index], (Index + 1 == Array->Len) ? "'\n" : " ")) < 0) {
+		if (Error < 0) {
 			return Error;
 		}
+	}
 
-		if (Index + 1 == Array->Len) {
-			(void)BifrostWrite(Heap->Ptr, Heap->Len, STDOUT_FILENO, 0);
+	va_start(Args, Array); while ((Array->Ptr[Array->Len] = va_arg(Args, char *)) != NULL) { Array->Len += 1; } va_end(Args);
+	return 0;
+}
+
+static int ArrayMerge__(struct DynArray *Array, char *Ptr[]) {
+	size_t New = 0; while (Ptr[New] != NULL) { New += 1; } New += (Array->Len + 1);
+
+	if (New > Array->Cap) {
+		int Error = BifrostMemAlloc((void **)&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC);
+
+		if (Error < 0) {
+			return Error;
 		}
 	}
 
-	int StdInp = -1;
-	return ((Error = BifrostProcInit(Array->Ptr, &StdInp, NULL, NULL)) < 0) ? Error : ((void)close(StdInp), Error);
+	while ((Array->Ptr[Array->Len] = Ptr[0]) != NULL) { Ptr += 1, Array->Len += 1; }
+	return 0;
 }
 
-static int EndProcess__(struct BifrostHeap *Heap, intptr_t Pid) {
-	int Error = 0;
+static long long int RunProcess__(struct BifrostHeap *Heap, struct DynArray *Array, struct UserOpt *UserOpt) {
+	if (UserOpt->Verbose == 1) {
+		for (size_t Index = Heap->Len = 0; Index < Array->Len; Index += 1) {
+			(void)BifrostHeapAppend(Heap, "%s%s%s", (Index == 0) ? "[INFO]: '" : "", Array->Ptr[Index], (Index + 1 == Array->Len) ? "'.\n" : " ");
+		}
 
-	if ((Error = BifrostProcWait(Pid)) < 0) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to wait for child process: %s\n", PROGRAM, strerror(-Error));
-		return Error;
+		(void)BifrostWrite(Heap->Ptr, Heap->Len, STDOUT_FILENO, 0);
+	}
+
+	long long int Pid = 0;
+	int Error = BifrostProcInit(Array->Ptr, NULL, NULL, NULL, &Pid);
+
+	if (Error < 0) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to spawn child process: %s.\n", PROGRAM, strerror(-Error));
+		exit(EXIT_FAILURE);
+	}
+
+	return Pid;
+}
+
+static void EndProcess__(struct BifrostHeap *Heap, long long int Pid) {
+	int Error = BifrostProcWait(Pid);
+
+	if (Error < 0) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to wait for child process: %s.\n", PROGRAM, strerror(-Error));
+		exit(EXIT_FAILURE);
 	}
 
 	if (Error != 0) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Child process exited (error code %d)\n", PROGRAM, Error);
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Child process exited (error code %d).\n", PROGRAM, Error);
+		exit(EXIT_FAILURE);
 	}
-
-	return Error;
 }
 
-static int BuildStaticLib__(struct BifrostHeap *Heap, struct Array *Array) {
-	enum { FILE_COUNT = sizeof(LibFiles) / sizeof(LibFiles[0]) };
+static int BuildLibObjects__(struct BifrostHeap *Heap, struct DynArray *Array, struct UserOpt *UserOpt) {
+	int Error = ArrayAppend__((Array->Len = 0, Array), Targets[UserOpt->Target.Ind].Comp, (char *)NULL);
 
-	intptr_t Error = 0;
-	intptr_t Procs[FILE_COUNT] = { 0 };
-
-	for (size_t Index = 0; Index < FILE_COUNT; Index += 1) {
-		Error = ArrayAppend__((Array->Len = 0, Array), COMPILER, FLAGS, "-c", LibFiles[Index].Src, "-o", LibFiles[Index].Bin, (char *)NULL);
-
-		if (Error < 0 || (Error = RunProcess__(Heap, Array)) < 0) {
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to spawn child process: %s\n", PROGRAM, strerror((int)-Error));
-			return Error;
-		}
-
-		Procs[Index] = Error;
+	if (Error == 0) {
+		Error = ArrayMerge__(Array, Targets[UserOpt->Target.Ind].Flag);
 	}
 
-	for (size_t Index = 0; Index < FILE_COUNT; Index += 1) {
-		if ((Error = EndProcess__(Heap, Procs[Index])) != 0) {
-			return Error;
-		}
-	}
-
-	for (size_t Index = 0; Index < FILE_COUNT; Index += 1) {
-		Error = (Index == 0) ? ArrayAppend__((Array->Len = 0, Array), ARCHIVE, "rcs", STATIC_LIB, LibFiles[Index].Bin, (char *)NULL) : ArrayAppend__(Array, LibFiles[Index].Bin, (char *)NULL);
-
-		if (Error < 0) {
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to build ar arguments: %s\n", PROGRAM, strerror((int)-Error));
-			return Error;
-		}
-	}
-
-	if ((Error = RunProcess__(Heap, Array)) < 0) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to spawn child process: %s\n", PROGRAM, strerror((int)-Error));
+	if (Error < 0) {
+	ConstructorError:
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to construct compiler arguments: %s.\n", PROGRAM, strerror(-Error));
 		return Error;
 	}
 
-	return EndProcess__(Heap, Error);
-}
+	long long int Pids[LIB_MAX];
 
-static int BuildBin__(struct BifrostHeap *Heap, struct Array *Array, intptr_t Procs[], struct SrcBin Files[], size_t FileCount) {
-	intptr_t Error = 0;
+	for (size_t Index = 0, OldLen = Array->Len; Index < LIB_MAX; Index += 1) {
+		Error = ArrayAppend__((Array->Len = OldLen, Array), "-c", LibFiles[Index].Src, "-o", LibFiles[Index].Bin, (char *)NULL);
 
-	for (size_t Index = 0; Index < FileCount; Index += 1) {
-		Error = ArrayAppend__((Array->Len = 0, Array), COMPILER, FLAGS, Files[Index].Src, "-o", Files[Index].Bin, STATIC_LIB, (char *)NULL);
-
-		if (Error < 0 || (Error = RunProcess__(Heap, Array)) < 0) {
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to spawn child process: %s\n", PROGRAM, strerror((int)-Error));
-			return Error;
+		if (Error < 0) {
+			goto ConstructorError;
 		}
 
-		Procs[Index] = Error;
+		Pids[Index] = RunProcess__(Heap, Array, UserOpt);
 	}
 
-	for (size_t Index = 0; Index < FileCount; Index += 1) {
-		if ((Error = EndProcess__(Heap, Procs[Index])) != 0) {
-			return Error;
-		}
-	}
-
+	for (size_t Index = 0; Index < LIB_MAX; Index += 1) { EndProcess__(Heap, Pids[Index]); }
 	return Error;
 }
 
-static int Build__(struct BifrostHeap *Heap, struct Array *Array, struct UserOpt UserOpt) {
-	int Error = 0;
+static int LinkObjectFiles__(struct BifrostHeap *Heap, struct DynArray *Array, struct UserOpt *UserOpt) {
+	int Error = ArrayAppend__((Array->Len = 0, Array), Targets[UserOpt->Target.Ind].Arch, "rcs", STATIC_LIB, (char *)NULL);
 
-	if (((Error = BifrostRemove(Heap, BUILD_DIR, BIFROST_PATH_REMOVEALL)) < 0 && Error != -ENOENT) || (Error = BifrostCreateDir(Heap, BUILD_DIR, 0755, BIFROST_PATH_CREATEALL)) < 0) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to create build directory '%s': %s\n", PROGRAM, BUILD_DIR, strerror(-Error));
+	if (Error < 0) {
+	ConstructorError:
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to construct archive arguments: %s.\n", PROGRAM, strerror(-Error));
+		return Error;
+	}
+
+	for (size_t Index = 0; Index < LIB_MAX; Index += 1) {
+		Error = ArrayAppend__(Array, LibFiles[Index].Bin, (char *)NULL);
+
+		if (Error < 0) {
+			goto ConstructorError;
+		}
+	}
+
+	return EndProcess__(Heap, RunProcess__(Heap, Array, UserOpt)), Error;
+}
+
+static int BuildBinary__(struct BifrostHeap *Heap, struct DynArray *Array, long long int Pids[], struct SourceFile SrcList[], size_t ListLen, struct UserOpt *UserOpt) {
+	int Error = ArrayAppend__((Array->Len = 0, Array), Targets[UserOpt->Target.Ind].Comp, (char *)NULL);
+
+	if (Error == 0) {
+		Error = ArrayMerge__(Array, Targets[UserOpt->Target.Ind].Flag);
+	}
+
+	if (Error < 0) {
+	ConstructorError:
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to construct compiler arguments: %s.\n", PROGRAM, strerror(-Error));
+		return Error;
+	}
+
+	for (size_t Index = 0, OldLen = Array->Len; Index < ListLen; Index += 1) {
+		Error = ArrayAppend__((Array->Len = OldLen, Array), SrcList[Index].Src, "-o", SrcList[Index].Bin, STATIC_LIB, (char *)NULL);
+
+		if (Error < 0) {
+			goto ConstructorError;
+		}
+
+		Pids[Index] = RunProcess__(Heap, Array, UserOpt);
+	}
+
+	for (size_t Index = 0; Index < ListLen; Index += 1) { EndProcess__(Heap, Pids[Index]); }
+	return Error;
+}
+
+static int Build__(struct BifrostHeap *Heap, struct DynArray *Array, struct UserOpt UserOpt) {
+	long long int Error = BifrostRemove(Heap, BUILD_DIR, BIFROST_PATH_REMOVEALL);
+
+	if (Error < 0 && Error != -ENOENT) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to remove old build directory '%s': %s.\n", PROGRAM, BUILD_DIR, strerror(-Error));
 		return EXIT_FAILURE;
 	}
 
-	if ((Error = BuildStaticLib__(Heap, Array)) != 0) {
-		return Error;
+	Error = BifrostCreateDir(Heap, BUILD_DIR, 0755, BIFROST_PATH_CREATEALL);
+
+	if (Error < 0) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to create build directory '%s': %s.\n", PROGRAM, BUILD_DIR, strerror(-Error));
+		return EXIT_FAILURE;
 	}
 
-	if (UserOpt.BuildTest == 1) {
-		enum { FILE_COUNT = sizeof(TestFiles) / sizeof(TestFiles[0]) };
-		intptr_t Procs[FILE_COUNT] = { 0 };
+	if (BuildLibObjects__(Heap, Array, &UserOpt) != 0 || LinkObjectFiles__(Heap, Array, &UserOpt) != 0) {
+		return EXIT_FAILURE;
+	}
 
-		if ((Error = BuildBin__(Heap, Array, Procs, TestFiles, FILE_COUNT)) != 0) {
-			return Error;
-		}
+	if (UserOpt.Test == 1 && BuildBinary__(Heap, Array, (long long int [TEST_MAX]) { 0 }, TestFiles, TEST_MAX, &UserOpt) != 0) {
+		return EXIT_FAILURE;
 	}
 
 	return EXIT_SUCCESS;
@@ -416,15 +464,27 @@ static int Build__(struct BifrostHeap *Heap, struct Array *Array, struct UserOpt
 static int BuildMain__(struct BifrostHeap *Heap, int Argc, char *Argv[]) {
 	struct ApolloOpt OptList[] = {
 		{
+			.LngOpt = "--build-test",
+			.ShtOpt = "-b",
+			.Ident  = 'b',
+			.HasArg = APOLLO_ARG_NOOPTARG,
+		},
+		{
 			.LngOpt = "--help",
 			.ShtOpt = "-h",
 			.Ident  = 'h',
 			.HasArg = APOLLO_ARG_NOOPTARG,
 		},
 		{
-			.LngOpt = "--test",
+			.LngOpt = "--target",
 			.ShtOpt = "-t",
 			.Ident  = 't',
+			.HasArg = APOLLO_ARG_REQUIRED,
+		},
+		{
+			.LngOpt = "--verbose",
+			.ShtOpt = "-v",
+			.Ident  = 'v',
 			.HasArg = APOLLO_ARG_NOOPTARG,
 		},
 		{
@@ -435,25 +495,51 @@ static int BuildMain__(struct BifrostHeap *Heap, int Argc, char *Argv[]) {
 		},
 	};
 
-	struct Apollo Apollo = { 0 };
+	struct ApolloOptRes OptRes = { 0 };
 	int Error = 0;
 
 	struct UserOpt UserOpt = { 0 };
 
-	while ((Error = ApolloParseOpt(Argc, Argv, &Apollo, OptList, sizeof(OptList) / sizeof(OptList[0]), 0)) == 0) {
-		switch (Apollo.Ident) {
+	while ((Error = ApolloParseOpt(&OptRes, Argv, Argc, OptList, sizeof(OptList) / sizeof(OptList[0]), 0)) == 0) {
+		switch (OptRes.Ident) {
+			case 'b':
+				UserOpt.Test = 1;
+				break;
+
 			case 'h':
-				return BifrostWrite(Help, sizeof(Help) - 1, STDOUT_FILENO, 0);
+				UserOpt.Help = 1;
+				break;
 
 			case 't':
-				UserOpt.BuildTest = 1;
+				if (UserOpt.Target.Arg != NULL) {
+					(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Cannot proceed. '%s:%s' conflicts with previous directive '%s:%s'.\n", PROGRAM, OptRes.Option, OptRes.OptArg, UserOpt.Target.Opt, UserOpt.Target.Arg);
+					return EXIT_FAILURE;
+				}
+
+				for (size_t Index = 0; /* ( x _ x ) */; Index += 1) {
+					if (Index == sizeof(Targets) / sizeof(Targets[0])) {
+						(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to parse directive '%s' for '%s': %s.\n", PROGRAM, OptRes.OptArg, OptRes.Option, strerror(EINVAL));
+						return EXIT_FAILURE;
+					}
+
+					if (strcmp(OptRes.OptArg, Targets[Index].Name) == 0) {
+						UserOpt.Target = (__typeof__(UserOpt.Target)) { .Opt = OptRes.Option, .Arg = OptRes.OptArg, .Ind = Index };
+						break;
+					}
+				}
+
 				break;
 
 			case 'V':
-				return BifrostWrite(Version, sizeof(Version) - 1, STDOUT_FILENO, 0);
+				UserOpt.Info = 1;
+				break;
+
+			case 'v':
+				UserOpt.Verbose = 1;
+				break;
 
 			default:
-				(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Fatal error: Unhandled Option '%s'\n", PROGRAM, Apollo.Option);
+				(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Unhandled Option '%s'. This is a bug, stop trying to eat it.\n", PROGRAM, OptRes.Option);
 				return EXIT_FAILURE;
 		}
 	}
@@ -463,36 +549,46 @@ static int BuildMain__(struct BifrostHeap *Heap, int Argc, char *Argv[]) {
 			break;
 
 		case APOLLO_EXIT_INVLNGOPT:
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Unrecognized option '%s'\n", PROGRAM, Apollo.Option);
-			return 2;
+			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Unrecognized option '%s'.\n", PROGRAM, OptRes.Option);
+			return 3;
 
 		case APOLLO_EXIT_INVSHTOPT:
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Invalid option -- '%s'\n", PROGRAM, &Apollo.Option[1]);
-			return 2;
+			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Invalid option -- '%s'.\n", PROGRAM, &OptRes.Option[1]);
+			return 3;
 
 		case APOLLO_EXIT_MISOPTARG:
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: An argument is required for '%s' but none was supplied\n", PROGRAM, Apollo.Option);
-			return 2;
+			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: An argument is required for '%s' but none was supplied.\n", PROGRAM, OptRes.Option);
+			return 3;
 
 		case APOLLO_EXIT_INVOPTARG:
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: '%s' does not accept any arguments but '%s' was supplied\n", PROGRAM, Apollo.Option, Apollo.OptArg);
-			return 2;
+			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: '%s' does not accept any arguments but '%s' was supplied.\n", PROGRAM, OptRes.Option, OptRes.OptArg);
+			return 3;
 
 		default:
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Fatal error: API precondition violation\n", PROGRAM);
-			return 2;
+			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: API precondition violation. Please, ignore the unmarked van outside.\n", PROGRAM);
+			return 3;
 	}
 
-	if (Apollo.PosLen != 0) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Unexpected argument '%s'\n", PROGRAM, Apollo.PosArg[0]);
+	if (UserOpt.Help == 1) {
+		(void)BifrostWrite(Help, sizeof(Help) - 1, STDOUT_FILENO, 0);
+		return EXIT_SUCCESS;
+	}
+
+	if (UserOpt.Info == 1) {
+		(void)BifrostWrite(Info, sizeof(Info) - 1, STDOUT_FILENO, 0);
+		return EXIT_SUCCESS;
+	}
+
+	if (UserOpt.Target.Arg == NULL) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Cannot proceed. The '--target' option was not specified.\n", PROGRAM);
 		return EXIT_FAILURE;
 	}
 
-	struct Array Array = { 0 };
-	return (Error = Build__(Heap, &Array, UserOpt), BifrostMemFree(Array.Ptr, Array.Cap, sizeof(Array.Ptr[0]), 0), Error);
+	struct DynArray Array = { 0 };
+	return Error = Build__(Heap, &Array, UserOpt), BifrostMemFree(Array.Ptr, Array.Cap, sizeof(Array.Ptr[0]), 0), Error;
 }
 
 int main(int Argc, char *Argv[]) {
 	struct BifrostHeap Heap = { 0 };
-	return (Argc = BuildMain__(&Heap, Argc, Argv), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), Argc);
+	return Argc = BuildMain__(&Heap, Argc, Argv), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), Argc;
 }

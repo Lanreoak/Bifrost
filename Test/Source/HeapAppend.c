@@ -22,6 +22,7 @@
 struct TestArgs {
 	struct BifrostSlice Res;
 	int Error;
+	int Padding__;
 };
 
 static int TestHeapAppend__(struct BifrostHeap *Heap, struct TestArgs Args, int Error) {
@@ -55,7 +56,7 @@ static int TestHeapAppend__(struct BifrostHeap *Heap, struct TestArgs Args, int 
 		return -1;
 	}
 
-	return (fprintf(stderr, "[+] TEST PASSED: '%s'\n", Args.Res.Ptr), 0);
+	return fprintf(stderr, "[+] TEST PASSED: '%s'\n", Args.Res.Ptr), 0;
 }
 
 static void RunTest__(struct BifrostHeap *Heap) {
@@ -102,5 +103,5 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-	return (RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0);
+	return RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
 }
