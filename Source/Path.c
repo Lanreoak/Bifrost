@@ -69,7 +69,7 @@ static int BifrostCreateDir__(const char *Path, unsigned Mode, int Flag) {
 		return Error;
 	}
 
-	if ((Mode = GetFileAttributes(Path)) == INVALID_FILE_ATTRIBUTES) {
+	if ((Mode = GetFileAttributesA(Path)) == INVALID_FILE_ATTRIBUTES) {
 		return -BifrostMapError(GetLastError());
 	}
 
