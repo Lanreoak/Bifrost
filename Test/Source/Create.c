@@ -357,6 +357,13 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Flag = BIFROST_PATH_NOSYMLINK,
 		},
 		{
+			.Ptr = "//bin",
+			.Path = "//bin",
+			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Error = -ENOTDIR,
+			.Flag = BIFROST_PATH_NOSYMLINK | BIFROST_PATH_CREATEALL,
+		},
+		{
 			.Ptr = "/usr/bin",
 			.Path = "/usr/bin",
 			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,

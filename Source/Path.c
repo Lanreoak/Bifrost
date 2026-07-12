@@ -243,14 +243,17 @@ long long int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsig
 		char Char = '\0';
 
 		for (struct BifrostToken Token = { 0 }; BifrostSplit(&Token, Slice.Ptr, Slice.Len, BIFROST_PATHSEP) == 0; /* ( x _ x) */) {
+			if (Token.Ind >= Slice.Len) {
+				Slice.Len -= Token.Len;
+				break;
+			}
+
 			Char = Token.Ptr[Token.Len], Token.Ptr[Token.Len] = '\0', Error = BifrostCreateDir__(Heap->Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, 0), Token.Ptr[Token.Len] = Char;
 
 			if (Error < 0 && Error != -EEXIST) {
 				return Error;
 			}
 		}
-
-		return (Error < 0) ? Error : ((chmod(Heap->Ptr, BIFROST_CAST__(Mode)) < 0) ? -errno : Prefix);
 	}
 
 	return ((Error = BifrostCreateDir__(Heap->Ptr, Mode, Flag)) < 0) ? Error : ((chmod(Heap->Ptr, BIFROST_CAST__(Mode)) < 0) ? -errno : Prefix);
