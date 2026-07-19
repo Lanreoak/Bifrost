@@ -40,7 +40,7 @@ static int TestRemove__(struct BifrostHeap *Heap, struct TestArgs Args) {
 
 	if (Args.Path != NULL && Args.Path[0] != '\0') {
 		unsigned int Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH;
-		Error = BifrostCreateDirName(Heap, Args.Path, Mode);
+		Error = BifrostCreateDirname(Heap, Args.Path, Mode);
 
 		if (Args.FileType == FT_FILE) {
 			if ((Error >= 0 || Error == -EEXIST) && (Error = open(Heap->Ptr, O_WRONLY | O_CREAT, Mode)) >= 0) {

@@ -27,7 +27,7 @@
 //+=============================================================================================================+
 //| Release information. YYYYMMDD.                                                                              |
 //+=============================================================================================================+
-#define BIFROST_VERSION (20260710L)
+#define BIFROST_VERSION (20260719L)
 
 //+=============================================================================================================+
 //| Compiler attribute for format-string type checking.                                                         |
@@ -586,7 +586,7 @@ long long int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsig
 //+=============================================================================================================+
 //| Refer to ../Source/Path.c.                                                                                  |
 //+=============================================================================================================+
-long long int BifrostCreateDirName(struct BifrostHeap *Heap, const char *Path, unsigned int Mode);
+long long int BifrostCreateDirname(struct BifrostHeap *Heap, const char *Path, unsigned int Mode);
 
 //+=============================================================================================================+
 //| Extracts and returns the absolute filepath to the current executable.                                       |

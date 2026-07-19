@@ -282,7 +282,7 @@ long long int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsig
 //| This function will return the length of the filepath prefix on success, and on errors, this function will   |
 //| return a negative number that corresponds to the detected error, i.e., -errno.                              |
 //+=============================================================================================================+
-long long int BifrostCreateDirName(struct BifrostHeap *Heap, const char *Path, unsigned int Mode) {
+long long int BifrostCreateDirname(struct BifrostHeap *Heap, const char *Path, unsigned int Mode) {
 	if (Heap == NULL || (Heap->Cap != 0 && Heap->Ptr == NULL) || Heap->Cap >= PTRDIFF_MAX || Path == NULL || Path[0] == '\0') {
 		return -EINVAL;
 	}
