@@ -17,6 +17,7 @@
 
 #include <Bifrost.h>
 #include <errno.h>
+#include <string.h>
 #include <sys/stat.h>
 
 #if defined(_WIN32)
@@ -24,102 +25,6 @@
 #else
 	#define BIFROST_CAST__(Var__) (Var__)
 #endif
-
-//+=============================================================================================================+
-//| Reads the contents of the specified File into Heap, until either Max bytes have been read, an EOF has       |
-//| been detected, or an error that is not EINTR has been detected.                                             |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Heap:                                                                                                     |
-//|   The memory to append the data read from the File into. Heap must be passed in as non-NULL pointer,        |
-//|   Heap->Cap must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is   |
-//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
-//|                                                                                                             |
-//| * Limit:                                                                                                    |
-//|   The maximum number of bytes to read from the file. If this parameter is 0, this function will attempt     |
-//|   to read the entire file into Heap.                                                                        |
-//|                                                                                                             |
-//| * File:                                                                                                     |
-//|   The FILE stream to read from. File must be passed in as a non-NULL pointer to a FILE stream already       |
-//|   opened for reading. The file cursor is not positioned at the start of the FILE before reading from it.    |
-//|                                                                                                             |
-//| * Flag:                                                                                                     |
-//|   BIFROST_IO_SIZEHINT                                                                                       |
-//|   Estimate the size of the specified FILE and (re)allocate memory accordingly before reading from it.       |
-//|                                                                                                             |
-//|   BIFROST_IO_NOBUFFER                                                                                       |
-//|   Perform an explicit fflush(3) and setvbuf(3) with _IONBF on the specified FILE before reading from it.    |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error, i.e., -errno.                                                            |
-//+=============================================================================================================+
-int BifrostFread(struct BifrostHeap *Heap, size_t Limit, FILE *File, int Flag) {
-	if (Heap == NULL || Heap->Cap >= PTRDIFF_MAX || (Heap->Cap != 0 && Heap->Ptr == NULL) || (Heap->Len != 0 && Heap->Len >= Heap->Cap) || File == NULL) {
-		return -EINVAL;
-	}
-
-	if ((Flag & BIFROST_IO_NOBUFFER) == BIFROST_IO_NOBUFFER) {
-		if (fflush(File) != 0 || setvbuf(File, NULL, _IONBF, 0) != 0) {
-			return -errno;
-		}
-	}
-
-	int Error = 0;
-
-	if ((Flag & BIFROST_IO_SIZEHINT) == BIFROST_IO_SIZEHINT) {
-		long int Position = ftell(File);
-		long int SizeHint = -1;
-
-		if (Position >= 0 && fseek(File, 0, SEEK_END) == 0) {
-			SizeHint = ftell(File);
-
-			if (fseek(File, Position, SEEK_SET) < 0) {
-				return -errno;
-			}
-		}
-
-		size_t New = Heap->Len + 1 + ((SizeHint <= 0) ? 0 : (size_t)SizeHint);
-
-		if (New > Heap->Cap) {
-			Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC);
-
-			if (Error < 0) {
-				return Error;
-			}
-		}
-	}
-
-	for (size_t TmpLimit = Limit, Unused = 0, ReadLen = 0; /* ( x _ x ) */; /* ( x _ x) */) {
-		if (Heap->Cap == 0 || Heap->Len >= Heap->Cap - 1) {
-			Unused = (Heap->Len * 2) + 1;
-			Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Unused) ? BIFROST_BUFSIZE : Unused, BIFROST_MEM_RALLOC);
-
-			if (Error < 0) {
-				return Error;
-			}
-		}
-
-		Unused = Heap->Cap - Heap->Len - 1;
-
-		errno = 0;
-		ReadLen = fread(&Heap->Ptr[Heap->Len], 1, (TmpLimit == 0) ? Unused : ((Unused > Limit) ? Limit : Unused), File);
-
-		if (errno != 0 && errno != EINTR) {
-			return -errno;
-		}
-
-		if (ReadLen > 0) {
-			Heap->Len += ReadLen, Limit -= ((TmpLimit == 0) ? 0 : ReadLen);
-		}
-
-		if ((ReadLen == 0 && ferror(File) == 0) || (TmpLimit != 0 && Limit == 0)) {
-			return (Heap->Ptr[Heap->Len] = '\0');
-		}
-	}
-}
 
 //+=============================================================================================================+
 //| Reads the contents of the specified File into Heap, until either Limit bytes have been read, an EOF has     |
@@ -144,6 +49,9 @@ int BifrostFread(struct BifrostHeap *Heap, size_t Limit, FILE *File, int Flag) {
 //| * Flag:                                                                                                     |
 //|   BIFROST_IO_SIZEHINT                                                                                       |
 //|   Estimate the size of the specified file and (re)allocate memory accordingly before reading from it.       |
+//|                                                                                                             |
+//|   BIFROST_IO_READLINE                                                                                       |
+//|   Read up to Limit bytes or return on the first newline character encountered.                              |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -170,7 +78,7 @@ int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, int Flag) {
 		}
 	}
 
-	long long int ReadLen = -1;
+	long long int ReadLen = -1; char *Ptr = NULL;
 
 	for (size_t TmpLimit = Limit, Unused = 0; /* ( x _ x ) */; /* ( x _ x) */) {
 		if (Heap->Cap == 0 || Heap->Len >= Heap->Cap - 1) {
@@ -185,18 +93,33 @@ int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, int Flag) {
 		Unused = Heap->Cap - Heap->Len - 1;
 
 		errno = 0;
-		ReadLen = read(File, &Heap->Ptr[Heap->Len], BIFROST_CAST__((TmpLimit == 0) ? Unused : ((Unused > Limit) ? Limit : Unused)));
+		ReadLen = read(File, &Heap->Ptr[Heap->Len], BIFROST_CAST__((TmpLimit == 0 || Unused <= Limit) ? Unused : Limit));
 
 		if (errno != 0 && errno != EINTR) {
 			return -errno;
 		}
 
 		if (ReadLen > 0) {
+			if ((Flag & BIFROST_IO_READLINE) == BIFROST_IO_READLINE) {
+				Ptr = memchr(&Heap->Ptr[Heap->Len], '\r', (size_t)ReadLen);
+
+				if (Ptr == NULL) {
+					Ptr = memchr(&Heap->Ptr[Heap->Len], '\n', (size_t)ReadLen);
+				}
+
+				if (Ptr != NULL) {
+					Heap->Len += ((uintptr_t)Ptr + 1 - (uintptr_t)&Heap->Ptr[Heap->Len]);
+					break;
+				}
+			}
+
 			Heap->Len += (size_t)ReadLen, Limit -= ((TmpLimit == 0) ? 0 : (size_t)ReadLen);
 		}
 
 		if (ReadLen == 0 || (TmpLimit != 0 && Limit == 0)) {
-			return (Heap->Ptr[Heap->Len] = '\0');
+			break;
 		}
 	}
+
+	return (Heap->Ptr[Heap->Len] = '\0');
 }

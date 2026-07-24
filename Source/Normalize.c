@@ -218,7 +218,7 @@ long long int BifrostNormalize(struct BifrostHeap *Heap, const char *Path) {
 				goto AddComponent;
 			}
 
-			for (Inner.Ind = 0; BifrostSplitReversed(&Inner, Heap->Ptr, Heap->Len -= 1, BIFROST_PATHSEP) == 0; /* ( x _ x) */) {
+			for (Inner.Ind = 0; BifrostRsplit(&Inner, Heap->Ptr, Heap->Len -= 1, BIFROST_PATHSEP) == 0; /* ( x _ x) */) {
 				Heap->Len -= Inner.Len;
 				break;
 			}
@@ -306,7 +306,7 @@ long long int BifrostNormalize(struct BifrostHeap *Heap, const char *Path) {
 				goto AddComponent;
 			}
 
-			for (Inner.Ind = 0; BifrostSplitReversed(&Inner, Heap->Ptr, Heap->Len -= 1, BIFROST_PATHSEP) == 0; /* ( x _ x) */) {
+			for (Inner.Ind = 0; BifrostRsplit(&Inner, Heap->Ptr, Heap->Len -= 1, BIFROST_PATHSEP) == 0; /* ( x _ x) */) {
 				Heap->Len -= Inner.Len;
 				break;
 			}

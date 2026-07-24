@@ -27,7 +27,7 @@
 //+=============================================================================================================+
 //| Release information. YYYYMMDD.                                                                              |
 //+=============================================================================================================+
-#define BIFROST_VERSION (20260719L)
+#define BIFROST_VERSION (20260724L)
 
 //+=============================================================================================================+
 //| Compiler attribute for format-string type checking.                                                         |
@@ -71,30 +71,24 @@ enum {
 	BIFROST_IO_SIZEHINT = (1U << 0),
 
 	//+=====================================================================================================+
-	//| Perform an explicit fflush(3) and setvbuf(3) with _IONBF on the specified file before reading (or   |
-	//| writing) from it.                                                                                   |
-	//+=====================================================================================================+
-	BIFROST_IO_NOBUFFER = (1U << 1),
-
-	//+=====================================================================================================+
-	//| Perform an explicit fflush(3) on the specified file after writing into it.                          |
-	//+=====================================================================================================+
-	BIFROST_IO_FLUSHBUF = (1U << 2),
-
-	//+=====================================================================================================+
 	//| Perform an explicit fsync(2) on the specified file after writing into it.                           |
 	//+=====================================================================================================+
-	BIFROST_IO_SYNCDATA = (1U << 3),
+	BIFROST_IO_SYNCDATA = (1U << 1),
 
 	//+=====================================================================================================+
 	//| Escape every control character encountered while writing into the specified file.                   |
 	//+=====================================================================================================+
-	BIFROST_IO_DBGPRINT = (1U << 4),
+	BIFROST_IO_DBGPRINT = (1U << 2),
 
 	//+=====================================================================================================+
 	//| Preserve the contents of the provided BifrostHeap structure.                                        |
 	//+=====================================================================================================+
-	BIFROST_IO_PROTHEAP = (1U << 5),
+	BIFROST_IO_PROTHEAP = (1U << 3),
+
+	//+=====================================================================================================+
+	//| Return on the first newline character encountered.                                                  |
+	//+=====================================================================================================+
+	BIFROST_IO_READLINE = (1U << 4),
 };
 
 //+=============================================================================================================+
@@ -270,51 +264,7 @@ int BifrostHeapAppend(struct BifrostHeap *Heap, const char *Format, ...) BIFROST
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
 //| * Heap:                                                                                                     |
-//|   The memory to ovewrite with the formatted string. Heap must be passed in as non-NULL pointer, Heap->Cap   |
-//|   must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is             |
-//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
-//|                                                                                                             |
-//| * File:                                                                                                     |
-//|   The FILE stream to write into. File must be passed in as a non-NULL pointer to a FILE stream already      |
-//|   opened for writing. The file cursor is not positioned at the start of the FILE before writing.            |
-//|                                                                                                             |
-//| * Flag:                                                                                                     |
-//|   BIFROST_IO_NOBUFFER                                                                                       |
-//|   Perform an explicit fflush(3) and setvbuf(3) with _IONBF on the specified FILE before writing into it.    |
-//|                                                                                                             |
-//|   BIFROST_IO_FLUSHBUF                                                                                       |
-//|   Perform an explicit fflush(3) on the specified FILE after writing into it.                                |
-//|                                                                                                             |
-//|   BIFROST_IO_DBGPRINT                                                                                       |
-//|   Escape every control character encountered while writing into the specified FILE.                         |
-//|                                                                                                             |
-//|   BIFROST_IO_PROTHEAP                                                                                       |
-//|   Do not reset Heap->Len to 0 before writing data into Heap->Ptr. Heap is overwritten with the contents     |
-//|   of the formatted output string if this flag is not set.                                                   |
-//|                                                                                                             |
-//| * Format:                                                                                                   |
-//|   The printf style format string for parsing the variadic arguments. Format must be passed in a non-NULL    |
-//|   pointer to a non-empty, NUL terminated string.                                                            |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error, i.e., -errno.                                                            |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Heap.c.                                                                                  |
-//+=============================================================================================================+
-int BifrostHeapFwrite(struct BifrostHeap *Heap, FILE *File, int Flag, const char *Format, ...) BIFROST_PRINTATTR__(4, 5);
-
-//+=============================================================================================================+
-//| Overwrites (or appends) the formatted output string into Heap, and writes the contents of Heap into the     |
-//| specified File, until Heap->Len bytes have been written, or an error that is not EINTR is detected.         |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Heap:                                                                                                     |
-//|   The memory to ovewrite with the formatted string. Heap must be passed in as non-NULL pointer, Heap->Cap   |
+//|   The memory to overwrite with the formatted string. Heap must be passed in as non-NULL pointer, Heap->Cap  |
 //|   must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is             |
 //|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
 //|                                                                                                             |
@@ -693,43 +643,6 @@ int BifrostProcInit(char *Argv[], int *StdInp, int *StdErr, int *StdOut, long lo
 int BifrostProcWait(long long int Pid);
 
 //+=============================================================================================================+
-//| Reads the contents of the specified File into Heap, until either Max bytes have been read, an EOF has       |
-//| been detected, or an error that is not EINTR has been detected.                                             |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Heap:                                                                                                     |
-//|   The memory to append the data read from the File into. Heap must be passed in as non-NULL pointer,        |
-//|   Heap->Cap must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is   |
-//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
-//|                                                                                                             |
-//| * Limit:                                                                                                    |
-//|   The maximum number of bytes to read from the file. If this parameter is 0, this function will attempt     |
-//|   to read the entire file into Heap.                                                                        |
-//|                                                                                                             |
-//| * File:                                                                                                     |
-//|   The FILE stream to read from. File must be passed in as a non-NULL pointer to a FILE stream already       |
-//|   opened for reading. The file cursor is not positioned at the start of the FILE before reading from it.    |
-//|                                                                                                             |
-//| * Flag:                                                                                                     |
-//|   BIFROST_IO_SIZEHINT                                                                                       |
-//|   Estimate the size of the specified FILE and (re)allocate memory accordingly before reading from it.       |
-//|                                                                                                             |
-//|   BIFROST_IO_NOBUFFER                                                                                       |
-//|   Perform an explicit fflush(3) and setvbuf(3) with _IONBF on the specified FILE before reading from it.    |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error, i.e., -errno.                                                            |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Read.c.                                                                                  |
-//+=============================================================================================================+
-int BifrostFread(struct BifrostHeap *Heap, size_t Limit, FILE *File, int Flag);
-
-//+=============================================================================================================+
 //| Reads the contents of the specified File into Heap, until either Limit bytes have been read, an EOF has     |
 //| been detected, or an error that is not EINTR has been detected.                                             |
 //+=============================================================================================================+
@@ -752,6 +665,9 @@ int BifrostFread(struct BifrostHeap *Heap, size_t Limit, FILE *File, int Flag);
 //| * Flag:                                                                                                     |
 //|   BIFROST_IO_SIZEHINT                                                                                       |
 //|   Estimate the size of the specified file and (re)allocate memory accordingly before reading from it.       |
+//|                                                                                                             |
+//|   BIFROST_IO_READLINE                                                                                       |
+//|   Read up to Limit bytes or return on the first newline character encountered.                              |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -912,6 +828,36 @@ char BifrostToLower(char C);
 char BifrostToUpper(char C);
 
 //+=============================================================================================================+
+//| Parses the provided string from the right, splitting it by the specified delimiter.                         |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| * Token:                                                                                                    |
+//|   The structure to store the string slice of the parsed token into. Token must be passed in as a non-NULL   |
+//|   pointer and Token must be zero-intialized before the calling this function.                               |
+//|                                                                                                             |
+//| * Ptr:                                                                                                      |
+//|   The string to parse through. Ptr must be passed in as a non-NULL pointer.                                 |
+//|                                                                                                             |
+//| * Len:                                                                                                      |
+//|   The amount of bytes to parse in Ptr.                                                                      |
+//|                                                                                                             |
+//| * Delim:                                                                                                    |
+//|   The seperator to search for in Ptr. If Delim is passed in as NULL, this function will search for and      |
+//|   and split Ptr by ASCII whitespace characters.                                                             |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return -1 if Len bytes have been parsed in Ptr, and will return 0 if not. Invalid        |
+//| function parameters are not handled by this function.                                                       |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/String.c.                                                                                |
+//+=============================================================================================================+
+int BifrostRsplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char *Delim);
+
+//+=============================================================================================================+
 //| Parses the provided string from the left, splitting it by the specified delimiter.                          |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
@@ -940,36 +886,6 @@ char BifrostToUpper(char C);
 //| Refer to ../Source/String.c.                                                                                |
 //+=============================================================================================================+
 int BifrostSplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char *Delim);
-
-//+=============================================================================================================+
-//| Parses the provided string from the right, splitting it by the specified delimiter.                         |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Token:                                                                                                    |
-//|   The structure to store the string slice of the parsed token into. Token must be passed in as a non-NULL   |
-//|   pointer and Token must be zero-intialized before the calling this function.                               |
-//|                                                                                                             |
-//| * Ptr:                                                                                                      |
-//|   The string to parse through. Ptr must be passed in as a non-NULL pointer.                                 |
-//|                                                                                                             |
-//| * Len:                                                                                                      |
-//|   The amount of bytes to parse in Ptr.                                                                      |
-//|                                                                                                             |
-//| * Delim:                                                                                                    |
-//|   The seperator to search for in Ptr. If Delim is passed in as NULL, this function will search for and      |
-//|   and split Ptr by ASCII whitespace characters.                                                             |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return -1 if Len bytes have been parsed in Ptr, and will return 0 if not. Invalid        |
-//| function parameters are not handled by this function.                                                       |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/String.c.                                                                                |
-//+=============================================================================================================+
-int BifrostSplitReversed(struct BifrostToken *Token, char *Ptr, size_t Len, const char *Delim);
 
 //+=============================================================================================================+
 //| Executes the specified program as a child process, waits for it to finish then collects and compares the    |
@@ -1010,43 +926,6 @@ int BifrostSplitReversed(struct BifrostToken *Token, char *Ptr, size_t Len, cons
 //| Refer to ../Source/TestBin.c.                                                                               |
 //+=============================================================================================================+
 void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], const char *InpPtr, const char *ExpErr, const char *ExpOut, int ExpRet);
-
-//+=============================================================================================================+
-//| Writes the contents of Ptr into the specified File until Len bytes have been written or an error that is    |
-//| not EINTR is detected.                                                                                      |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Ptr:                                                                                                      |
-//|   The string containing the data to write into the file.                                                    |
-//|                                                                                                             |
-//| * Len:                                                                                                      |
-//|   The amount of data to write from Ptr. Len must be < PTRDIFF_MAX.                                          |
-//|                                                                                                             |
-//| * File:                                                                                                     |
-//|   The FILE stream to write into. File must be passed in as a non-NULL pointer to a FILE stream already      |
-//|   opened for writing. The file cursor is not positioned at the start of the FILE before writing.            |
-//|                                                                                                             |
-//| * Flag:                                                                                                     |
-//|   BIFROST_IO_NOBUFFER                                                                                       |
-//|   Perform an explicit fflush(3) and setvbuf(3) with _IONBF on the specified FILE before writing into it.    |
-//|                                                                                                             |
-//|   BIFROST_IO_FLUSHBUF                                                                                       |
-//|   Perform an explicit fflush(3) on the specified FILE after writing into it.                                |
-//|                                                                                                             |
-//|   BIFROST_IO_DBGPRINT                                                                                       |
-//|   Escape every control character encountered while writing into the specified FILE.                         |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error, i.e., -errno.                                                            |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Write.c.                                                                                 |
-//+=============================================================================================================+
-int BifrostFwrite(const char *Ptr, size_t Len, FILE *File, int Flag);
 
 //+=============================================================================================================+
 //| Writes the contents of Ptr into the specified File until Len bytes have been written or an error that is    |

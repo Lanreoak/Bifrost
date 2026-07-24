@@ -29,15 +29,15 @@
 	#error "Only libApollo version 2026.07.10 is currently supported."
 #endif
 
-#if (BIFROST_VERSION != 20260719L)
-	#error "Only libBifrost version 2026.07.19 is currently supported."
+#if (BIFROST_VERSION != 20260724L)
+	#error "Only libBifrost version 2026.07.24 is currently supported."
 #endif
 
 //+=============================================================================================================+
 //| Program information.                                                                                        |
 //+=============================================================================================================+
 #define PROGRAM "Cake"
-#define VERSION "2026.07.19"
+#define VERSION "2026.07.24"
 
 //+=============================================================================================================+
 //| Build directory.                                                                                            |
@@ -255,20 +255,8 @@ static struct SourceFile TestFiles[] = {
 		.Bin = BUILD_DIR "/Error",
 	},
 	{
-		.Src = "Test/Source/Fread.c",
-		.Bin = BUILD_DIR "/Fread",
-	},
-	{
-		.Src = "Test/Source/Fwrite.c",
-		.Bin = BUILD_DIR "/Fwrite",
-	},
-	{
 		.Src = "Test/Source/HeapAppend.c",
 		.Bin = BUILD_DIR "/HeapAppend",
-	},
-	{
-		.Src = "Test/Source/HeapFwrite.c",
-		.Bin = BUILD_DIR "/HeapFwrite",
 	},
 	{
 		.Src = "Test/Source/HeapWrite.c",

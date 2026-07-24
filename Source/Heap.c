@@ -95,57 +95,7 @@ int BifrostHeapAppend(struct BifrostHeap *Heap, const char *Format, ...) {
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
 //| * Heap:                                                                                                     |
-//|   The memory to ovewrite with the formatted string. Heap must be passed in as non-NULL pointer, Heap->Cap   |
-//|   must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is             |
-//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
-//|                                                                                                             |
-//| * File:                                                                                                     |
-//|   The FILE stream to write into. File must be passed in as a non-NULL pointer to a FILE stream already      |
-//|   opened for writing. The file cursor is not positioned at the start of the FILE before writing.            |
-//|                                                                                                             |
-//| * Flag:                                                                                                     |
-//|   BIFROST_IO_NOBUFFER                                                                                       |
-//|   Perform an explicit fflush(3) and setvbuf(3) with _IONBF on the specified FILE before writing into it.    |
-//|                                                                                                             |
-//|   BIFROST_IO_FLUSHBUF                                                                                       |
-//|   Perform an explicit fflush(3) on the specified FILE after writing into it.                                |
-//|                                                                                                             |
-//|   BIFROST_IO_DBGPRINT                                                                                       |
-//|   Escape every control character encountered while writing into the specified FILE.                         |
-//|                                                                                                             |
-//|   BIFROST_IO_PROTHEAP                                                                                       |
-//|   Do not reset Heap->Len to 0 before writing data into Heap->Ptr. Heap is overwritten with the contents     |
-//|   of the formatted output string if this flag is not set.                                                   |
-//|                                                                                                             |
-//| * Format:                                                                                                   |
-//|   The printf style format string for parsing the variadic arguments. Format must be passed in a non-NULL    |
-//|   pointer to a non-empty, NUL terminated string.                                                            |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error, i.e., -errno.                                                            |
-//+=============================================================================================================+
-int BifrostHeapFwrite(struct BifrostHeap *Heap, FILE *File, int Flag, const char *Format, ...) {
-	if (Heap == NULL || Heap->Cap >= PTRDIFF_MAX || (Heap->Cap != 0 && Heap->Ptr == NULL) || (Heap->Len != 0 && Heap->Len >= Heap->Cap) || File == NULL || Format == NULL) {
-		return -EINVAL;
-	}
-
-	if ((Flag & BIFROST_IO_PROTHEAP) != BIFROST_IO_PROTHEAP) {
-		Heap->Len = 0;
-	}
-
-	va_list Args; va_start(Args, Format); int Error = BifrostHeapFormat__(Heap, Format, Args); va_end(Args); return (Error < 0) ? Error : BifrostFwrite(Heap->Ptr, Heap->Len, File, Flag);
-}
-
-//+=============================================================================================================+
-//| Overwrites (or appends) the formatted output string into Heap, and writes the contents of Heap into the     |
-//| specified File, until Heap->Len bytes have been written, or an error that is not EINTR is detected.         |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Heap:                                                                                                     |
-//|   The memory to ovewrite with the formatted string. Heap must be passed in as non-NULL pointer, Heap->Cap   |
+//|   The memory to overwrite with the formatted string. Heap must be passed in as non-NULL pointer, Heap->Cap   |
 //|   must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is             |
 //|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
 //|                                                                                                             |

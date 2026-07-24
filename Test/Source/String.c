@@ -65,15 +65,15 @@ static int TestSplitString__(struct BifrostHeap *Heap, struct BifrostToken *Toke
 		Slice.Ptr = Args.OutR[Index], Slice.Len = (Slice.Ptr != NULL) ? strlen(Slice.Ptr) : 0;
 
 		if (Args.OutR[Index] != NULL) {
-			if (BifrostSplitReversed(Token, Input.Ptr, Input.Len, Args.Delim) == 0 && Token->Len == Slice.Len && memcmp(Token->Ptr, Slice.Ptr, Token->Len) == 0) {
+			if (BifrostRsplit(Token, Input.Ptr, Input.Len, Args.Delim) == 0 && Token->Len == Slice.Len && memcmp(Token->Ptr, Slice.Ptr, Token->Len) == 0) {
 				continue;
 			}
 
-			goto PrintSplitReversedError;
+			goto PrintRsplitError;
 		}
 
-		if (BifrostSplitReversed(Token, Input.Ptr, Input.Len, Args.Delim) != -1) {
-		PrintSplitReversedError:
+		if (BifrostRsplit(Token, Input.Ptr, Input.Len, Args.Delim) != -1) {
+		PrintRsplitError:
 			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
 				"[-] TEST FAILED: Ptr: '%s', Index: '%zu'\n"
 				"\t+=======================================================================================================+\n"

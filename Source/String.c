@@ -150,6 +150,68 @@ char BifrostToUpper(char C) {
 }
 
 //+=============================================================================================================+
+//| Parses the provided string from the right, splitting it by the specified delimiter.                         |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| * Token:                                                                                                    |
+//|   The structure to store the string slice of the parsed token into. Token must be passed in as a non-NULL   |
+//|   pointer and Token must be zero-intialized before the calling this function.                               |
+//|                                                                                                             |
+//| * Ptr:                                                                                                      |
+//|   The string to parse through. Ptr must be passed in as a non-NULL pointer.                                 |
+//|                                                                                                             |
+//| * Len:                                                                                                      |
+//|   The amount of bytes to parse in Ptr.                                                                      |
+//|                                                                                                             |
+//| * Delim:                                                                                                    |
+//|   The seperator to search for in Ptr. If Delim is passed in as NULL, this function will search for and      |
+//|   and split Ptr by ASCII whitespace characters.                                                             |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return -1 if Len bytes have been parsed in Ptr, and will return 0 if not. Invalid        |
+//| function parameters are not handled by this function.                                                       |
+//+=============================================================================================================+
+int BifrostRsplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char *Delim) {
+	if (Delim == NULL) {
+		for (Token->Len = 0; Token->Ind < Len + 1; Token->Ind += 1) {
+			if (Token->Ind == Len) {
+				Token->Ptr = &Ptr[Len - Token->Ind], Token->Ind += 1;
+				return (Token->Len == 0) ? -1 : 0;
+			}
+
+			if (BifrostIsSpace(Ptr[Len - Token->Ind - 1]) == -1) {
+				Token->Len += 1;
+				continue;
+			}
+
+			if (Token->Len != 0) {
+				Token->Ptr = &Ptr[Len - Token->Ind], Token->Ind += 1;
+				return 0;
+			}
+		}
+	}
+	else {
+		size_t DelimLen = strlen(Delim);
+
+		for (Token->Len = 0; Token->Ind < Len + 1; Token->Ind += 1, Token->Len += 1) {
+			if (Token->Ind == Len) {
+				Token->Ptr = &Ptr[Len - Token->Ind], Token->Ind += 1;
+				return 0;
+			}
+
+			if (Token->Ind + DelimLen <= Len && memcmp(&Ptr[Len - Token->Ind - DelimLen], Delim, DelimLen) == 0) {
+				Token->Ptr = &Ptr[Len - Token->Ind], Token->Ind += DelimLen;
+				return 0;
+			}
+		}
+	}
+
+	return (Token->Ind > Len) ? -1 : 0;
+}
+
+//+=============================================================================================================+
 //| Parses the provided string from the left, splitting it by the specified delimiter.                          |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
@@ -203,68 +265,6 @@ int BifrostSplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char *
 
 			if (Token->Ind + DelimLen <= Len && memcmp(&Ptr[Token->Ind], Delim, DelimLen) == 0) {
 				Token->Ptr = &Ptr[Token->Ind - Token->Len], Token->Ind += DelimLen;
-				return 0;
-			}
-		}
-	}
-
-	return (Token->Ind > Len) ? -1 : 0;
-}
-
-//+=============================================================================================================+
-//| Parses the provided string from the right, splitting it by the specified delimiter.                         |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Token:                                                                                                    |
-//|   The structure to store the string slice of the parsed token into. Token must be passed in as a non-NULL   |
-//|   pointer and Token must be zero-intialized before the calling this function.                               |
-//|                                                                                                             |
-//| * Ptr:                                                                                                      |
-//|   The string to parse through. Ptr must be passed in as a non-NULL pointer.                                 |
-//|                                                                                                             |
-//| * Len:                                                                                                      |
-//|   The amount of bytes to parse in Ptr.                                                                      |
-//|                                                                                                             |
-//| * Delim:                                                                                                    |
-//|   The seperator to search for in Ptr. If Delim is passed in as NULL, this function will search for and      |
-//|   and split Ptr by ASCII whitespace characters.                                                             |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return -1 if Len bytes have been parsed in Ptr, and will return 0 if not. Invalid        |
-//| function parameters are not handled by this function.                                                       |
-//+=============================================================================================================+
-int BifrostSplitReversed(struct BifrostToken *Token, char *Ptr, size_t Len, const char *Delim) {
-	if (Delim == NULL) {
-		for (Token->Len = 0; Token->Ind < Len + 1; Token->Ind += 1) {
-			if (Token->Ind == Len) {
-				Token->Ptr = &Ptr[Len - Token->Ind], Token->Ind += 1;
-				return (Token->Len == 0) ? -1 : 0;
-			}
-
-			if (BifrostIsSpace(Ptr[Len - Token->Ind - 1]) == -1) {
-				Token->Len += 1;
-				continue;
-			}
-
-			if (Token->Len != 0) {
-				Token->Ptr = &Ptr[Len - Token->Ind], Token->Ind += 1;
-				return 0;
-			}
-		}
-	}
-	else {
-		size_t DelimLen = strlen(Delim);
-
-		for (Token->Len = 0; Token->Ind < Len + 1; Token->Ind += 1, Token->Len += 1) {
-			if (Token->Ind == Len) {
-				Token->Ptr = &Ptr[Len - Token->Ind], Token->Ind += 1;
-				return 0;
-			}
-
-			if (Token->Ind + DelimLen <= Len && memcmp(&Ptr[Len - Token->Ind - DelimLen], Delim, DelimLen) == 0) {
-				Token->Ptr = &Ptr[Len - Token->Ind], Token->Ind += DelimLen;
 				return 0;
 			}
 		}
