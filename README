@@ -12,11 +12,10 @@
 Bifrost is a collection of functions, macros and types used across several projects. This library is the "bridge"
 connecting them together.
 
-Refer to Include/Bifrost.h for a quick overview of how to use this library. You can also check out the Artemis or
-Heimdall project repositories, for examples of real world programs built using this library.
+Refer to Include/Bifrost.h for a quick overview of how to use this library. You can also check out the Trondheim
+repository, for an example of a portable, real world program built using this library.
 
-	Artemis: 'https://codeberg.org/Lanre/Artemis'
-	Heimdall: 'https://codeberg.org/Lanre/Heimdall'
+	Trondheim: 'https://codeberg.org/Lanre/Trondheim'
 
 +=========+
 | LICENSE |
