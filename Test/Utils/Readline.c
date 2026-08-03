@@ -43,11 +43,11 @@ int main(void) {
 	TryWriteAgain:
 		Error = BifrostWrite(Heap.Ptr, Heap.Len, STDOUT_FILENO, 0);
 
-		if (Error < 0) {
-			if (Error == -EAGAIN || Error == -EWOULDBLOCK) {
-				goto TryWriteAgain;
-			}
+		if (Error == -EAGAIN || Error == -EWOULDBLOCK) {
+			goto TryWriteAgain;
+		}
 
+		if (Error < 0) {
 			(void)BifrostHeapWrite(&Heap, STDERR_FILENO, 0, "Failed to write to standard output: %s\n", strerror(-Error));
 			break;
 		}

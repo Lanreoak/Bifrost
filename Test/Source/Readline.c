@@ -17,6 +17,7 @@
 
 #include <Bifrost.h>
 #include <errno.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if defined(_WIN32)
@@ -34,119 +35,117 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		"+===============================================================================================================+\n"
 	);
 
-	//+=====================================================================================================+
-	//| Earthworm... |> Readline.                                                                           |
-	//+=====================================================================================================+
-	{
-		long long int Pid = 0;
+	//+=============================================================================================================+
+	//| Earthworm... |> Readline.                                                                                   |
+	//+=============================================================================================================+
+	long long int Pid = 0;
 
-		int StdInp = -1;
-		int StdErr = -1;
-		int StdOut = -1;
+	int StdInp = -1;
+	int StdErr = -1;
+	int StdOut = -1;
 
-		int Error = BifrostProcInit((char *[]) { BIN, NULL }, &StdInp, &StdErr, &StdOut, &Pid);
+	int Error = BifrostProcInit((char *[]) { BIN, NULL }, &StdInp, &StdErr, &StdOut, &Pid);
+
+	if (Error < 0) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+			"[-] TEST FAILED: '%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Child process failed to spawn.                                                                        |\n"
+			"\t+=======================================================================================================+\n"
+			"\tError code: '%d', Description: '%s'\n", BIN, -Error, strerror(-Error)
+		);
+		abort();
+	}
+
+	struct BifrostSlice Slice = { 0 };
+
+#if defined (_WIN32)
+	char *Message[] = { "Earthworm" TAIL, "like" TAIL, "hiding" TAIL, "in" TAIL, "the" TAIL, "dirt" TAIL, "exit" TAIL };
+#else
+	char *Message[] = { "Earthworm", "like" TAIL, "hiding" TAIL, "in", "the" TAIL, "dirt" TAIL, "exit" };
+#endif
+
+	for (size_t Index = 0; Index < sizeof(Message) / sizeof(Message[0]); Index += 1) {
+		Slice.Ptr = Message[Index], Slice.Len = strlen(Slice.Ptr);
+
+	TryWriteAgain:
+		Error = BifrostWrite(Slice.Ptr, Slice.Len, StdInp, 0);
+
+		if (Error == -EAGAIN || Error == -EWOULDBLOCK) {
+			goto TryWriteAgain;
+		}
 
 		if (Error < 0) {
 			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
 				"[-] TEST FAILED: '%s'\n"
 				"\t+=======================================================================================================+\n"
-				"\t| Child process failed to spawn.                                                                        |\n"
+				"\t| Failed to write to child process standard input.                                                      |\n"
 				"\t+=======================================================================================================+\n"
 				"\tError code: '%d', Description: '%s'\n", BIN, -Error, strerror(-Error)
 			);
-			return;
+			abort();
 		}
 
-		struct BifrostSlice Slice = { 0 };
+		Heap->Len = 0;
 
-		char *Message[] = {
-			"Earthworm",
-			"like\n",
-			"hiding\n",
-			"in",
-			"the\n",
-			"dirt\n",
-			"exit"
-		};
+	TryReadAgain:
+	#if defined (_WIN32)
+		Error = BifrostRead(Heap, Slice.Len, StdOut, 0);
+	#else
+		Error = BifrostRead(Heap, 0, StdOut, 0);
+	#endif
 
-		for (size_t Index = 0; Index < sizeof(Message) / sizeof(Message[0]); Index += 1) {
-			Slice.Ptr = Message[Index],Slice.Len = strlen(Slice.Ptr);
-
-		TryWriteAgain:
-			Error = BifrostWrite(Slice.Ptr, Slice.Len, StdInp, 0);
-
-			if (Error < 0) {
-				if (Error == -EAGAIN || Error == -EWOULDBLOCK) {
-					goto TryWriteAgain;
-				}
-
+		if (Error < 0) {
+			if (Error != -EAGAIN && Error != -EWOULDBLOCK) {
 				(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
 					"[-] TEST FAILED: '%s'\n"
 					"\t+=======================================================================================================+\n"
-					"\t| Failed to write to child process standard input.                                                      |\n"
+					"\t| Failed to read from child process standard output.                                                    |\n"
 					"\t+=======================================================================================================+\n"
 					"\tError code: '%d', Description: '%s'\n", BIN, -Error, strerror(-Error)
 				);
-				return;
+				abort();
 			}
 
-			Heap->Len = 0;
-
-		TryReadAgain:
-			Error = BifrostRead(Heap, 0, StdOut, 0);
-
-			if (Error < 0) {
-				if (Error != -EAGAIN && Error != -EWOULDBLOCK) {
-					(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-						"[-] TEST FAILED: '%s'\n"
-						"\t+=======================================================================================================+\n"
-						"\t| Failed to read from child process standard output.                                                    |\n"
-						"\t+=======================================================================================================+\n"
-						"\tError code: '%d', Description: '%s'\n", BIN, -Error, strerror(-Error)
-					);
-					return;
-				}
-
-				if (Heap->Len == 0) {
-					goto TryReadAgain;
-				}
-			}
-
-			if (Heap->Len != Slice.Len || memcmp(Slice.Ptr, Heap->Ptr, Slice.Len) != 0) {
-				(void)fprintf(stderr,
-					"[-] TEST FAILED: '%s'\n"
-					"\t+=======================================================================================================+\n"
-					"\t| Expected standard output.                                                                             |\n"
-					"\t+=======================================================================================================+\n"
-					"\tLen: '%zu', Ptr: '%s'\n"
-					"\t+=======================================================================================================+\n"
-					"\t| Actual standard output.                                                                               |\n"
-					"\t+=======================================================================================================+\n"
-					"\tLen: '%zu', Ptr: '%s'\n", BIN, Slice.Len, Slice.Ptr, Heap->Len, Heap->Ptr
-				);
+			if (Heap->Len == 0) {
+				goto TryReadAgain;
 			}
 		}
 
-		Error = BifrostProcWait(Pid);
-
-		(void)close(StdInp);
-		(void)close(StdErr);
-		(void)close(StdOut);
-
-		if (Error < 0) {
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+		if (Heap->Len != Slice.Len || memcmp(Slice.Ptr, Heap->Ptr, Slice.Len) != 0) {
+			(void)fprintf(stderr,
 				"[-] TEST FAILED: '%s'\n"
 				"\t+=======================================================================================================+\n"
-				"\t| Failed to wait for child process.                                                                     |\n"
+				"\t| Expected standard output.                                                                             |\n"
 				"\t+=======================================================================================================+\n"
-				"\tError code: '%d', Description: '%s'\n", BIN, -Error, strerror(-Error)
+				"\tLen: '%zu', Ptr: '%s'\n"
+				"\t+=======================================================================================================+\n"
+				"\t| Actual standard output.                                                                               |\n"
+				"\t+=======================================================================================================+\n"
+				"\tLen: '%zu', Ptr: '%s'\n", BIN, Slice.Len, Slice.Ptr, Heap->Len, Heap->Ptr
 			);
-			return;
+			abort();
 		}
-
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", BIN);
 	}
 
+	Error = BifrostProcWait(Pid);
+
+	(void)close(StdInp);
+	(void)close(StdErr);
+	(void)close(StdOut);
+
+	if (Error < 0) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+			"[-] TEST FAILED: '%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Failed to wait for child process.                                                                     |\n"
+			"\t+=======================================================================================================+\n"
+			"\tError code: '%d', Description: '%s'\n", BIN, -Error, strerror(-Error)
+		);
+		abort();
+	}
+
+	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", BIN);
 }
 
 int main(void) {
