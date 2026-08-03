@@ -274,15 +274,6 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.ResetLen = 1,
 			.Error = 0,
 		},
-		{
-			.Len = 114,
-			.Cap = BIFROST_BUFSIZE,
-			.Max = 0,
-			.Flag = BIFROST_IO_READLINE,
-			.ResetStream = 1,
-			.ResetLen = 1,
-			.Error = 0,
-		},
 	};
 
 	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {

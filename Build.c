@@ -283,6 +283,10 @@ static struct SourceFile TestFiles[] = {
 		.Bin = BUILD_DIR "/Read",
 	},
 	{
+		.Src = "Test/Source/Readline.c",
+		.Bin = BUILD_DIR "/Readline",
+	},
+	{
 		.Src = "Test/Source/Remove.c",
 		.Bin = BUILD_DIR "/Remove",
 	},
@@ -293,6 +297,10 @@ static struct SourceFile TestFiles[] = {
 	{
 		.Src = "Test/Source/Write.c",
 		.Bin = BUILD_DIR "/Write",
+	},
+	{
+		.Src = "Test/Utils/Readline.c",
+		.Bin = BUILD_DIR "/Utils/Readline",
 	},
 };
 enum { TEST_MAX = sizeof(TestFiles) / sizeof(TestFiles[0]) };
@@ -449,10 +457,10 @@ static int Build__(struct BifrostHeap *Heap, struct DynArray *Array, struct User
 		return EXIT_FAILURE;
 	}
 
-	Error = BifrostCreateDir(Heap, BUILD_DIR, 0755, BIFROST_PATH_CREATEALL);
+	Error = BifrostCreateDir(Heap, BUILD_DIR "/Utils", 0755, BIFROST_PATH_CREATEALL);
 
 	if (Error < 0) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to create build directory '%s': %s.\n", PROGRAM, BUILD_DIR, strerror((int)-Error));
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to create build directory '%s/Utils': %s.\n", PROGRAM, BUILD_DIR, strerror((int)-Error));
 		return EXIT_FAILURE;
 	}
 
