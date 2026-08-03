@@ -61,6 +61,7 @@ int BifrostMapError(unsigned int Error) {
 
 		case ERROR_BUSY_DRIVE:
 		case ERROR_DRIVE_LOCKED:
+		case ERROR_IO_PENDING:
 		case ERROR_NO_PROC_SLOTS:
 		case ERROR_PIPE_BUSY:
 		case ERROR_REDIR_PAUSED:
