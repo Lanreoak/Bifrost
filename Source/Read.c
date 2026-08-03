@@ -17,7 +17,6 @@
 
 #include <Bifrost.h>
 #include <errno.h>
-#include <string.h>
 #include <sys/stat.h>
 
 #if defined(_WIN32)
@@ -51,7 +50,8 @@
 //|   Estimate the size of the specified file and (re)allocate memory accordingly before reading from it.       |
 //|                                                                                                             |
 //|   BIFROST_IO_READLINE                                                                                       |
-//|   Read up to Limit bytes or return on the first newline character encountered.                              |
+//|   Read up to Limit bytes or return on the first newline character encountered. The behavior of this flag    |
+//|   on a file descriptor other than the standard input is undefined.                                          |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -78,7 +78,7 @@ int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, int Flag) {
 		}
 	}
 
-	long long int ReadLen = -1; char *Ptr = NULL;
+	long long int ReadLen = -1;
 
 	for (size_t TmpLimit = Limit, Unused = 0; /* ( x _ x ) */; /* ( x _ x) */) {
 		if (Heap->Cap == 0 || Heap->Len >= Heap->Cap - 1) {
@@ -100,20 +100,13 @@ int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, int Flag) {
 		}
 
 		if (ReadLen > 0) {
+			Heap->Len += (size_t)ReadLen, Limit -= ((TmpLimit == 0) ? 0 : (size_t)ReadLen);
+
 			if ((Flag & BIFROST_IO_READLINE) == BIFROST_IO_READLINE) {
-				Ptr = memchr(&Heap->Ptr[Heap->Len], '\r', (size_t)ReadLen);
-
-				if (Ptr == NULL) {
-					Ptr = memchr(&Heap->Ptr[Heap->Len], '\n', (size_t)ReadLen);
-				}
-
-				if (Ptr != NULL) {
-					Heap->Len += ((uintptr_t)Ptr + 1 - (uintptr_t)&Heap->Ptr[Heap->Len]);
+				if (Heap->Ptr[Heap->Len - 1] == '\r' || Heap->Ptr[Heap->Len - 1] == '\n') {
 					break;
 				}
 			}
-
-			Heap->Len += (size_t)ReadLen, Limit -= ((TmpLimit == 0) ? 0 : (size_t)ReadLen);
 		}
 
 		if (ReadLen == 0 || (TmpLimit != 0 && Limit == 0)) {

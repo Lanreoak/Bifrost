@@ -667,7 +667,8 @@ int BifrostProcWait(long long int Pid);
 //|   Estimate the size of the specified file and (re)allocate memory accordingly before reading from it.       |
 //|                                                                                                             |
 //|   BIFROST_IO_READLINE                                                                                       |
-//|   Read up to Limit bytes or return on the first newline character encountered.                              |
+//|   Read up to Limit bytes or return on the first newline character encountered. The behavior of this flag    |
+//|   on a file descriptor other than the standard input is undefined.                                          |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
