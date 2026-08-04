@@ -91,15 +91,15 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], const char *InpPtr, 
 		abort();
 	}
 
-	int Error = 0;
+	long long int Pid = 0;
 
 	int StdInp = -1;
 	int StdErr = -1;
 	int StdOut = -1;
 
-	long long int Pid = 0;
+	int Error = BifrostProcInit(Argv, &StdInp, &StdErr, &StdOut, &Pid);
 
-	if ((Error = BifrostProcInit(Argv, &StdInp, &StdErr, &StdOut, &Pid)) < 0) {
+	if (Error < 0) {
 		(void)fprintf(stderr,
 			"[-] TEST FAILED: '%s'\n"
 			"\t+=======================================================================================================+\n"
@@ -111,21 +111,17 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], const char *InpPtr, 
 	}
 
 	// Standard input.
-	{
-		for (/* (x _ x ) */; (Error = BifrostWrite(InpPtr, strlen(InpPtr), StdInp, 0)) < 0; /* ( x _ x) */) {
-			if (Error != -EAGAIN && Error != -EWOULDBLOCK) {
-				(void)fprintf(stderr,
-					"[-] TEST FAILED: '%s'\n"
-					"\t+=======================================================================================================+\n"
-					"\t| Failed to write into child process standard input.                                                    |\n"
-					"\t+=======================================================================================================+\n"
-					"\tError code: '%d', Description: '%s'\n", (BifrostArgvString__((Heap->Len = 0, Heap), Argv), Heap->Ptr), -Error, strerror(-Error)
-				);
-				abort();
-			}
+	for (/* (x _ x ) */; (Error = BifrostWrite(InpPtr, strlen(InpPtr), StdInp, 0)) < 0; /* ( x _ x) */) {
+		if (Error != -EAGAIN && Error != -EWOULDBLOCK) {
+			(void)fprintf(stderr,
+				"[-] TEST FAILED: '%s'\n"
+				"\t+=======================================================================================================+\n"
+				"\t| Failed to write into child process standard input.                                                    |\n"
+				"\t+=======================================================================================================+\n"
+				"\tError code: '%d', Description: '%s'\n", (BifrostArgvString__((Heap->Len = 0, Heap), Argv), Heap->Ptr), -Error, strerror(-Error)
+			);
+			abort();
 		}
-
-		(void)close(StdInp);
 	}
 
 	// Standard error.
@@ -143,9 +139,9 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], const char *InpPtr, 
 			}
 		}
 
-		(void)close(StdErr);
+		struct BifrostSlice Slice = { .Ptr = (char *)ExpErr, .Len = strlen(ExpErr) };
 
-		if ((ExpErr[0] == '\0' && Heap->Len != 0) || (ExpErr[0] != '\0' && strcmp(ExpErr, Heap->Ptr) != 0)) {
+		if (Slice.Len != Heap->Len || memcmp(Heap->Ptr, Slice.Ptr, Heap->Len) != 0) {
 			size_t OldLen = Heap->Len; BifrostArgvString__(Heap, Argv);
 
 			(void)fprintf(stderr,
@@ -157,7 +153,7 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], const char *InpPtr, 
 				"\t+=======================================================================================================+\n"
 				"\t| Actual standard error.                                                                                |\n"
 				"\t+=======================================================================================================+\n"
-				"\tLen: '%zu', Ptr: '%.*s'\n", (int)(Heap->Len - OldLen), &Heap->Ptr[OldLen], strlen(ExpErr), ExpErr, OldLen, (int)OldLen, Heap->Ptr
+				"\tLen: '%zu', Ptr: '%.*s'\n", (int)(Heap->Len - OldLen), &Heap->Ptr[OldLen], Slice.Len, Slice.Ptr, OldLen, (int)OldLen, Heap->Ptr
 			);
 			return;
 		}
@@ -176,12 +172,11 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], const char *InpPtr, 
 				);
 				abort();
 			}
-			abort();
 		}
 
-		(void)close(StdOut);
+		struct BifrostSlice Slice = { .Ptr = (char *)ExpOut, .Len = strlen(ExpOut) };
 
-		if ((ExpOut[0] == '\0' && Heap->Len != 0) || (ExpOut[0] != '\0' && strcmp(ExpOut, Heap->Ptr) != 0)) {
+		if (Slice.Len != Heap->Len || memcmp(Heap->Ptr, Slice.Ptr, Heap->Len) != 0) {
 			size_t OldLen = Heap->Len; BifrostArgvString__(Heap, Argv);
 
 			(void)fprintf(stderr,
@@ -193,13 +188,15 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], const char *InpPtr, 
 				"\t+=======================================================================================================+\n"
 				"\t| Actual standard output.                                                                               |\n"
 				"\t+=======================================================================================================+\n"
-				"\tLen: '%zu', Ptr: '%.*s'\n", (int)(Heap->Len - OldLen), &Heap->Ptr[OldLen], strlen(ExpOut), ExpOut, OldLen, (int)OldLen, Heap->Ptr
+				"\tLen: '%zu', Ptr: '%.*s'\n", (int)(Heap->Len - OldLen), &Heap->Ptr[OldLen], Slice.Len, Slice.Ptr, OldLen, (int)OldLen, Heap->Ptr
 			);
 			return;
 		}
 	}
 
-	if ((Error = BifrostProcWait(Pid)) < 0) {
+	Error = BifrostProcWait(Pid);
+
+	if (Error < 0) {
 		(void)fprintf(stderr,
 			"[-] TEST FAILED: '%s'\n"
 			"\t+=======================================================================================================+\n"
@@ -209,6 +206,10 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], const char *InpPtr, 
 		);
 		abort();
 	}
+
+	(void)close(StdInp);
+	(void)close(StdErr);
+	(void)close(StdOut);
 
 	if (Error != ExpRet) {
 		(void)fprintf(stderr,
