@@ -25,19 +25,19 @@
 //+=============================================================================================================+
 //| Version guards.                                                                                             |
 //+=============================================================================================================+
-#if (APOLLO_VERSION != 20260710L)
-	#error "Only libApollo version 2026.07.10 is currently supported."
+#if (APOLLO_VERSION != 20260805L)
+	#error "Unsupported libApollo version detected."
 #endif
 
-#if (BIFROST_VERSION != 20260804L)
-	#error "Only libBifrost version 2026.08.04 is currently supported."
+#if (BIFROST_VERSION != 20260805L)
+	#error "Unsupported libBifrost version detected."
 #endif
 
 //+=============================================================================================================+
 //| Program information.                                                                                        |
 //+=============================================================================================================+
 #define PROGRAM "Cake"
-#define VERSION "2026.08.04"
+#define VERSION "2026.08.05"
 
 //+=============================================================================================================+
 //| Build directory.                                                                                            |
