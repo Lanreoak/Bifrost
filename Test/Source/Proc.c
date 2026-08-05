@@ -102,7 +102,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		(char *[]) { "where", "cmd.exe", NULL },
 		"",
 		"",
-		"C:\\windows\\system32\\cmd.exe\r\n",
+		"C:\\windows\\system32\\cmd.exe" TAIL,
 		0
 	);
 
@@ -113,11 +113,22 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		Heap,
 		(char *[]) { "where", "Does\\Not\\Exist", NULL },
 		"",
-		"File not found\r\n",
+		"File not found" TAIL,
 		"",
 		1
 	);
 
+	//+=====================================================================================================+
+	//| where .                                                                                             |
+	//+=====================================================================================================+
+	BifrostTestBin(
+		Heap,
+		(char *[]) { "where", "", NULL },
+		"",
+		"File not found" TAIL,
+		"",
+		1
+	);
 
 //+=============================================================================================================+
 //| #if !defined(_WIN32).                                                                                       |
