@@ -143,7 +143,7 @@ static int BifrostArgvToString__(struct BifrostHeap *Heap, char *Argv[]) {
 		Arg.Ptr = Argv[Index];
 
 		if (strpbrk(Arg.Ptr, " \t\n\v\"") == NULL) {
-			Error = BifrostHeapAppend(Heap, "%s%s", (Arg.Ptr[0] == '\0') ? "\\0" : Arg.Ptr, (Argv[Index + 1] == NULL) ? "" : " ");
+			Error = BifrostHeapAppend(Heap, "%s%s", (Arg.Ptr[0] == '\0') ? "\"\"" : Arg.Ptr, (Argv[Index + 1] == NULL) ? "" : " ");
 
 			if (Error < 0) {
 				return Error;
@@ -311,7 +311,7 @@ static int BifrostClosePipes__(struct BifrostPipe__ InpPipe, struct BifrostPipe_
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 int BifrostProcInit(char *Argv[], int *StdInp, int *StdErr, int *StdOut, long long int *Pid) {
-	if (Argv == NULL || Argv[0] == NULL || Pid == NULL) {
+	if (Argv == NULL || Argv[0] == NULL || Argv[0][0] == '\0' || Pid == NULL) {
 		return -EINVAL;
 	}
 
@@ -617,7 +617,7 @@ static int BifrostClosePipes__(struct BifrostPipe__ InpPipe, struct BifrostPipe_
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 int BifrostProcInit(char *Argv[], int *StdInp, int *StdErr, int *StdOut, long long int *Pid) {
-	if (Argv == NULL || Argv[0] == NULL || Pid == NULL) {
+	if (Argv == NULL || Argv[0] == NULL || Argv[0][0] == '\0' || Pid == NULL) {
 		return -EINVAL;
 	}
 
