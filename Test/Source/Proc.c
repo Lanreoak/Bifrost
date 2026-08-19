@@ -33,12 +33,38 @@ static void RunTest__(struct BifrostHeap *Heap) {
 	);
 
 #if defined(_WIN32)
-
 	//+=====================================================================================================+
 	//| where Does\Not\Exist.                                                                               |
 	//+=====================================================================================================+
 	{
 		char *Argv[] = { "where", "Does\\Not\\Exist", NULL };
+
+		long long int Pid = 0;
+		int Error = BifrostProcInit(Argv, NULL, NULL, NULL, &Pid);
+
+		if (Error != -ENOENT) {
+			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+				"[-] TEST FAILED: '%s'\n"
+				"\t+=======================================================================================================+\n"
+				"\t| Expected Result.                                                                                      |\n"
+				"\t+=======================================================================================================+\n"
+				"\tErrNum: '%03d', Description: '%s'\n"
+				"\t+=======================================================================================================+\n"
+				"\t| Actual Result.                                                                                        |\n"
+				"\t+=======================================================================================================+\n"
+				"\tErrNum: '%03d', Description: '%s'\n", Argv[0], ENOENT, strerror(ENOENT), -Error, strerror(-Error)
+			);
+			abort();
+		}
+
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Argv[0]);
+	}
+
+	//+=====================================================================================================+
+	//| where Does\Not\Exist.                                                                               |
+	//+=====================================================================================================+
+	{
+		char *Argv[] = { "C:\\windows\\system32\\where", "Does\\Not\\Exist", NULL };
 
 		long long int Pid = 0;
 
@@ -99,7 +125,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 	//+=====================================================================================================+
 	BifrostTestBin(
 		Heap,
-		(char *[]) { "where", "cmd.exe", NULL },
+		(char *[]) { "C:\\windows\\system32\\where", "cmd.exe", NULL },
 		"",
 		"",
 		"C:\\windows\\system32\\cmd.exe" TAIL,
@@ -111,7 +137,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 	//+=====================================================================================================+
 	BifrostTestBin(
 		Heap,
-		(char *[]) { "where", "Does\\Not\\Exist", NULL },
+		(char *[]) { "C:\\windows\\system32\\where", "Does\\Not\\Exist", NULL },
 		"",
 		"File not found" TAIL,
 		"",
@@ -123,7 +149,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 	//+=====================================================================================================+
 	BifrostTestBin(
 		Heap,
-		(char *[]) { "where", "", NULL },
+		(char *[]) { "C:\\windows\\system32\\where", "", NULL },
 		"",
 		"File not found" TAIL,
 		"",
