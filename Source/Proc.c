@@ -22,6 +22,7 @@
 #include <Bifrost.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <string.h>
 
 #if defined(_WIN32)
 	#if !defined(WIN32_LEAN_AND_MEAN)
@@ -313,6 +314,11 @@ static int BifrostClosePipes__(struct BifrostPipe__ InpPipe, struct BifrostPipe_
 int BifrostProcInit(char *Argv[], int *StdInp, int *StdErr, int *StdOut, long long int *Pid) {
 	if (Argv == NULL || Argv[0] == NULL || Argv[0][0] == '\0' || Pid == NULL) {
 		return -EINVAL;
+	}
+
+	// Match the behavior of the UNIX version. Return errors on relative paths.
+	if (memchr(Argv[0], BIFROST_PATHSEP[0], strlen(Argv[0])) == NULL) {
+		return -ENOENT;
 	}
 
 	struct BifrostPipe__ InpPipe = { NULL, NULL, StdInp };
