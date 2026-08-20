@@ -595,6 +595,11 @@ long long int BifrostRemove(struct BifrostHeap *Heap, const char *Path, int Flag
 //|   The command line of the program to execute. Argv must be passed in as a non-NULL pointer to a NULL        |
 //|   terminated array of NUL terminated strings.                                                               |
 //|                                                                                                             |
+//| * Envp:                                                                                                     |
+//|   The environment of the program to execute. If Envp is passed in as NULL, the environment of the parent    |
+//|   process will be inherited by the child process. Envp must be a NULL terminated array of NUL terminated    |
+//|   strings in the form 'NAME=CONTENT'.                                                                       |
+//|                                                                                                             |
 //| * StdInp:                                                                                                   |
 //|   The standard input file descriptor of the child process. If StdInp is passed in as NULL, the standard     |
 //|   input stream of the parent process will be inherited by the child process.                                |
@@ -620,7 +625,7 @@ long long int BifrostRemove(struct BifrostHeap *Heap, const char *Path, int Flag
 //+=============================================================================================================+
 //| Refer to ../Source/Proc.c.                                                                                  |
 //+=============================================================================================================+
-int BifrostProcInit(char *Argv[], int *StdInp, int *StdErr, int *StdOut, long long int *Pid);
+int BifrostProcInit(char *Argv[], char *Envp[], int *StdInp, int *StdErr, int *StdOut, long long int *Pid);
 
 //+=============================================================================================================+
 //| Waits on a child process spawned by BifrostProcInit().                                                      |
@@ -903,6 +908,11 @@ int BifrostSplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char *
 //|   The command line of the program to execute. Argv must be passed in as a non-NULL pointer to a NULL        |
 //|   terminated array of NUL terminated strings.                                                               |
 //|                                                                                                             |
+//| * Envp:                                                                                                     |
+//|   The environment of the program to execute. If Envp is passed in as NULL, the environment of the parent    |
+//|   process will be inherited by the child process. Envp must be a NULL terminated array of NUL terminated    |
+//|   strings in the form 'NAME=CONTENT'.                                                                       |
+//|                                                                                                             |
 //| * InpPtr:                                                                                                   |
 //|   The argument to pass to the standard input of the spawned child process. InpPtr must be passed in as      |
 //|   a non-NULL pointer to a NUL terminated string.                                                            |
@@ -926,7 +936,7 @@ int BifrostSplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char *
 //+=============================================================================================================+
 //| Refer to ../Source/TestBin.c.                                                                               |
 //+=============================================================================================================+
-void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], const char *InpPtr, const char *ExpErr, const char *ExpOut, int ExpRet);
+void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const char *InpPtr, const char *ExpErr, const char *ExpOut, int ExpRet);
 
 //+=============================================================================================================+
 //| Writes the contents of Ptr into the specified File until Len bytes have been written or an error that is    |

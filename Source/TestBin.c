@@ -66,6 +66,11 @@ static void BifrostArgvString__(struct BifrostHeap *Heap, char *Argv[]) {
 //|   The command line of the program to execute. Argv must be passed in as a non-NULL pointer to a NULL        |
 //|   terminated array of NUL terminated strings.                                                               |
 //|                                                                                                             |
+//| * Envp:                                                                                                     |
+//|   The environment of the program to execute. If Envp is passed in as NULL, the environment of the parent    |
+//|   process will be inherited by the child process. Envp must be a NULL terminated array of NUL terminated    |
+//|   strings in the form 'NAME=CONTENT'.                                                                       |
+//|                                                                                                             |
 //| * InpPtr:                                                                                                   |
 //|   The argument to pass to the standard input of the spawned child process. InpPtr must be passed in as      |
 //|   a non-NULL pointer to a NUL terminated string.                                                            |
@@ -85,7 +90,7 @@ static void BifrostArgvString__(struct BifrostHeap *Heap, char *Argv[]) {
 //+=============================================================================================================+
 //| This function has no return value. Invalid function parameters will cause this function to abort(3).        |
 //+=============================================================================================================+
-void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], const char *InpPtr, const char *ExpErr, const char *ExpOut, int ExpRet) {
+void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const char *InpPtr, const char *ExpErr, const char *ExpOut, int ExpRet) {
 	if (Heap == NULL || (Heap->Cap != 0 && Heap->Ptr == NULL) || Heap->Cap >= PTRDIFF_MAX || Argv == NULL || Argv[0] == NULL || InpPtr == NULL || ExpErr == NULL || ExpOut == NULL) {
 		(void)fprintf(stderr, "Invalid argument(s) provided to BifrostTestBin()\n");
 		abort();
@@ -97,7 +102,7 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], const char *InpPtr, 
 	int StdErr = -1;
 	int StdOut = -1;
 
-	int Error = BifrostProcInit(Argv, &StdInp, &StdErr, &StdOut, &Pid);
+	int Error = BifrostProcInit(Argv, Envp, &StdInp, &StdErr, &StdOut, &Pid);
 
 	if (Error < 0) {
 		(void)fprintf(stderr,
