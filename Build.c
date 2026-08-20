@@ -349,7 +349,7 @@ static long long int RunProcess__(struct BifrostHeap *Heap, struct DynArray *Arr
 	}
 
 	long long int Pid = 0;
-	int Error = BifrostProcInit(Array->Ptr, NULL, NULL, NULL, &Pid);
+	int Error = BifrostProcInit(Array->Ptr, NULL, NULL, NULL, NULL, &Pid);
 
 	if (Error < 0) {
 		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "%s: Failed to spawn child process: %s.\n", PROGRAM, strerror(-Error));
