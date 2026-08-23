@@ -44,7 +44,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 	int StdErr = -1;
 	int StdOut = -1;
 
-	int Error = BifrostProcInit((char *[]) { BIN, NULL }, NULL, &StdInp, &StdErr, &StdOut, &Pid);
+	int Error = BifrostProcInit((char *[]) { BIN, NULL }, NULL, NULL, &StdInp, &StdErr, &StdOut, &Pid);
 
 	if (Error < 0) {
 		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
