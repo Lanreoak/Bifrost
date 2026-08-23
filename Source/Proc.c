@@ -365,9 +365,9 @@ int BifrostProcInit(char *Argv[], char *Envp[], int *StdInp, int *StdErr, int *S
 
 	(void)close(Error);
 
-	struct BifrostPipe__ InpPipe = { NULL, NULL, StdInp };
-	struct BifrostPipe__ ErrPipe = { NULL, NULL, StdErr };
-	struct BifrostPipe__ OutPipe = { NULL, NULL, StdOut };
+	struct BifrostPipe__ InpPipe = { .RdEnd = NULL, .WrEnd = NULL, .File = StdInp };
+	struct BifrostPipe__ ErrPipe = { .RdEnd = NULL, .WrEnd = NULL, .File = StdErr };
+	struct BifrostPipe__ OutPipe = { .RdEnd = NULL, .WrEnd = NULL, .File = StdOut };
 
 	Error = BifrostCreatePipes__(&InpPipe, &ErrPipe, &OutPipe);
 
@@ -684,9 +684,9 @@ int BifrostProcInit(char *Argv[], char *Envp[], int *StdInp, int *StdErr, int *S
 		return -EINVAL;
 	}
 
-	struct BifrostPipe__ InpPipe = { -1, -1, StdInp };
-	struct BifrostPipe__ ErrPipe = { -1, -1, StdErr };
-	struct BifrostPipe__ OutPipe = { -1, -1, StdOut };
+	struct BifrostPipe__ InpPipe = { .RdEnd = -1, .WrEnd = -1, .File = StdInp };
+	struct BifrostPipe__ ErrPipe = { .RdEnd = -1, .WrEnd = -1, .File = StdErr };
+	struct BifrostPipe__ OutPipe = { .RdEnd = -1, .WrEnd = -1, .File = StdOut };
 
 	int Error = BifrostCreatePipes__(&InpPipe, &ErrPipe, &OutPipe);
 
@@ -710,15 +710,15 @@ int BifrostProcInit(char *Argv[], char *Envp[], int *StdInp, int *StdErr, int *S
 
 		default:
 			if (StdInp != NULL) {
-				(void)close(InpPipe.RdEnd), *StdInp = InpPipe.WrEnd;
+				(void)close(InpPipe.RdEnd), InpPipe.RdEnd = -1, *StdInp = InpPipe.WrEnd;
 			}
 
 			if (StdErr != NULL) {
-				(void)close(ErrPipe.WrEnd), *StdErr = ErrPipe.RdEnd;
+				(void)close(ErrPipe.WrEnd), ErrPipe.WrEnd = -1, *StdErr = ErrPipe.RdEnd;
 			}
 
 			if (StdOut != NULL) {
-				(void)close(OutPipe.WrEnd), *StdOut = OutPipe.RdEnd;
+				(void)close(OutPipe.WrEnd), OutPipe.WrEnd = -1, *StdOut = OutPipe.RdEnd;
 			}
 
 			return 0;
