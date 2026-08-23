@@ -597,8 +597,13 @@ long long int BifrostRemove(struct BifrostHeap *Heap, const char *Path, int Flag
 //|                                                                                                             |
 //| * Envp:                                                                                                     |
 //|   The environment of the program to execute. If Envp is passed in as NULL, the environment of the parent    |
-//|   process will be inherited by the child process. Envp must be a NULL terminated array of NUL terminated    |
-//|   strings in the form 'NAME=CONTENT'.                                                                       |
+//|   process will be inherited by the child process. If Envp is non-NULL, it must refer to a NULL terminated   |
+//|   array of NUL terminated strings in the form 'NAME=CONTENT'.                                               |
+//|                                                                                                             |
+//| * Cwd:                                                                                                      |
+//|   The current working directory of the program to execute. If Cwd is passed in as NULL, the current         |
+//|   working directory of the parent process will be inherited by the child process. If Cwd is non-NULL,       |
+//|   it must refer to a non-empty, NUL terminated string.                                                      |
 //|                                                                                                             |
 //| * StdInp:                                                                                                   |
 //|   The standard input file descriptor of the child process. If StdInp is passed in as NULL, the standard     |
@@ -625,7 +630,7 @@ long long int BifrostRemove(struct BifrostHeap *Heap, const char *Path, int Flag
 //+=============================================================================================================+
 //| Refer to ../Source/Proc.c.                                                                                  |
 //+=============================================================================================================+
-int BifrostProcInit(char *Argv[], char *Envp[], int *StdInp, int *StdErr, int *StdOut, long long int *Pid);
+int BifrostProcInit(char *Argv[], char *Envp[], const char *Cwd, int *StdInp, int *StdErr, int *StdOut, long long int *Pid);
 
 //+=============================================================================================================+
 //| Waits on a child process spawned by BifrostProcInit().                                                      |
@@ -910,8 +915,13 @@ int BifrostSplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char *
 //|                                                                                                             |
 //| * Envp:                                                                                                     |
 //|   The environment of the program to execute. If Envp is passed in as NULL, the environment of the parent    |
-//|   process will be inherited by the child process. Envp must be a NULL terminated array of NUL terminated    |
-//|   strings in the form 'NAME=CONTENT'.                                                                       |
+//|   process will be inherited by the child process. If Envp is non-NULL, it must refer to a NULL terminated   |
+//|   array of NUL terminated strings in the form 'NAME=CONTENT'.                                               |
+//|                                                                                                             |
+//| * Cwd:                                                                                                      |
+//|   The current working directory of the program to execute. If Cwd is passed in as NULL, the current         |
+//|   working directory of the parent process will be inherited by the child process. If Cwd is non-NULL,       |
+//|   it must refer to a non-empty, NUL terminated string.                                                      |
 //|                                                                                                             |
 //| * InpPtr:                                                                                                   |
 //|   The argument to pass to the standard input of the spawned child process. InpPtr must be passed in as      |
@@ -930,13 +940,14 @@ int BifrostSplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char *
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function has no return value. Invalid function parameters will cause this function to abort(3).        |
+//| This function has no return value. Invalid function parameters or execution failures will cause this        |
+//| function to abort(3).                                                                                       |
 //+=============================================================================================================+
 //| IMPLEMENTATION                                                                                              |
 //+=============================================================================================================+
 //| Refer to ../Source/TestBin.c.                                                                               |
 //+=============================================================================================================+
-void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const char *InpPtr, const char *ExpErr, const char *ExpOut, int ExpRet);
+void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const char *Cwd, const char *InpPtr, const char *ExpErr, const char *ExpOut, int ExpRet);
 
 //+=============================================================================================================+
 //| Writes the contents of Ptr into the specified File until Len bytes have been written or an error that is    |

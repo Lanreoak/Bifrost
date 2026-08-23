@@ -68,8 +68,13 @@ static void BifrostArgvString__(struct BifrostHeap *Heap, char *Argv[]) {
 //|                                                                                                             |
 //| * Envp:                                                                                                     |
 //|   The environment of the program to execute. If Envp is passed in as NULL, the environment of the parent    |
-//|   process will be inherited by the child process. Envp must be a NULL terminated array of NUL terminated    |
-//|   strings in the form 'NAME=CONTENT'.                                                                       |
+//|   process will be inherited by the child process. If Envp is non-NULL, it must refer to a NULL terminated   |
+//|   array of NUL terminated strings in the form 'NAME=CONTENT'.                                               |
+//|                                                                                                             |
+//| * Cwd:                                                                                                      |
+//|   The current working directory of the program to execute. If Cwd is passed in as NULL, the current         |
+//|   working directory of the parent process will be inherited by the child process. If Cwd is non-NULL,       |
+//|   it must refer to a non-empty, NUL terminated string.                                                      |
 //|                                                                                                             |
 //| * InpPtr:                                                                                                   |
 //|   The argument to pass to the standard input of the spawned child process. InpPtr must be passed in as      |
@@ -88,11 +93,27 @@ static void BifrostArgvString__(struct BifrostHeap *Heap, char *Argv[]) {
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function has no return value. Invalid function parameters will cause this function to abort(3).        |
+//| This function has no return value. Invalid function parameters or execution failures will cause this        |
+//| function to abort(3).                                                                                       |
 //+=============================================================================================================+
-void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const char *InpPtr, const char *ExpErr, const char *ExpOut, int ExpRet) {
-	if (Heap == NULL || (Heap->Cap != 0 && Heap->Ptr == NULL) || Heap->Cap >= PTRDIFF_MAX || Argv == NULL || Argv[0] == NULL || InpPtr == NULL || ExpErr == NULL || ExpOut == NULL) {
-		(void)fprintf(stderr, "Invalid argument(s) provided to BifrostTestBin()\n");
+void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const char *Cwd, const char *InpPtr, const char *ExpErr, const char *ExpOut, int ExpRet) {
+	if (Heap == NULL || (Heap->Cap != 0 && Heap->Ptr == NULL) || Heap->Cap >= PTRDIFF_MAX) {
+		(void)fprintf(stderr, "Invalid Heap structure provided to BifrostTestBin()\n");
+		abort();
+	}
+
+	if (Argv == NULL || Argv[0] == NULL || Argv[0][0] == '\0') {
+		(void)fprintf(stderr, "Invalid Argv array provided to BifrostTestBin()\n");
+		abort();
+	}
+
+	if (Cwd != NULL && Cwd[0] == '\0') {
+		(void)fprintf(stderr, "Invalid current working directory provided to BifrostTestBin()\n");
+		abort();
+	}
+
+	if (InpPtr == NULL || ExpErr == NULL || ExpOut == NULL) {
+		(void)fprintf(stderr, "Invalid standard stream result provided to BifrostTestBin()\n");
 		abort();
 	}
 
@@ -102,7 +123,7 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const 
 	int StdErr = -1;
 	int StdOut = -1;
 
-	int Error = BifrostProcInit(Argv, Envp, &StdInp, &StdErr, &StdOut, &Pid);
+	int Error = BifrostProcInit(Argv, Envp, Cwd, &StdInp, &StdErr, &StdOut, &Pid);
 
 	if (Error < 0) {
 		(void)fprintf(stderr,
