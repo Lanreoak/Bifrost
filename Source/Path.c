@@ -32,12 +32,6 @@
 	#include <windows.h>
 #endif
 
-#if defined(_WIN32)
-	#define BIFROST_CAST__(Var__) ((int)(Var__))
-#else
-	#define BIFROST_CAST__(Var__) (Var__)
-#endif
-
 //+=============================================================================================================+
 //| Creates a new directory with the specified permissions.                                                     |
 //+=============================================================================================================+
@@ -256,7 +250,11 @@ long long int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsig
 		}
 	}
 
-	return ((Error = BifrostCreateDir__(Heap->Ptr, Mode, Flag)) < 0) ? Error : ((chmod(Heap->Ptr, BIFROST_CAST__(Mode)) < 0) ? -errno : Prefix);
+#if defined(_WIN32)
+	return ((Error = BifrostCreateDir__(Heap->Ptr, Mode, Flag)) < 0) ? Error : ((chmod(Heap->Ptr, (mode_t)Mode) < 0) ? -errno : Prefix);
+#else
+	return ((Error = BifrostCreateDir__(Heap->Ptr, Mode, Flag)) < 0) ? Error : ((fchmodat(AT_FDCWD, Heap->Ptr, (mode_t)Mode, AT_SYMLINK_NOFOLLOW) < 0) ? -errno : Prefix);
+#endif
 }
 
 //+=============================================================================================================+
@@ -315,7 +313,11 @@ long long int BifrostCreateDirname(struct BifrostHeap *Heap, const char *Path, u
 	}
 
 	if (Slice.Len > 0 && Error == 0) {
-		Char = Slice.Ptr[Slice.Len - 1], Slice.Ptr[Slice.Len - 1] = '\0', Error = (chmod(Heap->Ptr, BIFROST_CAST__(Mode)) < 0) ? -errno : 0, Slice.Ptr[Slice.Len - 1] = Char;
+	#if defined(_WIN32)
+		Char = Slice.Ptr[Slice.Len - 1], Slice.Ptr[Slice.Len - 1] = '\0', Error = (chmod(Heap->Ptr, (mode_t)Mode) < 0) ? -errno : 0, Slice.Ptr[Slice.Len - 1] = Char;
+	#else
+		Char = Slice.Ptr[Slice.Len - 1], Slice.Ptr[Slice.Len - 1] = '\0', Error = (fchmodat(AT_FDCWD, Heap->Ptr, (mode_t)Mode, AT_SYMLINK_NOFOLLOW) < 0) ? -errno : 0, Slice.Ptr[Slice.Len - 1] = Char;
+	#endif
 	}
 
 	return (Error < 0) ? Error : Prefix;
