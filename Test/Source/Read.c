@@ -27,7 +27,7 @@ struct TestArgs {
 	size_t Len;
 	size_t Cap;
 	size_t Max;
-	int Flag;
+	unsigned int Flag;
 	int ResetStream;
 	int ResetLen;
 	int Error;
@@ -126,7 +126,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		"+===============================================================================================================+\n"
 	);
 
-	int File = open(TEST_FILE__, O_RDONLY | O_MSLOP);
+	int File = open(TEST_FILE__, O_RDONLY);
 
 	if (File < 0) {
 		(void)fprintf(stderr,

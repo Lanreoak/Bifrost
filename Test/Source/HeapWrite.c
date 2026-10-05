@@ -27,7 +27,7 @@
 struct TestArgs {
 	struct BifrostSlice Inp;
 	struct BifrostSlice Res;
-	int Flag;
+	unsigned int Flag;
 	int Error;
 };
 
@@ -98,7 +98,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		"+===============================================================================================================+\n"
 	);
 
-	int File = open(TEST_FILE__, O_RDWR | O_CREAT | O_EXCL | O_MSLOP, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+	int File = open(TEST_FILE__, O_RDWR | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 
 	if (File < 0) {
 		(void)fprintf(stderr,

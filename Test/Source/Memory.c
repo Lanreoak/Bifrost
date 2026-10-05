@@ -23,7 +23,7 @@
 struct TestArgs {
 	size_t NewCap;
 	int Free;
-	int Flag;
+	unsigned int Flag;
 	int Error;
 	int Padding__;
 };

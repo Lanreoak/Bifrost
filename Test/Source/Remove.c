@@ -22,52 +22,43 @@
 #include <string.h>
 #include <sys/stat.h>
 
-enum FileType__ {
-	FT_DIR,
-	FT_FILE,
-};
-
-struct TestArgs {
+struct TestArg {
 	const char *Path;
-	int FileType;
-	int Flag;
+	short int IsFile;
+	unsigned short int Flag;
 	int Error;
-	int Padding__;
 };
 
-static int TestRemove__(struct BifrostHeap *Heap, struct TestArgs Args) {
-	long long int Error = 0;
+static int TestRemove__(struct BifrostHeap *Heap, struct TestArg Arg) {
+	int Error = 0;
 
-	if (Args.Path != NULL && Args.Path[0] != '\0') {
-		unsigned int Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH;
-		Error = BifrostCreateDirname(Heap, Args.Path, Mode);
+	if (Arg.IsFile == 1) {
+		Error = BifrostCreateDir(Heap, Arg.Path, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, BIFROST_PATH_CREATEALL | BIFROST_PATH_SKIPBNAME);
 
-		if (Args.FileType == FT_FILE) {
-			if ((Error >= 0 || Error == -EEXIST) && (Error = open(Heap->Ptr, O_WRONLY | O_CREAT, Mode)) >= 0) {
-				(void)close((int)Error);
-			}
+		if (Error == 0 || Error == -EEXIST) {
+			Error = ((Error = open(Arg.Path, O_WRONLY | O_CREAT)) < 0) ? -errno : (close(Error), 0);
 		}
-		else {
-			if (Error >= 0 || Error == -EEXIST) {
-				Error = BifrostCreateDir(Heap, Args.Path, Mode, 0);
-			}
-		}
+	}
+	else {
+		Error = BifrostCreateDir(Heap, Arg.Path, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, BIFROST_PATH_CREATEALL);
 	}
 
 	if (Error < 0 && Error != -EEXIST) {
 		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-			"[-] TEST FAILED: '%s'\n"
+			"[-] TEST FAILED: Failed to create '%s'\n"
 			"\t+=======================================================================================================+\n"
-			"\t| Failed to create test file.                                                                           |\n"
+			"\t| Result.                                                                                               |\n"
 			"\t+=======================================================================================================+\n"
-			"\tError code: '%lld', Description: '%s'\n", Args.Path, -Error, strerror((int)-Error)
+			"\tErrNum: '%03d', Description: '%s'\n", Arg.Path, -Error, strerror(-Error)
 		);
-		abort();
+		return -1;
 	}
 
-	if ((Error = BifrostRemove(Heap, Args.Path, Args.Flag)) != Args.Error) {
+	Error = BifrostRemove(Heap, Arg.Path, Arg.Flag);
+
+	if (Error != Arg.Error) {
 		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-			"[-] TEST FAILED: '%s'\n"
+			"[-] TEST FAILED: Failed to remove '%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Expected Result.                                                                                      |\n"
 			"\t+=======================================================================================================+\n"
@@ -75,12 +66,12 @@ static int TestRemove__(struct BifrostHeap *Heap, struct TestArgs Args) {
 			"\t+=======================================================================================================+\n"
 			"\t| Actual Result.                                                                                        |\n"
 			"\t+=======================================================================================================+\n"
-			"\tErrNum: '%03lld', Description: '%s'\n", Args.Path, -Args.Error, strerror((int)-Args.Error), -Error, strerror((int)-Error)
+			"\tErrNum: '%03d', Description: '%s'\n", Arg.Path, -Arg.Error, strerror(-Arg.Error), -Error, strerror(-Error)
 		);
 		return -1;
 	}
 
-	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Args.Path), 0;
+	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Arg.Path), 0;
 }
 
 static void RunTest__(struct BifrostHeap *Heap) {
@@ -90,76 +81,52 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		"+===============================================================================================================+\n"
 	);
 
-	struct TestArgs Args[] = {
-		{
-			.Path = "",
-			.FileType = FT_DIR,
-			.Flag = 0,
-			.Error = -EINVAL,
-		},
-		{
-			.Path = "",
-			.FileType = FT_FILE,
-			.Flag = 0,
-			.Error = -EINVAL,
-		},
-		{
-			.Path = NULL,
-			.FileType = FT_FILE,
-			.Flag = 0,
-			.Error = -EINVAL,
-		},
-		{
-			.Path = NULL,
-			.FileType = FT_DIR,
-			.Flag = 0,
-			.Error = -EINVAL,
-		},
+	struct TestArg Args[] = {
 		{
 			.Path = "Does/Not/Exist",
-			.FileType = FT_DIR,
+			.IsFile = 0,
 			.Flag = 0,
 			.Error = 0,
 		},
 		{
 			.Path = "Does/Not/Exist/At/All/",
-			.FileType = FT_DIR,
+			.IsFile = 0,
 			.Flag = 0,
 			.Error = 0,
 		},
 		{
 			.Path = "Does",
-			.FileType = FT_DIR,
+			.IsFile = 0,
 			.Flag = 0,
 			.Error = -ENOTEMPTY,
 		},
 		{
 			.Path = "Does",
-			.FileType = FT_DIR,
+			.IsFile = 0,
 			.Flag = BIFROST_PATH_REMOVEALL,
 			.Error = 0,
 		},
 		{
 			.Path = "Does/Not/Exist",
-			.FileType = FT_FILE,
+			.IsFile = 1,
 			.Flag = 0,
 			.Error = 0,
 		},
 		{
 			.Path = "Does",
-			.FileType = FT_DIR,
+			.IsFile = 0,
 			.Flag = 0,
 			.Error = -ENOTEMPTY,
 		},
 		{
 			.Path = "Does/Not/Exist/Yet",
-			.FileType = FT_FILE,
+			.IsFile = 1,
 			.Flag = 0,
 			.Error = 0,
 		},
 		{
 			.Path = "Does",
-			.FileType = FT_DIR,
+			.IsFile = 0,
 			.Flag = BIFROST_PATH_REMOVEALL,
 			.Error = 0,
 		},

@@ -20,10 +20,9 @@
 #include <string.h>
 
 int main(void) {
-	struct BifrostHeap Heap = { 0 };
-	(void)BifrostHeapWrite(&Heap, STDERR_FILENO, 0, "What message do you want to display? ");
+	struct BifrostHeap Heap = { 0 }; (void)BifrostHeapWrite(&Heap, STDERR_FILENO, 0, "What message do you want to display? ");
 
-	for (int Error = 0; /* ( x _ x ) */; /* ( x _ x) */) {
+	for (int Error = 0; /* (* ~ *) */; /* ( * .*) */) {
 		Heap.Len = 0;
 
 	TryReadAgain:

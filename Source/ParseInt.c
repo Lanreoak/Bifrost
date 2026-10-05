@@ -24,21 +24,21 @@
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Inp:                                                                                                      |
+//| - Inp:                                                                                                      |
 //|   The string containing the digits to parse. Inp must be passed in as a non-NULL pointer to a non-empty,    |
 //|   NUL terminated string, without leading or trailing whitespaces.                                           |
 //|                                                                                                             |
-//| * Out:                                                                                                      |
+//| - Out:                                                                                                      |
 //|   The integer to store the parsed digits into. Out must be passed in as a non-NULL pointer to an integer    |
 //|   of type intmax_t or uintmax_t.                                                                            |
 //|                                                                                                             |
-//| * Min:                                                                                                      |
+//| - Min:                                                                                                      |
 //|   The minimum valid value that Out[0] can contain.                                                          |
 //|                                                                                                             |
-//| * Max:                                                                                                      |
+//| - Max:                                                                                                      |
 //|   The maximum valid value that Out[0] can contain.                                                          |
 //|                                                                                                             |
-//| * Base:                                                                                                     |
+//| - Base:                                                                                                     |
 //|   The base / radix to parse the input digits as. Base must be a value between 2 and 36 inclusive.           |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -51,10 +51,7 @@ int BifrostParseInt(const char *Inp, void *Out, intmax_t Min, uintmax_t Max, int
 		return -EINVAL;
 	}
 
-	union PtrType { uintmax_t *U; intmax_t *I; } PtrType = { Out };
-
-	errno = 0;
-	char *TmpStr = NULL;
+	union PtrType { uintmax_t *U; intmax_t *I; } PtrType = { Out }; char *TmpStr = NULL; errno = 0;
 
 	if (Min < 0) {
 		if (Min >= (intmax_t)Max) {
@@ -67,13 +64,7 @@ int BifrostParseInt(const char *Inp, void *Out, intmax_t Min, uintmax_t Max, int
 			return -errno;
 		}
 
-		if (TmpStr != NULL && TmpStr[0] != '\0') {
-			return -EINVAL;
-		}
-
-		if (*PtrType.I < Min || *PtrType.I > (intmax_t)Max) {
-			return -ERANGE;
-		}
+		return (TmpStr != NULL && TmpStr[0] != '\0') ? -EINVAL : ((*PtrType.I < Min || *PtrType.I > (intmax_t)Max) ? -ERANGE : 0);
 	}
 	else {
 		if ((uintmax_t)Min >= Max) {
@@ -86,14 +77,6 @@ int BifrostParseInt(const char *Inp, void *Out, intmax_t Min, uintmax_t Max, int
 			return -errno;
 		}
 
-		if (TmpStr != NULL && TmpStr[0] != '\0') {
-			return -EINVAL;
-		}
-
-		if (*PtrType.U < (uintmax_t)Min || *PtrType.U > Max) {
-			return -ERANGE;
-		}
+		return (TmpStr != NULL && TmpStr[0] != '\0') ? -EINVAL : ((*PtrType.U < (uintmax_t)Min || *PtrType.U > Max) ? -ERANGE : 0);
 	}
-
-	return 0;
 }

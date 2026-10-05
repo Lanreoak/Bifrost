@@ -20,100 +20,110 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(_WIN32)
-	#define BIN "./Build/Utils/Readline.exe"
-	#define TAIL "\r\n"
-#else
-	#define BIN "./Build/Utils/Readline"
-	#define TAIL "\n"
-#endif
+#define TAIL "\n"
 
-static void RunTest__(struct BifrostHeap *Heap) {
-	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+static void RunTest__(struct BifrostHeap Stack[]) {
+	(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
 		"+===============================================================================================================+\n"
 		"| Running BIFROST_IO_READLINE tests.                                                                            |\n"
 		"+===============================================================================================================+\n"
 	);
 
-	//+=============================================================================================================+
-	//| Earthworm... |> Readline.                                                                                   |
-	//+=============================================================================================================+
-	long long int Pid = 0;
-
-	int StdInp = -1;
-	int StdErr = -1;
-	int StdOut = -1;
-
-	int Error = BifrostProcInit((char *[]) { BIN, NULL }, NULL, NULL, &StdInp, &StdErr, &StdOut, &Pid);
+	const char *Program = "ReadlineTest"; int Error = BifrostExecPath(&Stack[0]);
 
 	if (Error < 0) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "Failed to resolve current executable filepath: %s.\n", strerror(-Error));
+		return;
+	}
+
+	Error = BifrostDirname(&Stack[1], Stack[0].Ptr);
+
+	if (Error < 0) {
+		(void)BifrostHeapWrite(&Stack[1], STDERR_FILENO, 0, "Failed to extract '%s' basename: %s.\n", Stack[0].Ptr, strerror(-Error));
+		return;
+	}
+
+	if (Stack[1].Ptr[Stack[1].Len - 1] == BIFROST_PATHSEP[0]) {
+		Stack[1].Ptr[Stack[1].Len -= 1] = '\0';
+	}
+
+	Error = BifrostHeapAppend(&Stack[1], "%s%s", BIFROST_PATHSEP, Program);
+
+	if (Error < 0) {
+		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "Failed to append test executable filepath: %s.\n", strerror(-Error));
+		return;
+	}
+
+	//+=============================================================================================================+
+	//| Earthworm... |> ReadlineTest.                                                                               |
+	//+=============================================================================================================+
+	struct BifrostStdio Stdinp = { .Flag = BIFROST_STDIO_ASPIPE };
+	struct BifrostStdio Stderr = { .Flag = BIFROST_STDIO_ASPIPE };
+	struct BifrostStdio Stdout = { .Flag = BIFROST_STDIO_ASPIPE };
+
+	Error = BifrostProcInit((char *[]) { Stack[1].Ptr, NULL }, NULL, NULL, &Stdinp, &Stderr, &Stdout);
+
+	if (Error < 0) {
+		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
 			"[-] TEST FAILED: '%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Child process failed to spawn.                                                                        |\n"
 			"\t+=======================================================================================================+\n"
-			"\tError code: '%d', Description: '%s'\n", BIN, -Error, strerror(-Error)
+			"\tError code: '%d', Description: '%s'\n", Program, -Error, strerror(-Error)
 		);
 		abort();
 	}
 
 	struct BifrostSlice Slice = { 0 };
+	int Pid = Error;
 
-#if defined (_WIN32)
-	char *Message[] = { "Earthworm" TAIL, "like" TAIL, "hiding" TAIL, "in" TAIL, "the" TAIL, "dirt" TAIL, "exit" TAIL };
-#else
 	char *Message[] = { "Earthworm", "like" TAIL, "hiding" TAIL, "in", "the" TAIL, "dirt" TAIL, "exit" };
-#endif
 
 	for (size_t Index = 0; Index < sizeof(Message) / sizeof(Message[0]); Index += 1) {
 		Slice.Ptr = Message[Index], Slice.Len = strlen(Slice.Ptr);
 
 	TryWriteAgain:
-		Error = BifrostWrite(Slice.Ptr, Slice.Len, StdInp, 0);
+		Error = BifrostWrite(Slice.Ptr, Slice.Len, Stdinp.File, 0);
 
 		if (Error == -EAGAIN || Error == -EWOULDBLOCK) {
 			goto TryWriteAgain;
 		}
 
 		if (Error < 0) {
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
 				"[-] TEST FAILED: '%s'\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Failed to write to child process standard input.                                                      |\n"
 				"\t+=======================================================================================================+\n"
-				"\tError code: '%d', Description: '%s'\n", BIN, -Error, strerror(-Error)
+				"\tError code: '%d', Description: '%s'\n", Program, -Error, strerror(-Error)
 			);
 			abort();
 		}
 
-		Heap->Len = 0;
+		Stack[1].Len = 0;
 
 	TryReadAgain:
-	#if defined (_WIN32)
-		Error = BifrostRead(Heap, Slice.Len, StdOut, 0);
-	#else
-		Error = BifrostRead(Heap, 0, StdOut, 0);
-	#endif
+		Error = BifrostRead(&Stack[1], 0, Stdout.File, 0);
 
 		if (Error < 0) {
 			if (Error != -EAGAIN && Error != -EWOULDBLOCK) {
-				(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+				(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
 					"[-] TEST FAILED: '%s'\n"
 					"\t+=======================================================================================================+\n"
 					"\t| Failed to read from child process standard output.                                                    |\n"
 					"\t+=======================================================================================================+\n"
-					"\tError code: '%d', Description: '%s'\n", BIN, -Error, strerror(-Error)
+					"\tError code: '%d', Description: '%s'\n", Program, -Error, strerror(-Error)
 				);
 				abort();
 			}
 
-			if (Heap->Len == 0) {
+			if (Stack[1].Len == 0) {
 				goto TryReadAgain;
 			}
 		}
 
-		if (Heap->Len != Slice.Len || memcmp(Slice.Ptr, Heap->Ptr, Slice.Len) != 0) {
-			(void)fprintf(stderr,
+		if (Stack[1].Len != Slice.Len || memcmp(Slice.Ptr, Stack[1].Ptr, Slice.Len) != 0) {
+			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
 				"[-] TEST FAILED: '%s'\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Expected standard output.                                                                             |\n"
@@ -122,7 +132,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 				"\t+=======================================================================================================+\n"
 				"\t| Actual standard output.                                                                               |\n"
 				"\t+=======================================================================================================+\n"
-				"\tLen: '%zu', Ptr: '%s'\n", BIN, Slice.Len, Slice.Ptr, Heap->Len, Heap->Ptr
+				"\tLen: '%zu', Ptr: '%s'\n", Program, Slice.Len, Slice.Ptr, Stack[1].Len, Stack[1].Ptr
 			);
 			abort();
 		}
@@ -130,25 +140,43 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 	Error = BifrostProcWait(Pid);
 
-	(void)close(StdInp);
-	(void)close(StdErr);
-	(void)close(StdOut);
+	(void)close(Stdinp.File);
+	(void)close(Stderr.File);
+	(void)close(Stdout.File);
 
 	if (Error < 0) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
 			"[-] TEST FAILED: '%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Failed to wait for child process.                                                                     |\n"
 			"\t+=======================================================================================================+\n"
-			"\tError code: '%d', Description: '%s'\n", BIN, -Error, strerror(-Error)
+			"\tError code: '%d', Description: '%s'\n", Program, -Error, strerror(-Error)
 		);
 		abort();
 	}
 
-	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", BIN);
+	(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Program);
 }
 
 int main(void) {
-	struct BifrostHeap Heap = { 0 };
-	return RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
+	struct BifrostHeap Stack[] = {
+		{
+			.Ptr = NULL,
+			.Len = 0,
+			.Cap = 0,
+		},
+		{
+			.Ptr = NULL,
+			.Len = 0,
+			.Cap = 0,
+		},
+	};
+
+	RunTest__(Stack);
+
+	for (size_t Index = 0; Index < sizeof(Stack) / sizeof(Stack[0]); Index += 1) {
+		BifrostMemFree(Stack[Index].Ptr, Stack[Index].Cap, 1, BIFROST_MEM_ZEROED);
+	}
+
+	return 0;
 }

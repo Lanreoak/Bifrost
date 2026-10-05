@@ -27,16 +27,12 @@
 //+=============================================================================================================+
 //| Release information. YYYYMMDD.                                                                              |
 //+=============================================================================================================+
-#define BIFROST_VERSION (20260825L)
+#define BIFROST_VERSION (20261003L)
 
 //+=============================================================================================================+
 //| Compiler attribute for format-string type checking.                                                         |
 //+=============================================================================================================+
-#if defined(__MINGW_PRINTF_FORMAT)
-	#define BIFROST_PRINTATTR__(FmtInd__, VarInd__) __attribute__((format(__MINGW_PRINTF_FORMAT, FmtInd__, VarInd__)))
-#else
-	#define BIFROST_PRINTATTR__(FmtInd__, VarInd__) __attribute__((format(printf, FmtInd__, VarInd__)))
-#endif
+#define BIFROST_PRINTATTR__(FmtInd__, VarInd__) __attribute__((format(printf, FmtInd__, VarInd__)))
 
 //+=============================================================================================================+
 //| Default buffer size.                                                                                        |
@@ -46,20 +42,7 @@
 //+=============================================================================================================+
 //| Filepath component seperator.                                                                               |
 //+=============================================================================================================+
-#if defined(_WIN32)
-	#define BIFROST_PATHSEP "\\"
-#else
-	#define BIFROST_PATHSEP "/"
-#endif
-
-//+=============================================================================================================+
-//| Enable proper IO operations on Microsoft's implementation of open(2).                                       |
-//+=============================================================================================================+
-#if defined(_WIN32)
-	#define O_MSLOP (O_BINARY)
-#else
-	#define O_MSLOP (0)
-#endif
+#define BIFROST_PATHSEP "/"
 
 //+=============================================================================================================+
 //| Flags for IO functions.                                                                                     |
@@ -127,15 +110,6 @@ enum {
 #else
 	BIFROST_OS_LINUX = (0),
 #endif
-
-	//+=====================================================================================================+
-	//| Windows.                                                                                            |
-	//+=====================================================================================================+
-#if defined(_WIN32)
-	BIFROST_OS_WINDOWS = (1),
-#else
-	BIFROST_OS_WINDOWS = (0),
-#endif
 };
 
 //+=============================================================================================================+
@@ -143,19 +117,39 @@ enum {
 //+=============================================================================================================+
 enum {
 	//+=====================================================================================================+
-	//| Create all the missing parent directories before creating the specified file / directory.           |
+	//| Create all missing parent components of the specified directory.                                    |
 	//+=====================================================================================================+
 	BIFROST_PATH_CREATEALL = (1U << 0),
 
 	//+=====================================================================================================+
-	//| Delete all the contents of the specified directory.                                                 |
+	//| Delete the specified directory and all its contents.                                                |
 	//+=====================================================================================================+
 	BIFROST_PATH_REMOVEALL = (1U << 1),
 
 	//+=====================================================================================================+
-	//| Return an error if the specified file / directory already exists as a symbolic link.                |
+	//| Only apply the specified operation on the dirname components of the specified filepath.             |
 	//+=====================================================================================================+
-	BIFROST_PATH_NOSYMLINK = (1U << 2),
+	BIFROST_PATH_SKIPBNAME = (1U << 2),
+};
+
+//+=============================================================================================================+
+//| Standard IO stream creation flags.                                                                          |
+//+=============================================================================================================+
+enum {
+	//+=====================================================================================================+
+	//| Create and redirect the specified standard stream to an anonymous non-blocking pipe.                |
+	//+=====================================================================================================+
+	BIFROST_STDIO_ASPIPE = (1U << 0),
+
+	//+=====================================================================================================+
+	//| Inherit the specified standard stream from the parent process.                                      |
+	//+=====================================================================================================+
+	BIFROST_STDIO_PARENT = (1U << 1),
+
+	//+=====================================================================================================+
+	//| Redirect the specified standard stream to the user provided file descriptor.                        |
+	//+=====================================================================================================+
+	BIFROST_STDIO_USERFD = (1U << 2),
 };
 
 //+=============================================================================================================+
@@ -194,6 +188,21 @@ struct BifrostSlice {
 };
 
 //+=============================================================================================================+
+//| Standard IO stream.                                                                                         |
+//+=============================================================================================================+
+struct BifrostStdio {
+	//+=====================================================================================================+
+	//| The file descriptor of the standard stream.                                                         |
+	//+=====================================================================================================+
+	int File;
+
+	//+=====================================================================================================+
+	//| The method of creation of the standard stream.                                                      |
+	//+=====================================================================================================+
+	unsigned int Flag;
+};
+
+//+=============================================================================================================+
 //| String token.                                                                                               |
 //+=============================================================================================================+
 struct BifrostToken {
@@ -214,102 +223,17 @@ struct BifrostToken {
 };
 
 //+=============================================================================================================+
-//| Maps the specified Windows error code to the equivalent errno value.                                        |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Error:                                                                                                    |
-//|   The Windows error code to translate.                                                                      |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return the translated errno value. Calling this function on a non-Windows operating      |
-//| system will always yield ENOSYS.                                                                            |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Error.c.                                                                                 |
-//+=============================================================================================================+
-int BifrostMapError(unsigned int Error);
-
-//+=============================================================================================================+
-//| Appends the formatted output string to Heap.                                                                |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Heap:                                                                                                     |
-//|   The memory to append the formatted string into. Heap must be passed in as non-NULL pointer, Heap->Cap     |
-//|   must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is             |
-//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
-//|                                                                                                             |
-//| * Format:                                                                                                   |
-//|   The printf style format string for parsing the variadic arguments. Format must be passed in a non-NULL    |
-//|   pointer to a non-empty, NUL terminated string.                                                            |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error, i.e., -errno.                                                            |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Heap.c.                                                                                  |
-//+=============================================================================================================+
-int BifrostHeapAppend(struct BifrostHeap *Heap, const char *Format, ...) BIFROST_PRINTATTR__(2, 3);
-
-//+=============================================================================================================+
-//| Overwrites (or appends) the formatted output string into Heap, and writes the contents of Heap into the     |
-//| specified File, until Heap->Len bytes have been written, or an error that is not EINTR is detected.         |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Heap:                                                                                                     |
-//|   The memory to overwrite with the formatted string. Heap must be passed in as non-NULL pointer, Heap->Cap  |
-//|   must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is             |
-//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
-//|                                                                                                             |
-//| * File:                                                                                                     |
-//|   The file descriptor of the file to write into. File must refer to a file already opened for writing.      |
-//|   The file cursor is not positioned at the start of the file before writing.                                |
-//|                                                                                                             |
-//| * Flag:                                                                                                     |
-//|   BIFROST_IO_SYNCDATA                                                                                       |
-//|   Perform an explicit fsync(2) on the specified file descriptor after writing into it.                      |
-//|                                                                                                             |
-//|   BIFROST_IO_DBGPRINT                                                                                       |
-//|   Escape every control character encountered while writing into the specified File.                         |
-//|                                                                                                             |
-//|   BIFROST_IO_PROTHEAP                                                                                       |
-//|   Do not reset Heap->Len to 0 before writing data into Heap->Ptr. Heap is overwritten with the contents     |
-//|   of the formatted output string if this flag is not set.                                                   |
-//|                                                                                                             |
-//| * Format:                                                                                                   |
-//|   The printf style format string for parsing the variadic arguments. Format must be passed in a non-NULL    |
-//|   pointer to a non-empty, NUL terminated string.                                                            |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error, i.e., -errno.                                                            |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Heap.c.                                                                                  |
-//+=============================================================================================================+
-int BifrostHeapWrite(struct BifrostHeap *Heap, int File, int Flag, const char *Format, ...) BIFROST_PRINTATTR__(4, 5);
-
-//+=============================================================================================================+
 //| Computes and returns an aligned length that can hold Cap elements of the specified TypeSize.                |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Cap:                                                                                                      |
+//| - Cap:                                                                                                      |
 //|   The amount of objects / elements required. Cap must be > 0 and < PTRDIFF_MAX.                             |
 //|                                                                                                             |
-//| * TypeSize:                                                                                                 |
+//| - TypeSize:                                                                                                 |
 //|   The size of the type of the required object, i.e., sizeof(T). TypeSize must be > 0 and < PTRDIFF_MAX.     |
 //|                                                                                                             |
-//| * Align:                                                                                                    |
+//| - Align:                                                                                                    |
 //|   The alignment of the required object, i.e., alignof(T). Align must be > 0 and < PTRDIFF_MAX.              |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -328,11 +252,11 @@ size_t BifrostAlignLen(size_t Cap, size_t TypeSize, size_t Align);
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr:                                                                                                      |
+//| - Ptr:                                                                                                      |
 //|   The pointer to the allocated memory. Ptr must be passed in as a non-NULL pointer to a memory range        |
 //|   allocated using the result of BifrostAlignLen().                                                          |
 //|                                                                                                             |
-//| * Align:                                                                                                    |
+//| - Align:                                                                                                    |
 //|   The alignment of the required object, i.e., alignof(T). Align must be > 0 and < PTRDIFF_MAX.              |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -347,25 +271,91 @@ size_t BifrostAlignLen(size_t Cap, size_t TypeSize, size_t Align);
 void *BifrostAlignPtr(void *Ptr, size_t Align);
 
 //+=============================================================================================================+
+//| Appends the formatted output string to Heap.                                                                |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to append the formatted string into. Heap must be passed in as a non-NULL pointer, Heap->Cap   |
+//|   must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is             |
+//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
+//|                                                                                                             |
+//| - Format:                                                                                                   |
+//|   The printf style format string for parsing the variadic arguments. Format must be passed in a non-NULL    |
+//|   pointer to a non-empty, NUL terminated string.                                                            |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/Memory.c.                                                                                |
+//+=============================================================================================================+
+int BifrostHeapAppend(struct BifrostHeap *Heap, const char *Format, ...) BIFROST_PRINTATTR__(2, 3);
+
+//+=============================================================================================================+
+//| Overwrites (or appends) the formatted output string into Heap, and writes the contents of Heap into the     |
+//| specified File, until Heap->Len bytes have been written, or an error that is not EINTR is detected.         |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to store the formatted string. Heap must be passed in as a non-NULL pointer, Heap->Cap         |
+//|   must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is             |
+//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
+//|                                                                                                             |
+//| - File:                                                                                                     |
+//|   The file descriptor of the file to write into. File must refer to a file already opened for writing.      |
+//|   The file cursor is not positioned at the start of the file before writing.                                |
+//|                                                                                                             |
+//| - Flag:                                                                                                     |
+//|   BIFROST_IO_SYNCDATA                                                                                       |
+//|   Perform an explicit fsync(2) on the specified file descriptor after writing into it.                      |
+//|                                                                                                             |
+//|   BIFROST_IO_DBGPRINT                                                                                       |
+//|   Escape every control character encountered while writing into the specified File.                         |
+//|                                                                                                             |
+//|   BIFROST_IO_PROTHEAP                                                                                       |
+//|   Do not reset Heap->Len to 0 before writing data into Heap->Ptr. Heap is overwritten with the contents     |
+//|   of the formatted output string if this flag is not set.                                                   |
+//|                                                                                                             |
+//| - Format:                                                                                                   |
+//|   The printf style format string for parsing the variadic arguments. Format must be passed in a non-NULL    |
+//|   pointer to a non-empty, NUL terminated string.                                                            |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/Memory.c.                                                                                |
+//+=============================================================================================================+
+int BifrostHeapWrite(struct BifrostHeap *Heap, int File, unsigned int Flag, const char *Format, ...) BIFROST_PRINTATTR__(4, 5);
+
+//+=============================================================================================================+
 //| (Re)allocates Ptr, handles overflows and updates Cap on success.                                            |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr:                                                                                                      |
+//| - Ptr:                                                                                                      |
 //|   The memory to (re)allocate. Ptr must be passed in as a non-NULL pointer. Ptr[0] must be a NULL pointer    |
 //|   if the BIFROST_MEM_RALLOC flag is not set.                                                                |
 //|                                                                                                             |
-//| * Cap:                                                                                                      |
+//| - Cap:                                                                                                      |
 //|   The amount of memory currently allocated to Ptr. Cap must be passed in as a non-NULL pointer if the       |
 //|   BIFROST_MEM_RALLOC flag is set.                                                                           |
 //|                                                                                                             |
-//| * TypeSize:                                                                                                 |
+//| - TypeSize:                                                                                                 |
 //|   The size of the type of the objects in Ptr, i.e., sizeof(Ptr[0][0]).                                      |
 //|                                                                                                             |
-//| * NewCap:                                                                                                   |
+//| - NewCap:                                                                                                   |
 //|   The amount of memory to allocate to Ptr. NewCap must be > Cap[0] if the BIFROST_MEM_RALLOC flag is set.   |
 //|                                                                                                             |
-//| * Flag:                                                                                                     |
+//| - Flag:                                                                                                     |
 //|   BIFROST_MEM_ZEROED                                                                                        |
 //|   Fill the newly allocated memory range with zeroes.                                                        |
 //|                                                                                                             |
@@ -381,24 +371,24 @@ void *BifrostAlignPtr(void *Ptr, size_t Align);
 //+=============================================================================================================+
 //| Refer to ../Source/Memory.c.                                                                                |
 //+=============================================================================================================+
-int BifrostMemAlloc(void **Ptr, size_t *Cap, size_t TypeSize, size_t NewCap, int Flag);
+int BifrostMemAlloc(void **Ptr, size_t *Cap, size_t TypeSize, size_t NewCap, unsigned int Flag);
 
 //+=============================================================================================================+
 //| Deallocates Ptr.                                                                                            |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr:                                                                                                      |
+//| - Ptr:                                                                                                      |
 //|   The memory to deallocate. Ptr must be passed in as a NULL pointer or a pointer to memory allocated        |
 //|   using BifrostMemAlloc() or a function in the malloc(3) family.                                            |
 //|                                                                                                             |
-//| * Cap:                                                                                                      |
+//| - Cap:                                                                                                      |
 //|   The amount of memory currently allocated to Ptr.                                                          |
 //|                                                                                                             |
-//| * TypeSize:                                                                                                 |
+//| - TypeSize:                                                                                                 |
 //|   The size of the type of the objects in Ptr, i.e., sizeof(Ptr[0]).                                         |
 //|                                                                                                             |
-//| * Flag:                                                                                                     |
+//| - Flag:                                                                                                     |
 //|   BIFROST_MEM_ZEROED                                                                                        |
 //|   Fill the memory range (Ptr[0]..Ptr[Cap - 1]) with zeroes before deallocating Ptr.                         |
 //+=============================================================================================================+
@@ -410,54 +400,28 @@ int BifrostMemAlloc(void **Ptr, size_t *Cap, size_t TypeSize, size_t NewCap, int
 //+=============================================================================================================+
 //| Refer to ../Source/Memory.c.                                                                                |
 //+=============================================================================================================+
-void BifrostMemFree(void *Ptr, size_t Cap, size_t TypeSize, int Flag);
-
-//+=============================================================================================================+
-//| Normalizes a filepath, eliminating parent directory components (..), current directory components (.),      |
-//| and multiple path seperators, while being aware of filepath prefixes and their conventions.                 |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Heap:                                                                                                     |
-//|   The memory to store the normalized filepath into. Heap must be passed in as non-NULL pointer and          |
-//|   Heap->Cap must be 0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and       |
-//|   must be freed by the caller. Heap is NUL terminated on success.                                           |
-//|                                                                                                             |
-//| * Path:                                                                                                     |
-//|   The filepath to normalize. Path must be passed in as a non-NULL pointer to a non-empty, NUL terminated    |
-//|   string.                                                                                                   |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return the length of the filepath prefix on success, and on errors, this function will   |
-//| return a negative number that corresponds to the detected error, i.e., -errno.                              |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Normalize.c.                                                                             |
-//+=============================================================================================================+
-long long int BifrostNormalize(struct BifrostHeap *Heap, const char *Path);
+void BifrostMemFree(void *Ptr, size_t Cap, size_t TypeSize, unsigned int Flag);
 
 //+=============================================================================================================+
 //| Parses and converts the provides string into an (un)signed integer within the specified range.              |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Inp:                                                                                                      |
+//| - Inp:                                                                                                      |
 //|   The string containing the digits to parse. Inp must be passed in as a non-NULL pointer to a non-empty,    |
 //|   NUL terminated string, without leading or trailing whitespaces.                                           |
 //|                                                                                                             |
-//| * Out:                                                                                                      |
+//| - Out:                                                                                                      |
 //|   The integer to store the parsed digits into. Out must be passed in as a non-NULL pointer to an integer    |
 //|   of type intmax_t or uintmax_t.                                                                            |
 //|                                                                                                             |
-//| * Min:                                                                                                      |
+//| - Min:                                                                                                      |
 //|   The minimum valid value that Out[0] can contain.                                                          |
 //|                                                                                                             |
-//| * Max:                                                                                                      |
+//| - Max:                                                                                                      |
 //|   The maximum valid value that Out[0] can contain.                                                          |
 //|                                                                                                             |
-//| * Base:                                                                                                     |
+//| - Base:                                                                                                     |
 //|   The base / radix to parse the input digits as. Base must be a value between 2 and 36 inclusive.           |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -472,154 +436,18 @@ long long int BifrostNormalize(struct BifrostHeap *Heap, const char *Path);
 int BifrostParseInt(const char *Inp, void *Out, intmax_t Min, uintmax_t Max, int Base);
 
 //+=============================================================================================================+
-//| Creates a new directory in the specified path.                                                              |
+//| Returns the basename of the provided filepath without accessing the filesystem.                             |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Heap:                                                                                                     |
-//|   The memory to use in this function. Heap must be passed in as non-NULL pointer and Heap->Cap must be      |
-//|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
-//|   caller. On success, Heap will contain the NUL-terminated normalized version of the input Path.            |
+//| - Heap:                                                                                                     |
+//|   The memory to store the filepath into. Heap must be passed in as a non-NULL pointer and Heap->Cap must    |
+//|   be 0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by     |
+//|   the caller. Heap is NUL terminated on success.                                                            |
 //|                                                                                                             |
-//| * Path:                                                                                                     |
-//|   The filepath of the directory to create. Path must be passed in as a non-NULL pointer to a non-empty,     |
-//|   NUL terminated string.                                                                                    |
-//|                                                                                                             |
-//| * Mode:                                                                                                     |
-//|   The file permission bits to set when creating the directory.                                              |
-//|                                                                                                             |
-//| * Flag:                                                                                                     |
-//|   BIFROST_PATH_CREATEALL                                                                                    |
-//|   Create all the missing parent directories before creating the specified directory. (0755 & ~umask(2))     |
-//|   is used as the file permission bits for all created dirname directories.                                  |
-//|                                                                                                             |
-//|   BIFROST_PATH_NOSYMLINK                                                                                    |
-//|   Return an error, -ENOTDIR, if Path already exists as a symbolic link. Ordinarily -EEXIST is returned      |
-//|   if Path already exists as a directory or a symbolic link to one. Only the basename is considered, and     |
-//|   symbolic links in the dirname components are still followed.                                              |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return the length of the filepath prefix on success, and on errors, this function will   |
-//| return a negative number that corresponds to the detected error, i.e., -errno.                              |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Path.c.                                                                                  |
-//+=============================================================================================================+
-long long int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mode, int Flag);
-
-//+=============================================================================================================+
-//| Creates all the missing parent directories in the specified path.                                           |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Heap:                                                                                                     |
-//|   The memory to use in this function. Heap must be passed in as non-NULL pointer and Heap->Cap must be      |
-//|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
-//|   caller. On success, Heap will contain the NUL-terminated normalized version of the input Path.            |
-//|                                                                                                             |
-//| * Path:                                                                                                     |
-//|   The filepath of the directory to create. Path must be passed in as a non-NULL pointer to a non-empty,     |
-//|   NUL terminated string. The basename of the filepath is not created by this function.                      |
-//|                                                                                                             |
-//| * Mode:                                                                                                     |
-//|   The file permission bits to set when creating the directory. The specified permissions bits are only      |
-//|   applied to the last dirname component. All leading components are created with (0755 & ~umask(2)).        |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return the length of the filepath prefix on success, and on errors, this function will   |
-//| return a negative number that corresponds to the detected error, i.e., -errno.                              |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Path.c.                                                                                  |
-//+=============================================================================================================+
-long long int BifrostCreateDirname(struct BifrostHeap *Heap, const char *Path, unsigned int Mode);
-
-//+=============================================================================================================+
-//| Extracts and returns the absolute filepath to the current executable.                                       |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Heap:                                                                                                     |
-//|   The memory to store the executable filepath into. Heap must be passed in as non-NULL pointer and          |
-//|   Heap->Cap must be 0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and       |
-//|   must be freed by the caller. Heap is NUL terminated on success.                                           |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return the length of the filepath prefix on success, and on errors, this function will   |
-//| return a negative number that corresponds to the detected error, i.e., -errno.                              |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Path.c.                                                                                  |
-//+=============================================================================================================+
-long long int BifrostExecPath(struct BifrostHeap *Heap);
-
-//+=============================================================================================================+
-//| Deletes the file / directory in the specified path.                                                         |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Heap:                                                                                                     |
-//|   The memory to use in this function. Heap must be passed in as non-NULL pointer and Heap->Cap must be      |
-//|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
-//|   caller. On success, Heap will contain the NUL-terminated normalized version of the input Path.            |
-//|                                                                                                             |
-//| * Path:                                                                                                     |
-//|   The filepath of the file / directory to delete. Path must be passed in as a non-NULL pointer to a         |
-//|   non-empty, NUL terminated string.                                                                         |
-//|                                                                                                             |
-//| * Flag:                                                                                                     |
-//|   BIFROST_PATH_REMOVEALL                                                                                    |
-//|   Delete Path and all its contents (files, sub-directories...).                                             |
-//+=============================================================================================================+
-//| This function will return the length of the filepath prefix on success, and on errors, this function will   |
-//| return a negative number that corresponds to the detected error, i.e., -errno.                              |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Path.c.                                                                                  |
-//+=============================================================================================================+
-long long int BifrostRemove(struct BifrostHeap *Heap, const char *Path, int Flag);
-
-//+=============================================================================================================+
-//| Executes the specified program as a child process.                                                          |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Argv:                                                                                                     |
-//|   The command line of the program to execute. Argv must be passed in as a non-NULL pointer to a NULL        |
-//|   terminated array of NUL terminated strings.                                                               |
-//|                                                                                                             |
-//| * Envp:                                                                                                     |
-//|   The environment of the program to execute. If Envp is passed in as NULL, the environment of the parent    |
-//|   process will be inherited by the child process. If Envp is non-NULL, it must refer to a NULL terminated   |
-//|   array of NUL terminated strings in the form 'NAME=CONTENT'.                                               |
-//|                                                                                                             |
-//| * Cwd:                                                                                                      |
-//|   The current working directory of the program to execute. If Cwd is passed in as NULL, the current         |
-//|   working directory of the parent process will be inherited by the child process. If Cwd is non-NULL,       |
-//|   it must refer to a non-empty, NUL terminated string.                                                      |
-//|                                                                                                             |
-//| * StdInp:                                                                                                   |
-//|   The standard input file descriptor of the child process. If StdInp is passed in as NULL, the standard     |
-//|   input stream of the parent process will be inherited by the child process.                                |
-//|                                                                                                             |
-//| * StdErr:                                                                                                   |
-//|   The standard error file descriptor of the child process. If StdErr is passed in as NULL, the standard     |
-//|   error stream of the parent process will be inherited by the child process.                                |
-//|                                                                                                             |
-//| * StdOut:                                                                                                   |
-//|   The standard output file descriptor of the child process. If StdOut is passed in as NULL, the standard    |
-//|   output stream of the parent process will be inherited by the child process.                               |
-//|                                                                                                             |
-//| * Pid:                                                                                                      |
-//|   The process ID of the newly spawned child process. Pid must be passed in as a non-NULL pointer. The       |
-//|   returned process ID must be waited on using BifrostProcWait().                                            |
+//| - Path:                                                                                                     |
+//|   The filepath to process. Path must be passed in as a non-NULL pointer to a non-empty, NUL terminated      |
+//|   string.                                                                                                   |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -628,16 +456,273 @@ long long int BifrostRemove(struct BifrostHeap *Heap, const char *Path, int Flag
 //+=============================================================================================================+
 //| IMPLEMENTATION                                                                                              |
 //+=============================================================================================================+
+//| Refer to ../Source/Path.c.                                                                                  |
+//+=============================================================================================================+
+int BifrostBasename(struct BifrostHeap *Heap, const char *Path);
+
+//+=============================================================================================================+
+//| Creates a new directory in the specified filepath.                                                          |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to use in this function. Heap must be passed in as a non-NULL pointer and Heap->Cap must be    |
+//|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
+//|   caller.                                                                                                   |
+//|                                                                                                             |
+//| - Path:                                                                                                     |
+//|   The filepath of the directory to create. Path must be passed in as a non-NULL pointer to a non-empty,     |
+//|   NUL terminated string.                                                                                    |
+//|                                                                                                             |
+//| - Mode:                                                                                                     |
+//|   The file permission bits to set when creating the directory. The specified bits are either applied to     |
+//|   the last dirname component or to the basename depending on the specified Flag, and the bits are only      |
+//|   applied, if the directory was created by this function.                                                   |
+//|                                                                                                             |
+//| - Flag:                                                                                                     |
+//|   BIFROST_PATH_CREATEALL                                                                                    |
+//|   Create all the missing dirname components of the specified filepath.                                      |
+//|                                                                                                             |
+//|   BIFROST_PATH_SKIPBNAME                                                                                    |
+//|   Stop the directory creation at the last dirname component of the specified filepath.                      |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/Path.c.                                                                                  |
+//+=============================================================================================================+
+int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mode, unsigned int Flag);
+
+//+=============================================================================================================+
+//| Returns the dirname of the provided filepath without accessing the filesystem.                              |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to store the filepath into. Heap must be passed in as a non-NULL pointer and Heap->Cap must    |
+//|   be 0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by     |
+//|   the caller. Heap is NUL terminated on success.                                                            |
+//|                                                                                                             |
+//| - Path:                                                                                                     |
+//|   The filepath to process. Path must be passed in as a non-NULL pointer to a non-empty, NUL terminated      |
+//|   string.                                                                                                   |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/Path.c.                                                                                  |
+//+=============================================================================================================+
+int BifrostDirname(struct BifrostHeap *Heap, const char *Path);
+
+//+=============================================================================================================+
+//| Returns the absolute filepath to the current executable.                                                    |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to store the filepath into. Heap must be passed in as a non-NULL pointer and Heap->Cap must    |
+//|   be 0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by     |
+//|   the caller. Heap is NUL terminated on success.                                                            |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/Path.c.                                                                                  |
+//+=============================================================================================================+
+int BifrostExecPath(struct BifrostHeap *Heap);
+
+//+=============================================================================================================+
+//| Returns the filepath that corresponds to the specified file descriptor.                                     |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to store the filepath into. Heap must be passed in as a non-NULL pointer and Heap->Cap must    |
+//|   be 0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by     |
+//|   the caller. Heap is NUL terminated on success.                                                            |
+//|                                                                                                             |
+//| - File:                                                                                                     |
+//|   The file descriptor to search for. File must refer to a valid open file descriptor.                       |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/Path.c.                                                                                  |
+//+=============================================================================================================+
+int BifrostGetPath(struct BifrostHeap *Heap, int File);
+
+//+=============================================================================================================+
+//| Opens and returns the file descriptor of the specified file / directory.                                    |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to use in this function. Heap must be passed in as a non-NULL pointer and Heap->Cap must be    |
+//|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
+//|   caller.                                                                                                   |
+//|                                                                                                             |
+//| - Path:                                                                                                     |
+//|   The filepath of the directory to open. Path must be passed in as a non-NULL pointer to a non-empty,       |
+//|   NUL terminated string.                                                                                    |
+//|                                                                                                             |
+//| - OpenFlag:                                                                                                 |
+//|   The flags to pass to the underlying openat(2) system call. The specified OpenFlags are either applied     |
+//|   to the last dirname component or to the basename, depending on the specified Flag.                        |
+//|                                                                                                             |
+//| - OpenMode:                                                                                                 |
+//|   The file permission bits to pass to the underlying openat(2) system call. The specified bits are either   |
+//|   applied to the last dirname component or to the basename depending on the specified Flag.                 |
+//|                                                                                                             |
+//| - Flag:                                                                                                     |
+//|   BIFROST_PATH_SKIPBNAME                                                                                    |
+//|   Stop the directory traversal at the last dirname component of the specified filepath.                     |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return the open file descriptor on success, and on errors, this function will return a   |
+//| negative number that corresponds to the detected error, i.e., -errno.                                       |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/Path.c.                                                                                  |
+//+=============================================================================================================+
+int BifrostOpen(struct BifrostHeap *Heap, const char *Path, int OpenFlag, int OpenMode, unsigned int Flag);
+
+//+=============================================================================================================+
+//| Opens and returns the file descriptor of the specified file / directory relative to DirFd.                  |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to use in this function. Heap must be passed in as a non-NULL pointer and Heap->Cap must be    |
+//|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
+//|   caller.                                                                                                   |
+//|                                                                                                             |
+//| - DirFd:                                                                                                    |
+//|   The file descriptor of the directory to search for the specified file / directory. DirFd must refer to    |
+//|   a valid file descriptor opened with the relevant open(2) flags.                                           |
+//|                                                                                                             |
+//| - Path:                                                                                                     |
+//|   The filepath of the file to open. Path must be passed in as a non-NULL pointer to a non-empty, NUL        |
+//|   terminated string containing a relative filepath.                                                         |
+//|                                                                                                             |
+//| - OpenFlag:                                                                                                 |
+//|   The flags to pass to the underlying openat(2) system call. The specified OpenFlags are either applied     |
+//|   to the last dirname component or to the basename, depending on the specified Flag.                        |
+//|                                                                                                             |
+//| - OpenMode:                                                                                                 |
+//|   The file permission bits to pass to the underlying openat(2) system call. The specified bits are either   |
+//|   applied to the last dirname component or to the basename depending on the specified Flag.                 |
+//|                                                                                                             |
+//| - Flag:                                                                                                     |
+//|   BIFROST_PATH_SKIPBNAME                                                                                    |
+//|   Stop the directory traversal at the last dirname component of the specified filepath.                     |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return the open file descriptor on success, and on errors, this function will return a   |
+//| negative number that corresponds to the detected error, i.e., -errno.                                       |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/Path.c.                                                                                  |
+//+=============================================================================================================+
+int BifrostOpenat(struct BifrostHeap *Heap, int DirFd, const char *Path, int OpenFlag, int OpenMode, unsigned int Flag);
+
+//+=============================================================================================================+
+//| Deletes the specified file / directory.                                                                     |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to use in this function. Heap must be passed in as a non-NULL pointer and Heap->Cap must be    |
+//|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
+//|   caller.                                                                                                   |
+//|                                                                                                             |
+//| - Path:                                                                                                     |
+//|   The filepath of the file / directory to delete. Path must be passed in as a non-NULL pointer to a         |
+//|   non-empty, NUL terminated string.                                                                         |
+//|                                                                                                             |
+//| - Flag:                                                                                                     |
+//|   BIFROST_PATH_REMOVEALL                                                                                    |
+//|   Delete the specified directory and all its contents (files, sub-directories...).                          |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/Path.c.                                                                                  |
+//+=============================================================================================================+
+int BifrostRemove(struct BifrostHeap *Heap, const char *Path, unsigned int Flag);
+
+//+=============================================================================================================+
+//| Executes the specified program as a child process.                                                          |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Argv:                                                                                                     |
+//|   The command line of the program to execute. Argv must be passed in as a non-NULL pointer to a NULL        |
+//|   terminated array of NUL terminated strings.                                                               |
+//|                                                                                                             |
+//| - Envp:                                                                                                     |
+//|   The environment of the program to execute. If Envp is passed in as NULL, the environment of the           |
+//|   parent process will be inherited by the child process. If Envp is non-NULL, it must refer to a NULL       |
+//|   terminated array of NUL terminated strings in the form 'NAME=CONTENT'.                                    |
+//|                                                                                                             |
+//| - Cwd:                                                                                                      |
+//|   The current working directory of the program to execute. If Cwd is passed in as NULL, the current         |
+//|   working directory of the parent process will be inherited by the child process. If Cwd is non-NULL,       |
+//|   it must refer to a non-empty, NUL terminated string.                                                      |
+//|                                                                                                             |
+//| - Stdinp:                                                                                                   |
+//|   The standard input file descriptor of the child process. Stdinp must be passed in as a non-NULL           |
+//|   pointer, and Stdinp->File must contain a valid file descriptor opened for reading if Stdinp->Flag is      |
+//|   BIFROST_STDIO_USERFD.                                                                                     |
+//|                                                                                                             |
+//| - Stderr:                                                                                                   |
+//|   The standard error file descriptor of the child process. Stderr must be passed in as a non-NULL           |
+//|   pointer, and Stderr->File must contain a valid file descriptor opened for writing if Stderr->Flag is      |
+//|   BIFROST_STDIO_USERFD.                                                                                     |
+//|                                                                                                             |
+//| - Stdout:                                                                                                   |
+//|   The standard output file descriptor of the child process. Stdout must be passed in as a non-NULL          |
+//|   pointer, and Stdout->File must contain a valid file descriptor opened for writing if Stdout->Flag is      |
+//|   BIFROST_STDIO_USERFD.                                                                                     |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return the Process ID of the child process on success, and on errors, this function      |
+//| will return a negative number that corresponds to the detected error, i.e., -errno.                         |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
 //| Refer to ../Source/Proc.c.                                                                                  |
 //+=============================================================================================================+
-int BifrostProcInit(char *Argv[], char *Envp[], const char *Cwd, int *StdInp, int *StdErr, int *StdOut, long long int *Pid);
+int BifrostProcInit(char *Argv[], char *Envp[], const char *Cwd, struct BifrostStdio *Stdinp, struct BifrostStdio *Stderr, struct BifrostStdio *Stdout);
 
 //+=============================================================================================================+
 //| Waits on a child process spawned by BifrostProcInit().                                                      |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Pid:                                                                                                      |
+//| - Pid:                                                                                                      |
 //|   The process ID of the child process to wait for. Pid must refer to a valid child process spawned by       |
 //|   BifrostProcInit().                                                                                        |
 //+=============================================================================================================+
@@ -650,7 +735,7 @@ int BifrostProcInit(char *Argv[], char *Envp[], const char *Cwd, int *StdInp, in
 //+=============================================================================================================+
 //| Refer to ../Source/Proc.c.                                                                                  |
 //+=============================================================================================================+
-int BifrostProcWait(long long int Pid);
+int BifrostProcWait(int Pid);
 
 //+=============================================================================================================+
 //| Reads the contents of the specified File into Heap, until either Limit bytes have been read, an EOF has     |
@@ -658,21 +743,21 @@ int BifrostProcWait(long long int Pid);
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Heap:                                                                                                     |
-//|   The memory to append the data read from the File into. Heap must be passed in as non-NULL pointer,        |
-//|   Heap->Cap must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is   |
-//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
+//| - Heap:                                                                                                     |
+//|   The memory to append the data read from the File into. Heap must be passed in as a non-NULL pointer,      |
+//|   Heap->Cap must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr      |
+//|   is (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.     |
 //|                                                                                                             |
-//| * Limit:                                                                                                    |
+//| - Limit:                                                                                                    |
 //|   The maximum number of bytes to read from the file. If this parameter is 0, this function will attempt     |
 //|   to read the entire file into Heap.                                                                        |
 //|   this function will attempt to read the entire file.                                                       |
 //|                                                                                                             |
-//| * File:                                                                                                     |
+//| - File:                                                                                                     |
 //|   The file descriptor of the file to read from. File must refer to a file already opened for reading.       |
 //|   The file cursor is not positioned at the start of the file before reading from it.                        |
 //|                                                                                                             |
-//| * Flag:                                                                                                     |
+//| - Flag:                                                                                                     |
 //|   BIFROST_IO_SIZEHINT                                                                                       |
 //|   Estimate the size of the specified file and (re)allocate memory accordingly before reading from it.       |
 //|                                                                                                             |
@@ -687,16 +772,50 @@ int BifrostProcWait(long long int Pid);
 //+=============================================================================================================+
 //| IMPLEMENTATION                                                                                              |
 //+=============================================================================================================+
-//| Refer to ../Source/Read.c.                                                                                  |
+//| Refer to ../Source/ReadWrite.c.                                                                             |
 //+=============================================================================================================+
-int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, int Flag);
+int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, unsigned int Flag);
+
+//+=============================================================================================================+
+//| Writes the contents of Ptr into the specified File until Len bytes have been written or an error that is    |
+//| not EINTR is detected.                                                                                      |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Ptr:                                                                                                      |
+//|   The string containing the data to write into the file.                                                    |
+//|                                                                                                             |
+//| - Len:                                                                                                      |
+//|   The amount of data to write from Ptr. Len must be < PTRDIFF_MAX.                                          |
+//|                                                                                                             |
+//| - File:                                                                                                     |
+//|   The file descriptor of the file to write into. File must refer to a file already opened for writing.      |
+//|   The file cursor is not positioned at the start of the file before writing.                                |
+//|                                                                                                             |
+//| - Flag:                                                                                                     |
+//|   BIFROST_IO_SYNCDATA                                                                                       |
+//|   Perform an explicit fsync(2) on the specified file descriptor after writing into it.                      |
+//|                                                                                                             |
+//|   BIFROST_IO_DBGPRINT                                                                                       |
+//|   Escape every control character encountered while writing into the specified File.                         |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/ReadWrite.c.                                                                             |
+//+=============================================================================================================+
+int BifrostWrite(const char *Ptr, size_t Len, int File, unsigned int Flag);
 
 //+=============================================================================================================+
 //| Checks if C is an ASCII alphanumeric character.                                                             |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * C:                                                                                                        |
+//| - C:                                                                                                        |
 //|   The character to check.                                                                                   |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -714,7 +833,7 @@ int BifrostIsAlnum(char C);
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * C:                                                                                                        |
+//| - C:                                                                                                        |
 //|   The character to check.                                                                                   |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -732,7 +851,7 @@ int BifrostIsAlpha(char C);
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * C:                                                                                                        |
+//| - C:                                                                                                        |
 //|   The character to check.                                                                                   |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -750,7 +869,7 @@ int BifrostIsDigit(char C);
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * C:                                                                                                        |
+//| - C:                                                                                                        |
 //|   The character to check.                                                                                   |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -769,7 +888,7 @@ int BifrostIsLower(char C);
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * C:                                                                                                        |
+//| - C:                                                                                                        |
 //|   The character to check.                                                                                   |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -787,7 +906,7 @@ int BifrostIsSpace(char C);
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * C:                                                                                                        |
+//| - C:                                                                                                        |
 //|   The character to check.                                                                                   |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -805,7 +924,7 @@ int BifrostIsUpper(char C);
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * C:                                                                                                        |
+//| - C:                                                                                                        |
 //|   The character to convert.                                                                                 |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -824,7 +943,7 @@ char BifrostToLower(char C);
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * C:                                                                                                        |
+//| - C:                                                                                                        |
 //|   The character to convert.                                                                                 |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -843,17 +962,17 @@ char BifrostToUpper(char C);
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Token:                                                                                                    |
+//| - Token:                                                                                                    |
 //|   The structure to store the string slice of the parsed token into. Token must be passed in as a non-NULL   |
 //|   pointer and Token must be zero-intialized before the calling this function.                               |
 //|                                                                                                             |
-//| * Ptr:                                                                                                      |
+//| - Ptr:                                                                                                      |
 //|   The string to parse through. Ptr must be passed in as a non-NULL pointer.                                 |
 //|                                                                                                             |
-//| * Len:                                                                                                      |
+//| - Len:                                                                                                      |
 //|   The amount of bytes to parse in Ptr.                                                                      |
 //|                                                                                                             |
-//| * Delim:                                                                                                    |
+//| - Delim:                                                                                                    |
 //|   The seperator to search for in Ptr. If Delim is passed in as NULL, this function will search for and      |
 //|   and split Ptr by ASCII whitespace characters.                                                             |
 //+=============================================================================================================+
@@ -873,17 +992,17 @@ int BifrostRsplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char 
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Token:                                                                                                    |
+//| - Token:                                                                                                    |
 //|   The structure to store the string slice of the parsed token into. Token must be passed in as a non-NULL   |
 //|   pointer and Token must be zero-intialized before the calling this function.                               |
 //|                                                                                                             |
-//| * Ptr:                                                                                                      |
+//| - Ptr:                                                                                                      |
 //|   The string to parse through. Ptr must be passed in as a non-NULL pointer.                                 |
 //|                                                                                                             |
-//| * Len:                                                                                                      |
+//| - Len:                                                                                                      |
 //|   The amount of bytes to parse in Ptr.                                                                      |
 //|                                                                                                             |
-//| * Delim:                                                                                                    |
+//| - Delim:                                                                                                    |
 //|   The seperator to search for in Ptr. If Delim is passed in as NULL, this function will search for and      |
 //|   and split Ptr by ASCII whitespace characters.                                                             |
 //+=============================================================================================================+
@@ -904,38 +1023,38 @@ int BifrostSplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char *
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Heap:                                                                                                     |
-//|   The memory to use in this function. Heap must be passed in as non-NULL pointer and Heap->Cap must be      |
+//| - Heap:                                                                                                     |
+//|   The memory to use in this function. Heap must be passed in as a non-NULL pointer and Heap->Cap must be    |
 //|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
 //|   caller.                                                                                                   |
 //|                                                                                                             |
-//| * Argv:                                                                                                     |
+//| - Argv:                                                                                                     |
 //|   The command line of the program to execute. Argv must be passed in as a non-NULL pointer to a NULL        |
 //|   terminated array of NUL terminated strings.                                                               |
 //|                                                                                                             |
-//| * Envp:                                                                                                     |
+//| - Envp:                                                                                                     |
 //|   The environment of the program to execute. If Envp is passed in as NULL, the environment of the parent    |
 //|   process will be inherited by the child process. If Envp is non-NULL, it must refer to a NULL terminated   |
 //|   array of NUL terminated strings in the form 'NAME=CONTENT'.                                               |
 //|                                                                                                             |
-//| * Cwd:                                                                                                      |
+//| - Cwd:                                                                                                      |
 //|   The current working directory of the program to execute. If Cwd is passed in as NULL, the current         |
 //|   working directory of the parent process will be inherited by the child process. If Cwd is non-NULL,       |
 //|   it must refer to a non-empty, NUL terminated string.                                                      |
 //|                                                                                                             |
-//| * InpPtr:                                                                                                   |
+//| - InpPtr:                                                                                                   |
 //|   The argument to pass to the standard input of the spawned child process. InpPtr must be passed in as      |
 //|   a non-NULL pointer to a NUL terminated string.                                                            |
 //|                                                                                                             |
-//| * ExpErr:                                                                                                   |
+//| - ExpErr:                                                                                                   |
 //|   The result expected from the standard error stream of the spawned child process. ExpErr must be passed    |
 //|   in as a non-NULL pointer to a NUL terminated string.                                                      |
 //|                                                                                                             |
-//| * ExpOut:                                                                                                   |
+//| - ExpOut:                                                                                                   |
 //|   The result expected from the standard output stream of the spawned child process. ExpOut must be passed   |
 //|   in as a non-NULL pointer to a NUL terminated string.                                                      |
 //|                                                                                                             |
-//| * ExpRet:                                                                                                   |
+//| - ExpRet:                                                                                                   |
 //|   The exit code expected from the spawned child process.                                                    |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -948,40 +1067,6 @@ int BifrostSplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char *
 //| Refer to ../Source/TestBin.c.                                                                               |
 //+=============================================================================================================+
 void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const char *Cwd, const char *InpPtr, const char *ExpErr, const char *ExpOut, int ExpRet);
-
-//+=============================================================================================================+
-//| Writes the contents of Ptr into the specified File until Len bytes have been written or an error that is    |
-//| not EINTR is detected.                                                                                      |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| * Ptr:                                                                                                      |
-//|   The string containing the data to write into the file.                                                    |
-//|                                                                                                             |
-//| * Len:                                                                                                      |
-//|   The amount of data to write from Ptr. Len must be < PTRDIFF_MAX.                                          |
-//|                                                                                                             |
-//| * File:                                                                                                     |
-//|   The file descriptor of the file to write into. File must refer to a file already opened for writing.      |
-//|   The file cursor is not positioned at the start of the file before writing.                                |
-//|                                                                                                             |
-//| * Flag:                                                                                                     |
-//|   BIFROST_IO_SYNCDATA                                                                                       |
-//|   Perform an explicit fsync(2) on the specified file descriptor after writing into it.                      |
-//|                                                                                                             |
-//|   BIFROST_IO_DBGPRINT                                                                                       |
-//|   Escape every control character encountered while writing into the specified File.                         |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error, i.e., -errno.                                                            |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Write.c.                                                                                 |
-//+=============================================================================================================+
-int BifrostWrite(const char *Ptr, size_t Len, int File, int Flag);
 
 //+=============================================================================================================+
 //| INCLUDE GUARD.                                                                                              |

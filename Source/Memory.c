@@ -17,17 +17,60 @@
 
 #include <Bifrost.h>
 #include <errno.h>
+#include <stdarg.h>
 #include <stdlib.h>
+
+//+=============================================================================================================+
+//| Appends the formatted ouput string to Heap, (re)allocating Heap->Ptr as required.                           |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to append the formatted string into. Heap must be passed in as a non-NULL pointer, Heap->Cap   |
+//|   must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is             |
+//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
+//|                                                                                                             |
+//| - Format:                                                                                                   |
+//|   The printf style format string for parsing the variadic arguments. Format must be passed in a non-NULL    |
+//|   pointer to a non-empty, NUL terminated string.                                                            |
+//|                                                                                                             |
+//| - Args:                                                                                                     |
+//|   The variable arguments list.                                                                              |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+static int BifrostHeapFormat__(struct BifrostHeap *Heap, const char *Format, va_list Args) {
+	va_list Args__; va_copy(Args__, Args); int Len = vsnprintf(NULL, 0, Format, Args__); va_end(Args__);
+
+	if (Len < 0 || Heap->Len >= PTRDIFF_MAX - (size_t)Len - 1) {
+		return -ERANGE;
+	}
+
+	size_t New = (size_t)Len + Heap->Len + 1;
+
+	if (New > Heap->Cap) {
+		int Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC);
+
+		if (Error < 0) {
+			return Error;
+		}
+	}
+
+	return (vsnprintf(&Heap->Ptr[Heap->Len], Heap->Cap - Heap->Len, Format, Args) < 0) ? -errno : (Heap->Ptr[Heap->Len += (size_t)Len] = '\0');
+}
 
 //+=============================================================================================================+
 //| Securely fills the memory range referred to by Ptr with zeroes.                                             |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr:                                                                                                      |
+//| - Ptr:                                                                                                      |
 //|   The pointer to the memory fill. Ptr must be passed in as a non-NULL pointer.                              |
 //|                                                                                                             |
-//| * Len:                                                                                                      |
+//| - Len:                                                                                                      |
 //|   The range / amount of Ptr to fill with zeroes.                                                            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -43,13 +86,13 @@ static inline void BifrostZeroMemory__(void *Ptr, size_t Len) {
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Cap:                                                                                                      |
+//| - Cap:                                                                                                      |
 //|   The amount of objects / elements required. Cap must be > 0 and < PTRDIFF_MAX.                             |
 //|                                                                                                             |
-//| * TypeSize:                                                                                                 |
+//| - TypeSize:                                                                                                 |
 //|   The size of the type of the required object, i.e., sizeof(T). TypeSize must be > 0 and < PTRDIFF_MAX.     |
 //|                                                                                                             |
-//| * Align:                                                                                                    |
+//| - Align:                                                                                                    |
 //|   The alignment of the required object, i.e., alignof(T). Align must be > 0 and < PTRDIFF_MAX.              |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -66,11 +109,11 @@ size_t BifrostAlignLen(size_t Cap, size_t TypeSize, size_t Align) {
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr:                                                                                                      |
+//| - Ptr:                                                                                                      |
 //|   The pointer to the allocated memory. Ptr must be passed in as a non-NULL pointer to a memory range        |
 //|   allocated using the result of BifrostAlignLen().                                                          |
 //|                                                                                                             |
-//| * Align:                                                                                                    |
+//| - Align:                                                                                                    |
 //|   The alignment of the required object, i.e., alignof(T). Align must be > 0 and < PTRDIFF_MAX.              |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -83,25 +126,99 @@ void *BifrostAlignPtr(void *Ptr, size_t Align) {
 }
 
 //+=============================================================================================================+
+//| Appends the formatted output string to Heap.                                                                |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to append the formatted string into. Heap must be passed in as a non-NULL pointer, Heap->Cap   |
+//|   must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is             |
+//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
+//|                                                                                                             |
+//| - Format:                                                                                                   |
+//|   The printf style format string for parsing the variadic arguments. Format must be passed in a non-NULL    |
+//|   pointer to a non-empty, NUL terminated string.                                                            |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+int BifrostHeapAppend(struct BifrostHeap *Heap, const char *Format, ...) {
+	if (Heap == NULL || Heap->Cap >= PTRDIFF_MAX || (Heap->Cap != 0 && Heap->Ptr == NULL) || (Heap->Len != 0 && Heap->Len >= Heap->Cap) || Format == NULL) {
+		return -EINVAL;
+	}
+
+	va_list Args; va_start(Args, Format); int Error = BifrostHeapFormat__(Heap, Format, Args); va_end(Args); return Error;
+}
+
+//+=============================================================================================================+
+//| Overwrites (or appends) the formatted output string into Heap, and writes the contents of Heap into the     |
+//| specified File, until Heap->Len bytes have been written, or an error that is not EINTR is detected.         |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to store the formatted string. Heap must be passed in as a non-NULL pointer, Heap->Cap         |
+//|   must be 0 or < PTRDIFF_MAX and Heap->Len must be 0 or < Heap->Cap. Additionally, Heap->Ptr is             |
+//|   (re)allocated by this function and must be freed by the caller. Heap is NUL terminated on success.        |
+//|                                                                                                             |
+//| - File:                                                                                                     |
+//|   The file descriptor of the file to write into. File must refer to a file already opened for writing.      |
+//|   The file cursor is not positioned at the start of the file before writing.                                |
+//|                                                                                                             |
+//| - Flag:                                                                                                     |
+//|   BIFROST_IO_SYNCDATA                                                                                       |
+//|   Perform an explicit fsync(2) on the specified file descriptor after writing into it.                      |
+//|                                                                                                             |
+//|   BIFROST_IO_DBGPRINT                                                                                       |
+//|   Escape every control character encountered while writing into the specified File.                         |
+//|                                                                                                             |
+//|   BIFROST_IO_PROTHEAP                                                                                       |
+//|   Do not reset Heap->Len to 0 before writing data into Heap->Ptr. Heap is overwritten with the contents     |
+//|   of the formatted output string if this flag is not set.                                                   |
+//|                                                                                                             |
+//| - Format:                                                                                                   |
+//|   The printf style format string for parsing the variadic arguments. Format must be passed in a non-NULL    |
+//|   pointer to a non-empty, NUL terminated string.                                                            |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+int BifrostHeapWrite(struct BifrostHeap *Heap, int File, unsigned int Flag, const char *Format, ...) {
+	if (Heap == NULL || Heap->Cap >= PTRDIFF_MAX || (Heap->Cap != 0 && Heap->Ptr == NULL) || (Heap->Len != 0 && Heap->Len >= Heap->Cap) || File < 0 || Format == NULL) {
+		return -EINVAL;
+	}
+
+	if ((Flag & BIFROST_IO_PROTHEAP) != BIFROST_IO_PROTHEAP) {
+		Heap->Len = 0;
+	}
+
+	va_list Args; va_start(Args, Format); int Error = BifrostHeapFormat__(Heap, Format, Args); va_end(Args); return (Error < 0) ? Error : BifrostWrite(Heap->Ptr, Heap->Len, File, Flag);
+}
+
+//+=============================================================================================================+
 //| (Re)allocates Ptr, handles overflows and updates Cap on success.                                            |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr:                                                                                                      |
+//| - Ptr:                                                                                                      |
 //|   The memory to (re)allocate. Ptr must be passed in as a non-NULL pointer. Ptr[0] must be a NULL pointer    |
 //|   if the BIFROST_MEM_RALLOC flag is not set.                                                                |
 //|                                                                                                             |
-//| * Cap:                                                                                                      |
+//| - Cap:                                                                                                      |
 //|   The amount of memory currently allocated to Ptr. Cap must be passed in as a non-NULL pointer if the       |
 //|   BIFROST_MEM_RALLOC flag is set.                                                                           |
 //|                                                                                                             |
-//| * TypeSize:                                                                                                 |
+//| - TypeSize:                                                                                                 |
 //|   The size of the type of the objects in Ptr, i.e., sizeof(Ptr[0][0]).                                      |
 //|                                                                                                             |
-//| * NewCap:                                                                                                   |
+//| - NewCap:                                                                                                   |
 //|   The amount of memory to allocate to Ptr. NewCap must be > Cap[0] if the BIFROST_MEM_RALLOC flag is set.   |
 //|                                                                                                             |
-//| * Flag:                                                                                                     |
+//| - Flag:                                                                                                     |
 //|   BIFROST_MEM_ZEROED                                                                                        |
 //|   Fill the newly allocated memory range with zeroes.                                                        |
 //|                                                                                                             |
@@ -113,7 +230,7 @@ void *BifrostAlignPtr(void *Ptr, size_t Align) {
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-int BifrostMemAlloc(void **Ptr, size_t *Cap, size_t TypeSize, size_t NewCap, int Flag) {
+int BifrostMemAlloc(void **Ptr, size_t *Cap, size_t TypeSize, size_t NewCap, unsigned int Flag) {
 	if ((Flag & BIFROST_MEM_RALLOC) == BIFROST_MEM_RALLOC) {
 		if (Ptr == NULL || Cap == NULL || *Cap >= NewCap || NewCap == 0 || NewCap >= PTRDIFF_MAX || TypeSize == 0 || TypeSize >= PTRDIFF_MAX) {
 			return -EINVAL;
@@ -165,17 +282,17 @@ int BifrostMemAlloc(void **Ptr, size_t *Cap, size_t TypeSize, size_t NewCap, int
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Ptr:                                                                                                      |
+//| - Ptr:                                                                                                      |
 //|   The memory to deallocate. Ptr must be passed in as a NULL pointer or a pointer to memory allocated        |
 //|   using BifrostMemAlloc() or a function in the malloc(3) family.                                            |
 //|                                                                                                             |
-//| * Cap:                                                                                                      |
+//| - Cap:                                                                                                      |
 //|   The amount of memory currently allocated to Ptr.                                                          |
 //|                                                                                                             |
-//| * TypeSize:                                                                                                 |
+//| - TypeSize:                                                                                                 |
 //|   The size of the type of the objects in Ptr, i.e., sizeof(Ptr[0]).                                         |
 //|                                                                                                             |
-//| * Flag:                                                                                                     |
+//| - Flag:                                                                                                     |
 //|   BIFROST_MEM_ZEROED                                                                                        |
 //|   Fill the memory range (Ptr[0]..Ptr[Cap - 1]) with zeroes before deallocating Ptr.                         |
 //+=============================================================================================================+
@@ -183,7 +300,7 @@ int BifrostMemAlloc(void **Ptr, size_t *Cap, size_t TypeSize, size_t NewCap, int
 //+=============================================================================================================+
 //| This function has no return value. Invalid function parameters are not handled by this function.            |
 //+=============================================================================================================+
-void BifrostMemFree(void *Ptr, size_t Cap, size_t TypeSize, int Flag) {
+void BifrostMemFree(void *Ptr, size_t Cap, size_t TypeSize, unsigned int Flag) {
 	if (Ptr != NULL) {
 		if ((Flag & BIFROST_MEM_ZEROED) == BIFROST_MEM_ZEROED) {
 			BifrostZeroMemory__(Ptr, Cap * TypeSize);

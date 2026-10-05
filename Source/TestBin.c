@@ -25,12 +25,12 @@
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Heap:                                                                                                     |
-//|   The memory to store the flatten string into. Heap must be passed in as non-NULL pointer and Heap->Cap     |
+//| - Heap:                                                                                                     |
+//|   The memory to store the flatten string into. Heap must be passed in as a non-NULL pointer and Heap->Cap   |
 //|   must be 0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed   |
 //|   by the caller.                                                                                            |
 //|                                                                                                             |
-//| * Argv:                                                                                                     |
+//| - Argv:                                                                                                     |
 //|   The command line of the executed program. Argv must be passed in as a non-NULL pointer to a NULL          |
 //|   terminated array of NUL terminated strings.                                                               |
 //+=============================================================================================================+
@@ -57,38 +57,38 @@ static void BifrostArgvString__(struct BifrostHeap *Heap, char *Argv[]) {
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Heap:                                                                                                     |
-//|   The memory to use in this function. Heap must be passed in as non-NULL pointer and Heap->Cap must be      |
+//| - Heap:                                                                                                     |
+//|   The memory to use in this function. Heap must be passed in as a non-NULL pointer and Heap->Cap must be    |
 //|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
 //|   caller.                                                                                                   |
 //|                                                                                                             |
-//| * Argv:                                                                                                     |
+//| - Argv:                                                                                                     |
 //|   The command line of the program to execute. Argv must be passed in as a non-NULL pointer to a NULL        |
 //|   terminated array of NUL terminated strings.                                                               |
 //|                                                                                                             |
-//| * Envp:                                                                                                     |
+//| - Envp:                                                                                                     |
 //|   The environment of the program to execute. If Envp is passed in as NULL, the environment of the parent    |
 //|   process will be inherited by the child process. If Envp is non-NULL, it must refer to a NULL terminated   |
 //|   array of NUL terminated strings in the form 'NAME=CONTENT'.                                               |
 //|                                                                                                             |
-//| * Cwd:                                                                                                      |
+//| - Cwd:                                                                                                      |
 //|   The current working directory of the program to execute. If Cwd is passed in as NULL, the current         |
 //|   working directory of the parent process will be inherited by the child process. If Cwd is non-NULL,       |
 //|   it must refer to a non-empty, NUL terminated string.                                                      |
 //|                                                                                                             |
-//| * InpPtr:                                                                                                   |
+//| - InpPtr:                                                                                                   |
 //|   The argument to pass to the standard input of the spawned child process. InpPtr must be passed in as      |
 //|   a non-NULL pointer to a NUL terminated string.                                                            |
 //|                                                                                                             |
-//| * ExpErr:                                                                                                   |
+//| - ExpErr:                                                                                                   |
 //|   The result expected from the standard error stream of the spawned child process. ExpErr must be passed    |
 //|   in as a non-NULL pointer to a NUL terminated string.                                                      |
 //|                                                                                                             |
-//| * ExpOut:                                                                                                   |
+//| - ExpOut:                                                                                                   |
 //|   The result expected from the standard output stream of the spawned child process. ExpOut must be passed   |
 //|   in as a non-NULL pointer to a NUL terminated string.                                                      |
 //|                                                                                                             |
-//| * ExpRet:                                                                                                   |
+//| - ExpRet:                                                                                                   |
 //|   The exit code expected from the spawned child process.                                                    |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
@@ -117,27 +117,26 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const 
 		abort();
 	}
 
-	long long int Pid = 0;
+	struct BifrostStdio Stdinp = { .Flag = BIFROST_STDIO_ASPIPE };
+	struct BifrostStdio Stderr = { .Flag = BIFROST_STDIO_ASPIPE };
+	struct BifrostStdio Stdout = { .Flag = BIFROST_STDIO_ASPIPE };
 
-	int StdInp = -1;
-	int StdErr = -1;
-	int StdOut = -1;
+	int Pid = BifrostProcInit(Argv, Envp, Cwd, &Stdinp, &Stderr, &Stdout);
 
-	int Error = BifrostProcInit(Argv, Envp, Cwd, &StdInp, &StdErr, &StdOut, &Pid);
-
-	if (Error < 0) {
+	if (Pid < 0) {
 		(void)fprintf(stderr,
 			"[-] TEST FAILED: '%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Child process failed to spawn.                                                                        |\n"
 			"\t+=======================================================================================================+\n"
-			"\tError code: '%d', Description: '%s'\n", (BifrostArgvString__((Heap->Len = 0, Heap), Argv), Heap->Ptr), -Error, strerror(-Error)
+			"\tError code: '%d', Description: '%s'\n", (BifrostArgvString__((Heap->Len = 0, Heap), Argv), Heap->Ptr), -Pid, strerror(-Pid)
 		);
 		abort();
 	}
 
-	// Standard input.
-	for (/* (x _ x ) */; (Error = BifrostWrite(InpPtr, strlen(InpPtr), StdInp, 0)) < 0; /* ( x _ x) */) {
+	int Error = 0;
+
+	for (/* (*. * ) */; (Error = BifrostWrite(InpPtr, strlen(InpPtr), Stdinp.File, 0)) < 0; /* ( * .*) */) {
 		if (Error != -EAGAIN && Error != -EWOULDBLOCK) {
 			(void)fprintf(stderr,
 				"[-] TEST FAILED: '%s'\n"
@@ -150,9 +149,8 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const 
 		}
 	}
 
-	// Standard error.
 	{
-		for (Heap->Len = 0; (Error = BifrostRead(Heap, 0, StdErr, 0)) < 0; /* ( x _ x) */) {
+		for (Heap->Len = 0; (Error = BifrostRead(Heap, 0, Stderr.File, 0)) < 0; /* ( * .*) */) {
 			if (Error != -EAGAIN && Error != -EWOULDBLOCK) {
 				(void)fprintf(stderr,
 					"[-] TEST FAILED: '%s'\n"
@@ -185,9 +183,8 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const 
 		}
 	}
 
-	// Standard output.
 	{
-		for (Heap->Len = 0; (Error = BifrostRead(Heap, 0, StdOut, 0)) < 0; /* ( x _ x) */) {
+		for (Heap->Len = 0; (Error = BifrostRead(Heap, 0, Stdout.File, 0)) < 0; /* ( * .*) */) {
 			if (Error != -EAGAIN && Error != -EWOULDBLOCK) {
 				(void)fprintf(stderr,
 					"[-] TEST FAILED: '%s'\n"
@@ -233,9 +230,9 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const 
 		abort();
 	}
 
-	(void)close(StdInp);
-	(void)close(StdErr);
-	(void)close(StdOut);
+	(void)close(Stdinp.File);
+	(void)close(Stderr.File);
+	(void)close(Stdout.File);
 
 	if (Error != ExpRet) {
 		(void)fprintf(stderr,

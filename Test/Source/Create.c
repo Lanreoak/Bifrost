@@ -26,67 +26,83 @@
 #include <string.h>
 #include <sys/stat.h>
 
-struct TestArgs {
-	const char *Ptr;
+struct TestArg {
 	const char *Path;
-	long long int Error;
 	unsigned int Mode;
-	int Flag;
+	unsigned int Flag;
+	int Error;
+	int Padding__;
 };
 
-static int TestCreateDir__(struct BifrostHeap *Heap, struct TestArgs Args) {
-	long long int Error = BifrostCreateDir(Heap, Args.Ptr, Args.Mode, Args.Flag);
+static int TestCreateDir__(struct BifrostHeap *Heap, struct TestArg Arg) {
+	int Error = BifrostCreateDir(Heap, Arg.Path, Arg.Mode, Arg.Flag);
 
-	if (Error != Args.Error) {
+	if (Error != Arg.Error) {
 		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-			"[-] TEST FAILED: '%s'\n"
+			"[-] TEST FAILED: Failed to create '%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Expected Result.                                                                                      |\n"
 			"\t+=======================================================================================================+\n"
-			"\tErrNum: '%03lld', Description: '%s'\n"
+			"\tErrNum: '%03d', Description: '%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Actual Result.                                                                                        |\n"
 			"\t+=======================================================================================================+\n"
-			"\tErrNum: '%03lld', Description: '%s'\n", Args.Ptr, -Args.Error, strerror((int)-Args.Error), -Error, strerror((int)-Error)
+			"\tErrNum: '%03d', Description: '%s'\n", Arg.Path, -Arg.Error, strerror(-Arg.Error), -Error, strerror(-Error)
 		);
 		return -1;
 	}
 
-	if (Error >= 0) {
-		struct stat Stat = { 0 };
-
-		if (stat(Args.Ptr, &Stat) < 0 || (Stat.st_mode & (~(mode_t)S_IFMT)) != Args.Mode) {
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-				"[-] TEST FAILED: '%s'\n"
-				"\t+=======================================================================================================+\n"
-				"\t| Expected Result.                                                                                      |\n"
-				"\t+=======================================================================================================+\n"
-				"\tMode: '%o'\n"
-				"\t+=======================================================================================================+\n"
-				"\t| Actual Result.                                                                                        |\n"
-				"\t+=======================================================================================================+\n"
-				"\tMode: '%o'\n", Args.Ptr, Args.Mode, Stat.st_mode & (~(mode_t)S_IFMT)
-			);
-			return -1;
-		}
-
-		if (strcmp(Args.Path, Heap->Ptr) != 0) {
-			(void)fprintf(stderr,
-				"[-] TEST FAILED: '%s'\n"
-				"\t+=======================================================================================================+\n"
-				"\t| Expected Result.                                                                                      |\n"
-				"\t+=======================================================================================================+\n"
-				"\tPrefix: '%lld', Path: '%s'\n"
-				"\t+=======================================================================================================+\n"
-				"\t| Actual Result.                                                                                        |\n"
-				"\t+=======================================================================================================+\n"
-				"\tPrefix: '%lld', Path: '%s'\n", Args.Ptr, Args.Error, Args.Path, Error, Heap->Ptr
-			);
-			return -1;
-		}
+	if (Error < 0) {
+		goto ExitFunction;
 	}
 
-	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Args.Ptr), 0;
+	int DirFd = BifrostOpen(Heap, Arg.Path, O_DIRECTORY | O_RDONLY | O_NONBLOCK, 0, Arg.Flag);
+
+	if (DirFd < 0) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+			"[-] TEST FAILED: Failed to open '%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Result.                                                                                               |\n"
+			"\t+=======================================================================================================+\n"
+			"\tErrNum: '%03d', Description: '%s'\n", Arg.Path, -DirFd, strerror(-DirFd)
+		);
+		return -1;
+	}
+
+	Error = BifrostGetPath(Heap, DirFd);
+
+	if (Error < 0) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+			"[-] TEST FAILED: Failed to resolve '%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Result.                                                                                               |\n"
+			"\t+=======================================================================================================+\n"
+			"\tErrNum: '%03d', Description: '%s'\n", Arg.Path, -Error, strerror(-Error)
+		);
+		return close(DirFd), -1;
+	}
+
+	struct stat InpStat = { 0 }; struct stat OutStat = { 0 };
+
+	if (fstat(DirFd, &InpStat) < 0 || stat(Heap->Ptr, &OutStat) < 0 || InpStat.st_ino != OutStat.st_ino || InpStat.st_dev != OutStat.st_dev || InpStat.st_mode != OutStat.st_mode || (OutStat.st_mode & (mode_t)~S_IFMT) != Arg.Mode) {
+		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+			"[-] TEST FAILED: Failed to resolve '%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Expected Result.                                                                                      |\n"
+			"\t+=======================================================================================================+\n"
+			"\tMode: '%o', Dev: '%ld', Ino: '%ld'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Actual Result.                                                                                        |\n"
+			"\t+=======================================================================================================+\n"
+			"\tMode: '%o', Dev: '%ld', Ino: '%ld'\n", Arg.Path, InpStat.st_mode, (long int)InpStat.st_dev, (long int)InpStat.st_ino, OutStat.st_mode, (long int)OutStat.st_dev, (long int)OutStat.st_ino
+		);
+		return close(DirFd), -1;
+	}
+
+	(void)close(DirFd);
+
+ExitFunction:
+	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Arg.Path), 0;
 }
 
 static void RunTest__(struct BifrostHeap *Heap) {
@@ -96,390 +112,243 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		"+===============================================================================================================+\n"
 	);
 
-	mode_t Mask = (mode_t)umask(777);
-	umask(Mask);
-
-#if defined(_WIN32)
-	struct TestArgs Args[] = {
+	struct TestArg Args[] = {
 		{
-			.Ptr = "",
 			.Path = "",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EINVAL,
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
 			.Flag = 0,
+			.Error = -EINVAL,
 		},
 		{
-			.Ptr = NULL,
 			.Path = NULL,
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EINVAL,
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
 			.Flag = 0,
+			.Error = -EINVAL,
 		},
 		{
-			.Ptr = "    ",
 			.Path = "    ",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -ENOENT,
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
 			.Flag = 0,
-		},
-		{
-			.Ptr = "C:\\Windows\\System32\\explorer.exe",
-			.Path = "C:\\Windows\\System32\\explorer.exe",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -ENOTDIR,
-			.Flag = BIFROST_PATH_CREATEALL,
-		},
-		{
-			.Ptr = "Does\\NewFolder",
-			.Path = "Does\\NewFolder",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -ENOENT,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "Cannot/Possibly/Even/Begin/To/Exist/NewFolder",
-			.Path = "Cannot\\Possibly\\Even\\Begin\\To\\Exist\\NewFolder",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -ENOENT,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "z:\\Does",
-			.Path = "z:\\Does",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EACCES,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "Z:\\bin",
-			.Path = "Z:\\bin",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -ENOTDIR,
-			.Flag = BIFROST_PATH_NOSYMLINK,
-		},
-		{
-			.Ptr = "Z:\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\bin\\\\\\\\\\\\\\\\\\\\\\",
-			.Path = "Z:\\bin\\",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EEXIST,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "Z://////////////\\\\\\\\\\\\\\\\\\//////////////////////////bin\\\\\\\\//////\\\\\\\\",
-			.Path = "Z:\\bin\\",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EEXIST,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "z:/Does/Not/Exist",
-			.Path = "z:\\Does\\Not\\Exist",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EACCES,
-			.Flag = BIFROST_PATH_CREATEALL,
-		},
-		{
-			.Ptr = "z:\\Does\\NewFolder",
-			.Path = "z:\\Does\\NewFolder",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -ENOENT,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "z:\\/usr/bin",
-			.Path = "z:\\usr\\bin",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EEXIST,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "Z://bin///Cannot\\Create",
-			.Path = "Z:\\bin\\Cannot\\Create",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -ENOENT,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "z:/bin/Cannot/Create",
-			.Path = "z:\\bin\\Cannot\\Create",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EACCES,
-			.Flag = BIFROST_PATH_CREATEALL,
-		},
-		{
-			.Ptr = "z:\\bin\\Cannot\\Create",
-			.Path = "z:\\bin\\Cannot\\Create",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -ENOENT,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "z:\\bin\\Cannot\\Create",
-			.Path = "z:\\bin\\Cannot\\Create",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EACCES,
-			.Flag = BIFROST_PATH_CREATEALL,
-		},
-		{
-			.Ptr = "z:///bin///Cannot//",
-			.Path = "z:\\bin\\Cannot",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EACCES,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "z:/bin/Cannot",
-			.Path = "z:\\bin\\Cannot",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EACCES,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "Z:/bin/Cannot",
-			.Path = "Z:\\bin\\Cannot",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EACCES,
-			.Flag = BIFROST_PATH_CREATEALL,
-		},
-		{
-			.Ptr = "Does/Not/Exist",
-			.Path = "Does\\Not\\Exist",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IWGRP | S_IXGRP | S_IROTH | S_IWOTH | S_IXOTH,
 			.Error = 0,
-			.Flag = BIFROST_PATH_CREATEALL,
 		},
 		{
-			.Ptr = "Does/Not/Exist",
-			.Path = "Does\\Not\\Exist",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EEXIST,
-			.Flag = BIFROST_PATH_CREATEALL,
-		},
-		{
-			.Ptr = "Does/Not//////////Exist////At////All",
-			.Path = "Does\\Not\\Exist\\At\\All",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IWGRP | S_IXGRP | S_IROTH | S_IWOTH | S_IXOTH,
-			.Error = 0,
-			.Flag = BIFROST_PATH_CREATEALL,
-		},
-		{
-			.Ptr = "Does/Not//////////Exist////At////All",
-			.Path = "Does\\Not\\Exist\\At\\All",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IWGRP | S_IXGRP | S_IROTH | S_IWOTH | S_IXOTH,
-			.Error = -EEXIST,
-			.Flag = BIFROST_PATH_CREATEALL,
-		},
-		{
-			.Ptr = "Testing/",
-			.Path = "Testing\\",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IWGRP | S_IXGRP | S_IROTH | S_IWOTH | S_IXOTH,
-			.Error = 0,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "Testing",
-			.Path = "Testing",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EEXIST,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "Does/Not/Exist/In/This/Location",
-			.Path = "Does\\Not\\Exist\\In\\This\\Location",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IWGRP | S_IXGRP | S_IROTH | S_IWOTH | S_IXOTH,
-			.Error = 0,
-			.Flag = BIFROST_PATH_CREATEALL,
-		},
-	};
-#else
-	struct TestArgs Args[] = {
-		{
-			.Ptr = "",
-			.Path = "",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EINVAL,
-			.Flag = 0,
-		},
-		{
-			.Ptr = NULL,
-			.Path = NULL,
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EINVAL,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "    ",
-			.Path = "    ",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = 0,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "/Does/Not/Exist",
 			.Path = "/Does/Not/Exist",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EACCES,
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
 			.Flag = BIFROST_PATH_CREATEALL,
+			.Error = -EACCES,
 		},
 		{
-			.Ptr = "/Does",
+			.Path = "/Does/Not/Exist",
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = 0,
+			.Error = -ENOENT,
+		},
+		{
 			.Path = "/Does",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IWGRP | S_IXGRP | S_IROTH | S_IWOTH | S_IXOTH,
-			.Error = -EACCES,
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
 			.Flag = 0,
+			.Error = -EACCES,
 		},
 		{
-			.Ptr = "Does/NewFolder",
 			.Path = "Does/NewFolder",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = 0,
 			.Error = -ENOENT,
+		},
+		{
+			.Path = "/bin",
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
 			.Flag = 0,
-		},
-		{
-			.Ptr = "/bin",
-			.Path = "/bin",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -ENOTDIR,
-			.Flag = BIFROST_PATH_NOSYMLINK,
-		},
-		{
-			.Ptr = "/bin////////////////////////////////////////////////////////////////////////////////",
-			.Path = "/bin",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
 			.Error = -EEXIST,
+		},
+		{
+			.Path = "/bin////////////////////////////////////////////////////////////////////////////////",
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
 			.Flag = 0,
+			.Error = -EEXIST,
 		},
 		{
-			.Ptr = "//bin",
 			.Path = "//bin",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -ENOTDIR,
-			.Flag = BIFROST_PATH_NOSYMLINK,
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = 0,
+			.Error = -EEXIST,
 		},
 		{
-			.Ptr = "//bin",
 			.Path = "//bin",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -ENOTDIR,
-			.Flag = BIFROST_PATH_NOSYMLINK | BIFROST_PATH_CREATEALL,
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = BIFROST_PATH_CREATEALL,
+			.Error = -EEXIST,
 		},
 		{
-			.Ptr = "/usr/bin",
+			.Path = "//bin/bash",
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = BIFROST_PATH_CREATEALL,
+			.Error = -ENOTDIR,
+		},
+		{
 			.Path = "/usr/bin",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = 0,
 			.Error = -EEXIST,
-			.Flag = 0,
 		},
 		{
-			.Ptr = "/bin/Cannot/Create",
 			.Path = "/bin/Cannot/Create",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = 0,
 			.Error = -ENOENT,
-			.Flag = 0,
 		},
 		{
-			.Ptr = "/bin/Cannot/Create",
 			.Path = "/bin/Cannot/Create",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EACCES,
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
 			.Flag = BIFROST_PATH_CREATEALL,
-		},
-		{
-			.Ptr = "/bin/Cannot/Create",
-			.Path = "/bin/Cannot/Create",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -ENOENT,
-			.Flag = 0,
-		},
-		{
-			.Ptr = "/bin/Cannot/Create",
-			.Path = "/bin/Cannot/Create",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
 			.Error = -EACCES,
-			.Flag = BIFROST_PATH_CREATEALL,
 		},
 		{
-			.Ptr = "/bin/Cannot",
 			.Path = "/bin/Cannot",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Error = -EACCES,
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
 			.Flag = 0,
-		},
-		{
-			.Ptr = "/bin/Cannot",
-			.Path = "/bin/Cannot",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
 			.Error = -EACCES,
-			.Flag = BIFROST_PATH_CREATEALL,
 		},
 		{
-			.Ptr = "Does/Not/Exist",
+			.Path = "/bin/Cannot",
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = BIFROST_PATH_CREATEALL,
+			.Error = -EACCES,
+		},
+		{
 			.Path = "Does/Not/Exist",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Mode = S_IRWXU,
+			.Flag = BIFROST_PATH_CREATEALL,
 			.Error = 0,
-			.Flag = BIFROST_PATH_CREATEALL,
 		},
 		{
-			.Ptr = "Does/Not/Exist",
 			.Path = "Does/Not/Exist",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IWGRP | S_IXGRP | S_IROTH | S_IWOTH | S_IXOTH,
-			.Error = -EEXIST,
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
 			.Flag = BIFROST_PATH_CREATEALL,
+			.Error = -EEXIST,
 		},
 		{
-			.Ptr = "Does/Not/Exist/In/This/Location/Yet",
 			.Path = "Does/Not/Exist/In/This/Location/Yet",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IWGRP | S_IXGRP | S_IROTH | S_IWOTH | S_IXOTH,
-			.Error = 0,
+			.Mode = S_IRWXU | S_IXGRP,
 			.Flag = BIFROST_PATH_CREATEALL,
+			.Error = 0,
 		},
 		{
-			.Ptr = "Does/Not//////////Exist////At////All",
-			.Path = "Does/Not/Exist/At/All",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR,
-			.Error = 0,
+			.Path = "Does/Not//////////Exist////At////All",
+			.Mode = S_IRWXU,
 			.Flag = BIFROST_PATH_CREATEALL,
+			.Error = 0,
 		},
 		{
-			.Ptr = "Testing/",
-			.Path = "Testing/",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IXGRP | S_IXOTH,
-			.Error = 0,
-			.Flag = BIFROST_PATH_CREATEALL,
-		},
-		{
-			.Ptr = "Testing",
 			.Path = "Testing",
-			.Mode = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = BIFROST_PATH_SKIPBNAME,
 			.Error = -EEXIST,
+		},
+		{
+			.Path = "Testing/Test1/Test2/../..",
+			.Mode = S_IRWXU | S_IXGRP | S_IXOTH,
+			.Flag = BIFROST_PATH_CREATEALL,
+			.Error = -EEXIST,
+		},
+		{
+			.Path = "Testing",
+			.Mode = S_IRWXU | S_IXGRP | S_IXOTH,
 			.Flag = 0,
+			.Error = -EEXIST,
+		},
+		{
+			.Path = "Testing/Test1",
+			.Mode = S_IRWXU | S_IXGRP | S_IXOTH,
+			.Flag = BIFROST_PATH_CREATEALL,
+			.Error = -EEXIST,
+		},
+		{
+			.Path = "Testing/Test1/Test2",
+			.Mode = S_IRWXU | S_IXGRP | S_IXOTH,
+			.Flag = BIFROST_PATH_SKIPBNAME,
+			.Error = -EEXIST,
+		},
+		{
+			.Path = "Testing/Test1/Test2",
+			.Mode = S_IRWXU | S_IXGRP | S_IXOTH,
+			.Flag = 0,
+			.Error = -EEXIST,
+		},
+		{
+			.Path = "Testing/Test1/Test2/Test3/Test4",
+			.Mode = S_IRWXU | S_IXGRP | S_IXOTH,
+			.Flag = BIFROST_PATH_SKIPBNAME,
+			.Error = 0,
+		},
+		{
+			.Path = "Testing/Test1/Test2/Test3/Test4",
+			.Mode = S_IRWXU | S_IXGRP | S_IXOTH,
+			.Flag = 0,
+			.Error = 0,
+		},
+		{
+			.Path = "AnotherTest///////////",
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH | 001000,
+			.Flag = 0,
+			.Error = 0,
+		},
+		{
+			.Path = "///////////",
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = 0,
+			.Error = -EEXIST,
+		},
+		{
+			.Path = ".",
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = 0,
+			.Error = -EEXIST,
+		},
+		{
+			.Path = ".",
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = BIFROST_PATH_SKIPBNAME,
+			.Error = -EEXIST,
+		},
+		{
+			.Path = "./",
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = BIFROST_PATH_SKIPBNAME,
+			.Error = -EEXIST,
+		},
+		{
+			.Path = "././",
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = BIFROST_PATH_SKIPBNAME,
+			.Error = -EEXIST,
+		},
+		{
+			.Path = "././",
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = 0,
+			.Error = -EEXIST,
+		},
+		{
+			.Path = "./../",
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = 0,
+			.Error = -EEXIST,
 		},
 	};
-#endif
 
 	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
-		(void)TestCreateDir__(Heap, (Args[Index].Mode &= (~Mask), Args[Index]));
+		(void)TestCreateDir__(Heap, Args[Index]);
 	}
 
-	long long int Error = 0;
-
-#if defined(_WIN32)
-	const char *ToRemove[] = { "Does", "Testing" };
-#else
-	const char *ToRemove[] = { "    ", "Does", "Testing" };
-#endif
+	const char *ToRemove[] = { "    ", "Does", "Testing", "AnotherTest/" };
+	int Error = 0;
 
 	for (size_t Index = 0; Index < sizeof(ToRemove) / sizeof(ToRemove[0]); Index += 1) {
 		Error = BifrostRemove(Heap, ToRemove[Index], BIFROST_PATH_REMOVEALL);
 
 		if (Error < 0) {
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-				"[-] TEST FAILED: '%s'\n"
-				"\t+=======================================================================================================+\n"
-				"\t| Failed to remove test directory.                                                                      |\n"
-				"\t+=======================================================================================================+\n"
-				"\tError code: '%lld', Description: '%s'\n", ToRemove[Index], -Error, strerror((int)-Error)
-			);
+			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "\nFailed to remove test directory '%s': %s\n", ToRemove[Index], strerror(-Error));
 			abort();
 		}
 	}

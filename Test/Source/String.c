@@ -31,7 +31,7 @@ static int TestSplitString__(struct BifrostHeap *Heap, struct BifrostToken *Toke
 	struct BifrostSlice Input = { .Ptr = Args.Ptr, .Len = strlen(Args.Ptr) };
 	struct BifrostSlice Slice = { 0 };
 
-	for (size_t Index = Token->Ind = 0; /* ( x _ x ) */; Index += 1) {
+	for (size_t Index = Token->Ind = 0; /* (* ~ *) */; Index += 1) {
 		Slice.Ptr = Args.OutL[Index], Slice.Len = (Slice.Ptr != NULL) ? strlen(Slice.Ptr) : 0;
 
 		if (Args.OutL[Index] != NULL) {
@@ -61,7 +61,7 @@ static int TestSplitString__(struct BifrostHeap *Heap, struct BifrostToken *Toke
 		break;
 	}
 
-	for (size_t Index = Token->Ind = 0; /* ( x _ x ) */; Index += 1) {
+	for (size_t Index = Token->Ind = 0; /* (* ~ *) */; Index += 1) {
 		Slice.Ptr = Args.OutR[Index], Slice.Len = (Slice.Ptr != NULL) ? strlen(Slice.Ptr) : 0;
 
 		if (Args.OutR[Index] != NULL) {
@@ -97,7 +97,7 @@ static int TestSplitString__(struct BifrostHeap *Heap, struct BifrostToken *Toke
 static void RunTest__(struct BifrostHeap *Heap) {
 	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
 		"+===============================================================================================================+\n"
-		"| Running BifrostSplit{ , Reversed }() tests.                                                                   |\n"
+		"| Running Bifrost{Rs,S}plit() tests.                                                                            |\n"
 		"+===============================================================================================================+\n"
 	);
 
