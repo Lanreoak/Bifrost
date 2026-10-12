@@ -656,7 +656,7 @@ int BifrostRemove(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 //+=============================================================================================================+
 //| - Argv:                                                                                                     |
 //|   The command line of the program to execute. Argv must be passed in as a non-NULL pointer to a NULL        |
-//|   terminated array of NUL terminated strings.                                                               |
+//|   terminated array of NUL terminated strings. Argv[0] must contain an absolute filepath.                    |
 //|                                                                                                             |
 //| - Envp:                                                                                                     |
 //|   The environment of the program to execute. If Envp is passed in as NULL, the environment of the           |
