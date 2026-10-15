@@ -45,7 +45,7 @@ static void TestMemAlloc__(struct BifrostHeap *Heap, struct DynArray *Array, str
 		.Cap = Array->Cap,
 	};
 
-	int Error = BifrostMemAlloc((void **)&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), Args.NewCap, Args.Flag);
+	int Error = BifrostMemAlloc(&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), Args.NewCap, Args.Flag);
 
 	if (Error != Args.Error) {
 		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,

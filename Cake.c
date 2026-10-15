@@ -522,7 +522,7 @@ static int CakeAppendStr__(struct CakeArray *Array, ... /* (char *) */) {
 	va_list Args; size_t New = Array->Len + 1; for (va_start(Args, Array); va_arg(Args, char *) != NULL; New += 1) {} va_end(Args);
 
 	if (New > Array->Cap) {
-		int Error = BifrostMemAlloc((void **)&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), (BIFROST_BUFSIZE > New * 2) ? BIFROST_BUFSIZE : New * 2, BIFROST_MEM_RALLOC);
+		int Error = BifrostMemAlloc(&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), (BIFROST_BUFSIZE > New * 2) ? BIFROST_BUFSIZE : New * 2, BIFROST_MEM_RALLOC);
 
 		if (Error < 0) {
 			return Error;
@@ -557,7 +557,7 @@ static int CakeAppendArr__(struct CakeArray *Array, ... /* (char *[]) */) {
 		for (Index = 0, New = Array->Len + 1; Ptr[Index] != NULL; New += 1, Index += 1);
 
 		if (New > Array->Cap) {
-			Error = BifrostMemAlloc((void **)&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), (BIFROST_BUFSIZE > New * 2) ? BIFROST_BUFSIZE : New * 2, BIFROST_MEM_RALLOC);
+			Error = BifrostMemAlloc(&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), (BIFROST_BUFSIZE > New * 2) ? BIFROST_BUFSIZE : New * 2, BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return Error;
@@ -1013,7 +1013,7 @@ ResumeFunction:
 		return CAKE_EXIT_FAILURE;
 	}
 
-	struct CakeArray Array = { 0 }; return Error = CakeCompile__(Stack, &Array, DirFd, Target, UserOpt), close(DirFd), free(Array.Ptr), Error;
+	struct CakeArray Array = { 0 }; return Error = CakeCompile__(Stack, &Array, DirFd, Target, UserOpt), close(DirFd), BifrostMemFree(Array.Ptr, Array.Cap, sizeof(Array.Ptr[0]), 0), Error;
 }
 
 int main(int Argc, char *Argv[]) {

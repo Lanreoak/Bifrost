@@ -84,7 +84,7 @@ enum {
 	BIFROST_MEM_ZEROED = (1U << 0),
 
 	//+=====================================================================================================+
-	//| (Re)allocate memory using realloc(3) instead of malloc(3).                                          |
+	//| (Re)allocate memory.                                                                                |
 	//+=====================================================================================================+
 	BIFROST_MEM_RALLOC = (1U << 1),
 };
@@ -337,7 +337,7 @@ int BifrostHeapWrite(struct BifrostHeap *Heap, int File, unsigned int Flag, cons
 //|   Fill the newly allocated memory range with zeroes.                                                        |
 //|                                                                                                             |
 //|   BIFROST_MEM_RALLOC                                                                                        |
-//|   (Re)allocate Ptr using realloc(3) instead of malloc(3).                                                   |
+//|   (Re)allocate memory for Ptr.                                                                              |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -348,7 +348,7 @@ int BifrostHeapWrite(struct BifrostHeap *Heap, int File, unsigned int Flag, cons
 //+=============================================================================================================+
 //| Refer to ../Source/Memory.c.                                                                                |
 //+=============================================================================================================+
-int BifrostMemAlloc(void **Ptr, size_t *Cap, size_t TypeSize, size_t NewCap, unsigned int Flag);
+int BifrostMemAlloc(void *Ptr, size_t *Cap, size_t TypeSize, size_t NewCap, unsigned int Flag);
 
 //+=============================================================================================================+
 //| Deallocates Ptr.                                                                                            |

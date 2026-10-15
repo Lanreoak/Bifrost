@@ -52,7 +52,7 @@ static int BifrostHeapFormat__(struct BifrostHeap *Heap, const char *Format, va_
 	size_t New = (size_t)Len + Heap->Len + 1;
 
 	if (New > Heap->Cap) {
-		int Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC);
+		int Error = BifrostMemAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC);
 
 		if (Error < 0) {
 			return Error;
@@ -223,14 +223,16 @@ int BifrostHeapWrite(struct BifrostHeap *Heap, int File, unsigned int Flag, cons
 //|   Fill the newly allocated memory range with zeroes.                                                        |
 //|                                                                                                             |
 //|   BIFROST_MEM_RALLOC                                                                                        |
-//|   (Re)allocate Ptr using realloc(3) instead of malloc(3).                                                   |
+//|   (Re)allocate memory for Ptr.                                                                              |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-int BifrostMemAlloc(void **Ptr, size_t *Cap, size_t TypeSize, size_t NewCap, unsigned int Flag) {
+int BifrostMemAlloc(void *Ptr__, size_t *Cap, size_t TypeSize, size_t NewCap, unsigned int Flag) {
+	void **Ptr = (void **)Ptr__;
+
 	if ((Flag & BIFROST_MEM_RALLOC) == BIFROST_MEM_RALLOC) {
 		if (Ptr == NULL || Cap == NULL || *Cap >= NewCap || NewCap == 0 || NewCap >= PTRDIFF_MAX || TypeSize == 0 || TypeSize >= PTRDIFF_MAX) {
 			return -EINVAL;

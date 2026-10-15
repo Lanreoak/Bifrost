@@ -322,7 +322,7 @@ int BifrostExecPath(struct BifrostHeap *Heap) {
 
 	for (long long int Error = 0; /* (* ~ *) */; /* ( * .*) */) {
 		if (Heap->Cap < Heap->Len + 1) {
-			Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > (Heap->Len * 2) + 1) ? BIFROST_BUFSIZE : (Heap->Len * 2) + 1, BIFROST_MEM_RALLOC);
+			Error = BifrostMemAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > (Heap->Len * 2) + 1) ? BIFROST_BUFSIZE : (Heap->Len * 2) + 1, BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return (int)Error;
@@ -372,7 +372,7 @@ int BifrostGetPath(struct BifrostHeap *Heap, int File) {
 
 	for (size_t OldLen = Heap->Len + 1; /* (* ~ *) */; /* ( * .*) */) {
 		if (Heap->Cap - OldLen < Heap->Len + 1) {
-			Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > (Heap->Len * 2) + 1) ? BIFROST_BUFSIZE : (Heap->Len * 2) + 1, BIFROST_MEM_RALLOC);
+			Error = BifrostMemAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > (Heap->Len * 2) + 1) ? BIFROST_BUFSIZE : (Heap->Len * 2) + 1, BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return (int)Error;
@@ -634,7 +634,7 @@ int BifrostRemove(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 	size_t New = BifrostAlignLen(BIFROST_BUFSIZE * 4, sizeof(struct dirent64), __alignof__(struct dirent64));
 
 	if (New + Heap->Len + 1 > Heap->Cap) {
-		Error = BifrostMemAlloc((void **)&Heap->Ptr, &Heap->Cap, 1, ((Heap->Len + 1 < BIFROST_BUFSIZE) ? BIFROST_BUFSIZE : Heap->Len + 1) + New, BIFROST_MEM_RALLOC);
+		Error = BifrostMemAlloc(&Heap->Ptr, &Heap->Cap, 1, ((Heap->Len + 1 < BIFROST_BUFSIZE) ? BIFROST_BUFSIZE : Heap->Len + 1) + New, BIFROST_MEM_RALLOC);
 
 		if (Error < 0) {
 			return BifrostCloseFile__(OldFd, NewFd, Error);
