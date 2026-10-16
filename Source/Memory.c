@@ -87,7 +87,7 @@ static inline void BifrostZeroMemory__(void *Ptr, size_t Len) {
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
 //| - Cap:                                                                                                      |
-//|   The amount of objects / elements required. Cap must be > 0 and < PTRDIFF_MAX.                             |
+//|   The amount of objects / elements required. Cap, (Cap * TypeSize) must be > 0 and < PTRDIFF_MAX.           |
 //|                                                                                                             |
 //| - TypeSize:                                                                                                 |
 //|   The size of the type of the required object, i.e., sizeof(T). TypeSize must be > 0 and < PTRDIFF_MAX.     |
@@ -122,7 +122,7 @@ size_t BifrostAlignLen(size_t Cap, size_t TypeSize, size_t Align) {
 //| function.                                                                                                   |
 //+=============================================================================================================+
 void *BifrostAlignPtr(void *Ptr, size_t Align) {
-	return (void *)((((unsigned long long int)Ptr + Align - 1) / Align) * Align);
+	return &((char *)Ptr)[(Align - ((unsigned long long int)Ptr % Align)) % Align];
 }
 
 //+=============================================================================================================+

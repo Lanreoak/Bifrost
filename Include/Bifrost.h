@@ -205,7 +205,7 @@ struct BifrostToken {
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
 //| - Cap:                                                                                                      |
-//|   The amount of objects / elements required. Cap must be > 0 and < PTRDIFF_MAX.                             |
+//|   The amount of objects / elements required. Cap, (Cap * TypeSize) must be > 0 and < PTRDIFF_MAX.           |
 //|                                                                                                             |
 //| - TypeSize:                                                                                                 |
 //|   The size of the type of the required object, i.e., sizeof(T). TypeSize must be > 0 and < PTRDIFF_MAX.     |
