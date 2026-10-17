@@ -84,7 +84,7 @@ enum {
 	BIFROST_MEM_ZEROED = (1U << 0),
 
 	//+=====================================================================================================+
-	//| (Re)allocate memory.                                                                                |
+	//| (Re)allocate memory using realloc(3) instead of malloc(3).                                          |
 	//+=====================================================================================================+
 	BIFROST_MEM_RALLOC = (1U << 1),
 };
@@ -337,7 +337,7 @@ int BifrostHeapWrite(struct BifrostHeap *Heap, int File, unsigned int Flag, cons
 //|   Fill the newly allocated memory range with zeroes.                                                        |
 //|                                                                                                             |
 //|   BIFROST_MEM_RALLOC                                                                                        |
-//|   (Re)allocate memory for Ptr.                                                                              |
+//|   (Re)allocate memory for Ptr using realloc(3) instead of malloc(3).                                        |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+

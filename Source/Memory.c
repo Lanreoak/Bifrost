@@ -223,7 +223,7 @@ int BifrostHeapWrite(struct BifrostHeap *Heap, int File, unsigned int Flag, cons
 //|   Fill the newly allocated memory range with zeroes.                                                        |
 //|                                                                                                             |
 //|   BIFROST_MEM_RALLOC                                                                                        |
-//|   (Re)allocate memory for Ptr.                                                                              |
+//|   (Re)allocate memory for Ptr using realloc(3) instead of malloc(3).                                        |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
