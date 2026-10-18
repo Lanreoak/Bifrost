@@ -63,6 +63,81 @@
 	"-DNDEBUG"
 
 //+=============================================================================================================+
+//| Limits.                                                                                                     |
+//+=============================================================================================================+
+#if 1
+	//+=====================================================================================================+
+	//| Targets[].                                                                                          |
+	//+=====================================================================================================+
+	#define CAKE_MAX_TARGET (sizeof(Targets) / sizeof(Targets[0]))
+
+	//+=====================================================================================================+
+	//| CakeInc[].                                                                                          |
+	//+=====================================================================================================+
+	#define CAKE_MAX_INC ((sizeof(CakeInc) / sizeof(CakeInc[0])) - 1)
+
+	//+=====================================================================================================+
+	//| CakeSrc[].                                                                                          |
+	//+=====================================================================================================+
+	#define CAKE_MAX_SRC ((sizeof(CakeSrc) / sizeof(CakeSrc[0])) - 1)
+
+	//+=====================================================================================================+
+	//| CakeExt[].                                                                                          |
+	//+=====================================================================================================+
+	#define CAKE_MAX_EXT ((sizeof(CakeExt) / sizeof(CakeExt[0])) - 1)
+
+	//+=====================================================================================================+
+	//| CakeBin[].                                                                                          |
+	//+=====================================================================================================+
+	#define CAKE_MAX_BIN ((sizeof(CakeBin) / sizeof(CakeBin[0])) - 1)
+
+	//+=====================================================================================================+
+	//| CakeTestInc[].                                                                                      |
+	//+=====================================================================================================+
+	#define CAKE_MAX_TESTINC ((sizeof(CakeTestInc) / sizeof(CakeTestInc[0])) - 1)
+
+	//+=====================================================================================================+
+	//| CakeTestSrc[].                                                                                      |
+	//+=====================================================================================================+
+	#define CAKE_MAX_TESTSRC ((sizeof(CakeTestSrc) / sizeof(CakeTestSrc[0])) - 1)
+
+	//+=====================================================================================================+
+	//| CakeTestExt[].                                                                                      |
+	//+=====================================================================================================+
+	#define CAKE_MAX_TESTEXT ((sizeof(CakeTestExt) / sizeof(CakeTestExt[0])) - 1)
+
+	//+=====================================================================================================+
+	//| CakeTestBin[].                                                                                      |
+	//+=====================================================================================================+
+	#define CAKE_MAX_TESTBIN ((sizeof(CakeTestBin) / sizeof(CakeTestBin[0])) - 1)
+
+	//+=====================================================================================================+
+	//| Spawn limit.                                                                                        |
+	//+=====================================================================================================+
+	#define CAKE_MAX_JOBS (1000)
+#endif
+
+//+=============================================================================================================+
+//| Exit codes.                                                                                                 |
+//+=============================================================================================================+
+#if 1
+	//+=====================================================================================================+
+	//| No errors were detected.                                                                            |
+	//+=====================================================================================================+
+	#define CAKE_EXIT_SUCCESS (0)
+
+	//+=====================================================================================================+
+	//| Generic error.                                                                                      |
+	//+=====================================================================================================+
+	#define CAKE_EXIT_FAILURE (1)
+
+	//+=====================================================================================================+
+	//| Syntax error in command line arguments.                                                             |
+	//+=====================================================================================================+
+	#define CAKE_EXIT_CLERROR (3)
+#endif
+
+//+=============================================================================================================+
 //| Usage information.                                                                                          |
 //+=============================================================================================================+
 static const char CakeHelp[] = {
@@ -105,26 +180,6 @@ static const char CakeInfo[] = {
 };
 
 //+=============================================================================================================+
-//| Exit codes.                                                                                                 |
-//+=============================================================================================================+
-enum {
-	//+=====================================================================================================+
-	//| No errors were detected.                                                                            |
-	//+=====================================================================================================+
-	CAKE_EXIT_SUCCESS = (0),
-
-	//+=====================================================================================================+
-	//| Generic error.                                                                                      |
-	//+=====================================================================================================+
-	CAKE_EXIT_FAILURE = (1),
-
-	//+=====================================================================================================+
-	//| Syntax error in command line arguments.                                                             |
-	//+=====================================================================================================+
-	CAKE_EXIT_CLERROR = (3),
-};
-
-//+=============================================================================================================+
 //| Dynamic array of strings.                                                                                   |
 //+=============================================================================================================+
 struct CakeArray {
@@ -159,11 +214,6 @@ struct CakeOpt {
 	struct { const char *Opt; const char *Arg; size_t Val; } Target;
 
 	//+=====================================================================================================+
-	//| '--force-rebuild' / '-f'.                                                                           |
-	//+=====================================================================================================+
-	unsigned short int Force;
-
-	//+=====================================================================================================+
 	//| '--help' / '-h'.                                                                                    |
 	//+=====================================================================================================+
 	unsigned short int Help;
@@ -176,12 +226,12 @@ struct CakeOpt {
 	//+=====================================================================================================+
 	//| '--build-test' / '-B'.                                                                              |
 	//+=====================================================================================================+
-	unsigned char Test;
+	unsigned short int Test;
 
 	//+=====================================================================================================+
 	//| '--verbose' / '-v'.                                                                                 |
 	//+=====================================================================================================+
-	unsigned char Verbose;
+	unsigned short int Verbose;
 };
 
 //+=============================================================================================================+
@@ -389,17 +439,17 @@ static struct CakeSource CakeTestBin[] = {
 //+=============================================================================================================+
 static struct CakeTarget Targets[] = {
 	{
-		.Flag = (char *[]) { "/usr/local/bin/aarch64-linux-android/aarch64-linux-android30-clang", "-O3", CAKE_CFLAGS, "-flto", "-static", NULL },
+		.Flag = (char *[]) { "/usr/local/bin/aarch64-linux-android/aarch64-linux-android30-clang", "-O3", CAKE_CFLAGS, "-static", NULL },
 		.Path = "Build/Android/aarch64",
 		.Name = "aarch64-android",
 	},
 	{
-		.Flag = (char *[]) { "/usr/bin/aarch64-linux-gnu-gcc", "-O3", CAKE_CFLAGS, "-flto", "-static", "-s", NULL },
+		.Flag = (char *[]) { "/usr/bin/aarch64-linux-gnu-gcc", "-O3", CAKE_CFLAGS, "-static", "-s", NULL },
 		.Path = "Build/Linux/aarch64",
 		.Name = "aarch64-linux",
 	},
 	{
-		.Flag = (char *[]) { "/usr/bin/gcc", "-O3", CAKE_CFLAGS, "-flto", "-static", "-s", NULL },
+		.Flag = (char *[]) { "/usr/bin/gcc", "-O3", CAKE_CFLAGS, "-static", "-s", NULL },
 		.Path = "Build/Linux/x86_64",
 		.Name = "x86_64-linux",
 	},
@@ -413,61 +463,6 @@ static struct CakeTarget Targets[] = {
 		.Path = "Build/Linux/x86_64-Asan",
 		.Name = "x86_64-linux-asan",
 	},
-};
-
-//+=============================================================================================================+
-//| Limits.                                                                                                     |
-//+=============================================================================================================+
-enum {
-	//+=====================================================================================================+
-	//| Targets[].                                                                                          |
-	//+=====================================================================================================+
-	CAKE_MAX_TARGET = (sizeof(Targets) / sizeof(Targets[0])),
-
-	//+=====================================================================================================+
-	//| CakeInc[].                                                                                          |
-	//+=====================================================================================================+
-	CAKE_MAX_INC = ((sizeof(CakeInc) / sizeof(CakeInc[0])) - 1),
-
-	//+=====================================================================================================+
-	//| CakeSrc[].                                                                                          |
-	//+=====================================================================================================+
-	CAKE_MAX_SRC = ((sizeof(CakeSrc) / sizeof(CakeSrc[0])) - 1),
-
-	//+=====================================================================================================+
-	//| CakeExt[].                                                                                          |
-	//+=====================================================================================================+
-	CAKE_MAX_EXT = ((sizeof(CakeExt) / sizeof(CakeExt[0])) - 1),
-
-	//+=====================================================================================================+
-	//| CakeBin[].                                                                                          |
-	//+=====================================================================================================+
-	CAKE_MAX_BIN = ((sizeof(CakeBin) / sizeof(CakeBin[0])) - 1),
-
-	//+=====================================================================================================+
-	//| CakeTestInc[].                                                                                      |
-	//+=====================================================================================================+
-	CAKE_MAX_TESTINC = ((sizeof(CakeTestInc) / sizeof(CakeTestInc[0])) - 1),
-
-	//+=====================================================================================================+
-	//| CakeTestSrc[].                                                                                      |
-	//+=====================================================================================================+
-	CAKE_MAX_TESTSRC = ((sizeof(CakeTestSrc) / sizeof(CakeTestSrc[0])) - 1),
-
-	//+=====================================================================================================+
-	//| CakeTestExt[].                                                                                      |
-	//+=====================================================================================================+
-	CAKE_MAX_TESTEXT = ((sizeof(CakeTestExt) / sizeof(CakeTestExt[0])) - 1),
-
-	//+=====================================================================================================+
-	//| CakeTestBin[].                                                                                      |
-	//+=====================================================================================================+
-	CAKE_MAX_TESTBIN = ((sizeof(CakeTestBin) / sizeof(CakeTestBin[0])) - 1),
-
-	//+=====================================================================================================+
-	//| Spawn limit.                                                                                        |
-	//+=====================================================================================================+
-	CAKE_MAX_JOBS = 1000,
 };
 
 //+=============================================================================================================+
@@ -685,7 +680,7 @@ static int CakeCompile__(struct BifrostHeap Stack[], struct CakeArray *Array, in
 		}
 	}
 
-	const char *Overview = "Overview.txt";
+	const char *Overview = "Overview.txt"; size_t ArrLen = Array->Len;
 
 	// Source files.
 	{
@@ -696,15 +691,10 @@ static int CakeCompile__(struct BifrostHeap Stack[], struct CakeArray *Array, in
 			return CAKE_EXIT_FAILURE;
 		}
 
-		size_t ArrLen = Array->Len; size_t JobIndex = 0; int Proc[CAKE_MAX_JOBS] = { 0 }; int SrcFd = 0;
+		size_t JobIndex = 0; int Proc[CAKE_MAX_JOBS] = { 0 }; struct CakeSource *TmpArray[] = { CakeSrc, CakeTestSrc };
 
-		struct stat DstStat = { 0 };
-		struct stat SrcStat = { 0 };
-
-		struct CakeSource *TmpArray[] = { CakeSrc, CakeTestSrc };
-
-		for (size_t Outer = 0, Max = (UserOpt.Test == 0) ? 1 : 2; Outer < Max; Outer += 1) {
-			for (size_t Inner = 0; TmpArray[Outer][Inner].Src != NULL; Inner += 1) {
+		for (size_t Outer = 0, Inner = 0, Max = (UserOpt.Test == 0) ? 1 : 2; Outer < Max; Outer += 1) {
+			for (Inner = 0; TmpArray[Outer][Inner].Src != NULL; Inner += 1) {
 				Error = BifrostHeapWrite((Stack[1].Len = 0, &Stack[1]), OutFd, 0, "%s%s%s ", Target.Path, BIFROST_PATHSEP, TmpArray[Outer][Inner].Bin);
 
 				if (Error < 0) {
@@ -712,76 +702,50 @@ static int CakeCompile__(struct BifrostHeap Stack[], struct CakeArray *Array, in
 					return close(OutFd), CAKE_EXIT_FAILURE;
 				}
 
-				Stack[1].Ptr[Stack[1].Len -= 1] = '\0';
+				Error = CakeAppendStr__((Array->Len = ArrLen, Array), TmpArray[Outer][Inner].Src, "-o", (Stack[1].Ptr[Stack[1].Len -= 1] = '\0', Stack[1].Ptr), "-c", (char *)NULL);
 
-				if (fstatat(DirFd, TmpArray[Outer][Inner].Bin, &DstStat, AT_SYMLINK_NOFOLLOW) < 0) {
-					if (errno == ENOENT) {
-						goto ResumeCompilation;
-					}
-
-					(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to stat target file '%s': %s.\n", CAKE, Stack[1].Ptr, strerror(errno));
+				if (Error < 0) {
+					(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to append compiler output flags: %s.\n", CAKE, strerror(-Error));
 					return close(OutFd), CAKE_EXIT_FAILURE;
 				}
 
-				SrcFd = BifrostOpen(&Stack[0], TmpArray[Outer][Inner].Src, O_RDONLY, 0, 0);
+				Error = Proc[JobIndex] = CakeProcInit__(&Stack[0], Array, &UserOpt);
 
-				if (SrcFd < 0) {
-					(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to open source file '%s': %s.\n", CAKE, TmpArray[Outer][Inner].Src, strerror(-SrcFd));
-					return close(OutFd), CAKE_EXIT_FAILURE;
+				if (Error < 0) {
+					(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to spawn child process: %s.\n", CAKE, strerror(-Error));
+					exit(CAKE_EXIT_FAILURE);
 				}
 
-				if (fstat(SrcFd, &SrcStat) < 0) {
-					(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to stat source file '%s': %s.\n", CAKE, TmpArray[Outer][Inner].Src, strerror(errno));
-					return close(SrcFd), close(OutFd), CAKE_EXIT_FAILURE;
-				}
-
-				(void)close(SrcFd);
-
-				if (SrcStat.st_mtime > DstStat.st_mtime) {
-				ResumeCompilation:
-					Error = CakeAppendStr__((Array->Len = ArrLen, Array), TmpArray[Outer][Inner].Src, "-o", Stack[1].Ptr, "-c", (char *)NULL);
-
-					if (Error < 0) {
-						(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to append compiler output flags: %s.\n", CAKE, strerror(-Error));
-						return close(OutFd), CAKE_EXIT_FAILURE;
-					}
-
-					if ((Proc[JobIndex] = CakeProcInit__(&Stack[0], Array, &UserOpt)) < 0) {
-						(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to spawn child process: %s.\n", CAKE, strerror(-Proc[JobIndex]));
-						exit(CAKE_EXIT_FAILURE);
-					}
-
-					if ((JobIndex += 1) == UserOpt.Job.Val) {
-						for (/*(*. * ) */; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1]));
-					}
+				if ((JobIndex += 1) == UserOpt.Job.Val) {
+					for (/* (*. * ) */; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1]));
 				}
 			}
 		}
 
-		(void)close(OutFd), Array->Ptr[Array->Len = ArrLen] = NULL; for (/*(*. * ) */; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1]));
+		for ((void)close(OutFd), Array->Ptr[Array->Len = ArrLen] = NULL; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1]));
 	}
 
 	// Binary files.
 	{
-		Error = BifrostHeapAppend((Stack[1].Len = 0, &Stack[1]), "@%s%s%s", Target.Path, BIFROST_PATHSEP, Overview);
+		Error = BifrostHeapAppend((Stack[2].Len = 0, &Stack[2]), "@%s%s%s", Target.Path, BIFROST_PATHSEP, Overview);
 
 		if (Error < 0) {
 			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to construct overview compiler flag: %s.\n", CAKE, strerror(-Error));
 			return CAKE_EXIT_FAILURE;
 		}
 
-		size_t ArrLen = Array->Len; size_t JobIndex = 0; int Proc[CAKE_MAX_JOBS] = { 0 }; struct CakeSource *TmpArray[] = { CakeBin, CakeTestBin };
+		size_t JobIndex = 0; int Proc[CAKE_MAX_JOBS] = { 0 }; struct CakeSource *TmpArray[] = { CakeBin, CakeTestBin };
 
-		for (size_t Outer = 0, Max = (UserOpt.Test == 0) ? 1 : 2; Outer < Max; Outer += 1) {
-			for (size_t Inner = 0; TmpArray[Outer][Inner].Src != NULL; Inner += 1) {
-				Error = BifrostHeapAppend((Stack[2].Len = 0, &Stack[2]), "%s%s%s", Target.Path, BIFROST_PATHSEP, TmpArray[Outer][Inner].Bin);
+		for (size_t Outer = 0, Inner = 0, Max = (UserOpt.Test == 0) ? 1 : 2; Outer < Max; Outer += 1) {
+			for (Inner = 0; TmpArray[Outer][Inner].Src != NULL; Inner += 1) {
+				Error = BifrostHeapAppend((Stack[1].Len = 0, &Stack[1]), "%s%s%s", Target.Path, BIFROST_PATHSEP, TmpArray[Outer][Inner].Bin);
 
 				if (Error < 0) {
 					(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to construct output path for '%s': %s.\n", CAKE, TmpArray[Outer][Inner].Src, strerror(-Error));
 					return CAKE_EXIT_FAILURE;
 				}
 
-				Error = CakeAppendStr__((Array->Len = ArrLen, Array), TmpArray[Outer][Inner].Src, "-o", Stack[2].Ptr, "-Wl,--start-group", Stack[1].Ptr, (char *)NULL);
+				Error = CakeAppendStr__((Array->Len = ArrLen, Array), TmpArray[Outer][Inner].Src, "-o", Stack[1].Ptr, "-Wl,--start-group", Stack[2].Ptr, (char *)NULL);
 
 				if (Error == 0) {
 					Error = CakeAppendArr__(Array, CakeExt, (UserOpt.Test == 1) ? CakeTestExt : (char *[]) { NULL }, (char *[]) { "-Wl,--end-group", NULL }, (char **)NULL);
@@ -792,18 +756,20 @@ static int CakeCompile__(struct BifrostHeap Stack[], struct CakeArray *Array, in
 					return CAKE_EXIT_FAILURE;
 				}
 
-				if ((Proc[JobIndex] = CakeProcInit__(&Stack[0], Array, &UserOpt)) < 0) {
-					(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to spawn child process: %s.\n", CAKE, strerror(-Proc[JobIndex]));
+				Error = Proc[JobIndex] = CakeProcInit__(&Stack[0], Array, &UserOpt);
+
+				if (Error < 0) {
+					(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to spawn child process: %s.\n", CAKE, strerror(-Error));
 					exit(CAKE_EXIT_FAILURE);
 				}
 
 				if ((JobIndex += 1) == UserOpt.Job.Val) {
-					for (/*(*. * ) */; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1]));
+					for (/* (*. * ) */; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1]));
 				}
 			}
 		}
 
-		Array->Ptr[Array->Len = ArrLen] = NULL; for (/*(*. * ) */; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1]));
+		for (Array->Ptr[Array->Len = ArrLen] = NULL; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1]));
 	}
 
 	return CAKE_EXIT_SUCCESS;
@@ -819,6 +785,11 @@ static int CakeCompile__(struct BifrostHeap Stack[], struct CakeArray *Array, in
 //|   which the following are conserved: Stack[..] must be non-NULL, Stack[..].Cap must be 0 or < PTRDIFF_MAX   |
 //|   and Stack[..].Ptr must be freed by the caller.                                                            |
 //|                                                                                                             |
+//| - Array:                                                                                                    |
+//|   The memory to use in the function. Array must be passed in as a non-NULL pointer, Array->Cap must be 0    |
+//|   or < PTRDIFF_MAX and Array->Len must be 0 or < Array->Cap. Additionally, Array->Ptr is (re)allocated      |
+//|   by this function and must be freed by the caller.                                                         |
+//|                                                                                                             |
 //| - Argv:                                                                                                     |
 //|   The array containing the command line arguments to parse. Argv must be passed in as a non-NULL pointer    |
 //|   to a NULL terminated array of modifiable, NUL terminated strings.                                         |
@@ -830,18 +801,12 @@ static int CakeCompile__(struct BifrostHeap Stack[], struct CakeArray *Array, in
 //+=============================================================================================================+
 //| This function will return one of the CAKE_EXIT_* constants.                                                 |
 //+=============================================================================================================+
-static int CakeMain__(struct BifrostHeap Stack[], int Argc, char *Argv[]) {
+static int CakeMain__(struct BifrostHeap Stack[], struct CakeArray *Array, int Argc, char *Argv[]) {
 	struct ApolloOpt OptList[] = {
 		{
 			.LngOpt = "--build-test",
 			.ShtOpt = "-B",
 			.Ident  = 'B',
-			.HasArg = APOLLO_ARG_NOOPTARG,
-		},
-		{
-			.LngOpt = "--force-rebuild",
-			.ShtOpt = "-f",
-			.Ident  = 'f',
 			.HasArg = APOLLO_ARG_NOOPTARG,
 		},
 		{
@@ -876,10 +841,7 @@ static int CakeMain__(struct BifrostHeap Stack[], int Argc, char *Argv[]) {
 		},
 	};
 
-	struct ApolloOptRes OptRes = { 0 };
-	int Error = 0;
-
-	struct CakeOpt UserOpt = { 0 };
+	struct ApolloOptRes OptRes = { 0 }; struct CakeOpt UserOpt = { 0 }; int Error = 0;
 
 	for (uintmax_t Parsed = 0; /* (* ~ *) */; /* ( * .*) */) {
 		switch (ApolloParseOpt(&OptRes, Argv, Argc, OptList, sizeof(OptList) / sizeof(OptList[0]), 0)) {
@@ -913,10 +875,6 @@ static int CakeMain__(struct BifrostHeap Stack[], int Argc, char *Argv[]) {
 		switch (OptRes.Ident) {
 			case 'B':
 				UserOpt.Test = 1;
-				break;
-
-			case 'f':
-				UserOpt.Force = 1;
 				break;
 
 			case 'h':
@@ -988,15 +946,11 @@ ResumeFunction:
 		return CAKE_EXIT_FAILURE;
 	}
 
-	struct CakeTarget Target = Targets[UserOpt.Target.Val];
+	struct CakeTarget Target = Targets[UserOpt.Target.Val]; Error = BifrostRemove(&Stack[0], Target.Path, BIFROST_PATH_REMOVEALL);
 
-	if (UserOpt.Force == 1) {
-		Error = BifrostRemove(&Stack[0], Target.Path, BIFROST_PATH_REMOVEALL);
-
-		if (Error < 0 && Error != -ENOENT) {
-			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to remove build directory '%s': %s.\n", CAKE, Target.Path, strerror(-Error));
-			return CAKE_EXIT_FAILURE;
-		}
+	if (Error < 0 && Error != -ENOENT) {
+		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to remove build directory '%s': %s.\n", CAKE, Target.Path, strerror(-Error));
+		return CAKE_EXIT_FAILURE;
 	}
 
 	Error = BifrostCreateDir(&Stack[0], Target.Path, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, BIFROST_PATH_CREATEALL);
@@ -1013,7 +967,7 @@ ResumeFunction:
 		return CAKE_EXIT_FAILURE;
 	}
 
-	struct CakeArray Array = { 0 }; return Error = CakeCompile__(Stack, &Array, DirFd, Target, UserOpt), close(DirFd), BifrostMemFree(Array.Ptr, Array.Cap, sizeof(Array.Ptr[0]), 0), Error;
+	return Error = CakeCompile__(Stack, Array, DirFd, Target, UserOpt), close(DirFd), Error;
 }
 
 int main(int Argc, char *Argv[]) {
@@ -1035,11 +989,11 @@ int main(int Argc, char *Argv[]) {
 		},
 	};
 
-	Argc = CakeMain__(Stack, Argc, Argv);
+	struct CakeArray Array = { 0 }; Argc = CakeMain__(Stack, &Array, Argc, Argv);
 
 	for (size_t Index = 0; Index < sizeof(Stack) / sizeof(Stack[0]); Index += 1) {
 		BifrostMemFree(Stack[Index].Ptr, Stack[Index].Cap, 1, BIFROST_MEM_ZEROED);
 	}
 
-	return Argc;
+	return BifrostMemFree(Array.Ptr, Array.Cap, sizeof(Array.Ptr[0]), 0), Argc;
 }
