@@ -43,7 +43,7 @@
 //| Program information.                                                                                        |
 //+=============================================================================================================+
 #define CAKE "Cake"
-#define CAKE_VERSION "2026.10.03"
+#define CAKE_VERSION "v2026.10.03"
 
 //+=============================================================================================================+
 //| Generic compiler flags.                                                                                     |
@@ -141,19 +141,18 @@
 //| Usage information.                                                                                          |
 //+=============================================================================================================+
 static const char CakeHelp[] = {
-	CAKE " - Simple build tool.\n\n"
-	"Usage:\n"
+	CAKE " - " CAKE_VERSION "\n\n"
+	"Description:\n"
 	"    " CAKE " OPTION...\n\n"
+	"    " CAKE " is a simple build tool for C projects.\n\n"
 	"Options:\n"
 	"    -B, --build-test\n"
 	"          Build the test binaries for the specified TARGET.\n\n"
-	"    -f, --force-rebuild\n"
-	"          Force recompilation of all registered files.\n\n"
 	"    -h, --help\n"
 	"          Display this help message and exit.\n\n"
 	"    -j, --jobs [<JOBS>]\n"
-	"          The maximum amount of JOBS to execute simultaneously. If the JOBS argument is\n"
-	"          not specified, this program will spawn as many child processes at it needs.\n\n"
+	"          The maximum amount of child processes to execute simultaneously. If the JOBS argument\n"
+	"          is not specified, this program will spawn as many child processes at it needs.\n\n"
 	"    -t, --target <TARGET>\n"
 	"          Specify the build target. Where TARGET is either of;\n"
 	"          aarch64-android -- Build static release binaries for aarch64 Android.\n"
@@ -162,9 +161,13 @@ static const char CakeHelp[] = {
 	"    -V, --version\n"
 	"          Display the version and license information of this program and exit.\n\n"
 	"    -v, --verbose\n"
-	"          Show what action is being performed. Note that error messages will always be\n"
-	"          printed to the standard error stream, even when this option is not specified.\n\n"
-	"Send your bug reports to /dev/null.\n"
+	"          Show what action is being performed. Note that error messages will always be printed\n"
+	"          to the standard error stream, even when this option is not specified.\n\n"
+	"Metadata:\n"
+	"    Written by Kolade Ayomide.\n\n"
+	"    " CAKE " is licensed under GPL-3.0-or-later. Copyright (C) 2026 Kolade Ayomide.\n\n"
+	"Reporting bugs:\n"
+	"    Send your bug reports to /dev/null.\n"
 };
 
 //+=============================================================================================================+
