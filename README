@@ -2,8 +2,11 @@
 | BIFROST |
 +=========+
 
-Bifrost is a collection of functions, macros and types used across several projects. This library is the "bridge"
-connecting them together.
+Bifrost is a fully featured, POSIX compliant, C99 compatible library that is a collection of functions, macros
+and types. This library is the "bridge" connecting them together.
+
+Bifrost provides various functions for processing strings, performing filesystem operations or spawning child
+processes.
 
 Refer to Include/Bifrost.h for a quick overview of how to use this library. You can also check out the Trondheim
 repository, for an example of a portable, real world program built using this library.
