@@ -301,7 +301,7 @@ static int BifrostDuplicatePipes__(struct BifrostPipe__ *InpPipe, struct Bifrost
 //| will return a negative number that corresponds to the detected error, i.e., -errno.                         |
 //+=============================================================================================================+
 int BifrostProcInit(char *Argv[], char *Envp[], const char *Cwd, struct BifrostStdio *Stdinp, struct BifrostStdio *Stderr, struct BifrostStdio *Stdout) {
-	if (Argv == NULL || Argv[0] == NULL || Argv[0][0] == '\0' || (Cwd != NULL && Cwd[0] == '\0') || BifrostValidate__(Stdinp, Stderr, Stdout) < 0) {
+	if (Argv == NULL || Argv[0] == NULL || Argv[0][0] != '/' || (Cwd != NULL && Cwd[0] == '\0') || BifrostValidate__(Stdinp, Stderr, Stdout) < 0) {
 		return -EINVAL;
 	}
 

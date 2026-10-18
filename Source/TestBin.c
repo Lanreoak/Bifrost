@@ -64,7 +64,7 @@ static void BifrostArgvString__(struct BifrostHeap *Heap, char *Argv[]) {
 //|                                                                                                             |
 //| - Argv:                                                                                                     |
 //|   The command line of the program to execute. Argv must be passed in as a non-NULL pointer to a NULL        |
-//|   terminated array of NUL terminated strings.                                                               |
+//|   terminated array of NUL terminated strings. Argv[0] must contain an absolute filepath.                    |
 //|                                                                                                             |
 //| - Envp:                                                                                                     |
 //|   The environment of the program to execute. If Envp is passed in as NULL, the environment of the parent    |
@@ -102,7 +102,7 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const 
 		abort();
 	}
 
-	if (Argv == NULL || Argv[0] == NULL || Argv[0][0] == '\0') {
+	if (Argv == NULL || Argv[0] == NULL || Argv[0][0] != '/') {
 		(void)fprintf(stderr, "Invalid Argv array provided to BifrostTestBin()\n");
 		abort();
 	}
