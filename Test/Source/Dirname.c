@@ -98,17 +98,17 @@ static void RunTest__(struct BifrostHeap *Heap) {
 	struct TestArg Args[] = {
 		{
 			.Filepath = "/home/user/Untitled",
-			.Dirname  = "/home/user/",
+			.Dirname  = "/home/user",
 			.Basename = "Untitled",
 		},
 		{
 			.Filepath = "/home/user/Untitled/",
-			.Dirname  = "/home/user/",
+			.Dirname  = "/home/user",
 			.Basename = "Untitled/",
 		},
 		{
 			.Filepath = "/home/user/Untitled////",
-			.Dirname  = "/home/user/",
+			.Dirname  = "/home/user",
 			.Basename = "Untitled/",
 		},
 		{
@@ -118,7 +118,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Filepath = "bin////////////////////////////////////////////////////////////////////////////////",
-			.Dirname  = "./",
+			.Dirname  = ".",
 			.Basename = "bin/",
 		},
 		{
@@ -138,42 +138,82 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Filepath = ".",
-			.Dirname  = "./",
+			.Dirname  = ".",
 			.Basename = ".",
 		},
 		{
 			.Filepath = "..",
-			.Dirname  = "./",
+			.Dirname  = ".",
 			.Basename = "..",
 		},
 		{
+			.Filepath = "../..",
+			.Dirname  = "..",
+			.Basename = "..",
+		},
+		{
+			.Filepath = "../../..",
+			.Dirname  = "../..",
+			.Basename = "..",
+		},
+		{
+			.Filepath = "../",
+			.Dirname  = ".",
+			.Basename = "../",
+		},
+		{
+			.Filepath = "../../",
+			.Dirname  = "..",
+			.Basename = "../",
+		},
+		{
+			.Filepath = "../../../",
+			.Dirname  = "../..",
+			.Basename = "../",
+		},
+		{
 			.Filepath = "./",
-			.Dirname  = "./",
+			.Dirname  = ".",
 			.Basename = "./",
 		},
 		{
 			.Filepath = "././",
-			.Dirname  = "./",
+			.Dirname  = ".",
 			.Basename = "./",
 		},
 		{
 			.Filepath = "./././",
-			.Dirname  = "././",
+			.Dirname  = "./.",
 			.Basename = "./",
 		},
 		{
-			.Filepath = "././././",
-			.Dirname  = "./././",
-			.Basename = "./",
+			.Filepath = ".",
+			.Dirname  = ".",
+			.Basename = ".",
+		},
+		{
+			.Filepath = "./.",
+			.Dirname  = ".",
+			.Basename = ".",
+		},
+		{
+			.Filepath = "././.",
+			.Dirname  = "./.",
+			.Basename = ".",
+		},
+		{
+			.Filepath = "./..",
+			.Dirname  = ".",
+			.Basename = "..",
 		},
 		{
 			.Filepath = "./../",
-			.Dirname  = "./",
+			.Dirname  = ".",
 			.Basename = "../",
 		},
 		{
 			.Filepath = "Test",
-			.Dirname  = "./",
+			.Dirname  = ".",
 			.Basename = "Test",
 		},
 		{
@@ -183,22 +223,22 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Filepath = "Documents/Dir//file.txt",
-			.Dirname  = "Documents/Dir//",
+			.Dirname  = "Documents/Dir",
 			.Basename = "file.txt",
 		},
 		{
 			.Filepath = "Documents/file.txt",
-			.Dirname  = "Documents/",
+			.Dirname  = "Documents",
 			.Basename = "file.txt",
 		},
 		{
 			.Filepath = "/home//user///Documents//file.txt",
-			.Dirname  = "/home//user///Documents//",
+			.Dirname  = "/home//user///Documents",
 			.Basename = "file.txt",
 		},
 		{
 			.Filepath = "//server/share/file",
-			.Dirname  = "//server/share/",
+			.Dirname  = "//server/share",
 			.Basename = "file",
 		},
 		{
@@ -208,37 +248,37 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Filepath = ".bashrc",
-			.Dirname  = "./",
+			.Dirname  = ".",
 			.Basename = ".bashrc",
 		},
 		{
 			.Filepath = "/home/user/.config/",
-			.Dirname  = "/home/user/",
+			.Dirname  = "/home/user",
 			.Basename = ".config/",
 		},
 		{
 			.Filepath = "/home/user/..",
-			.Dirname  = "/home/user/",
+			.Dirname  = "/home/user",
 			.Basename = "..",
 		},
 		{
 			.Filepath = "/home/user/Documents/.",
-			.Dirname  = "/home/user/Documents/",
+			.Dirname  = "/home/user/Documents",
 			.Basename = ".",
 		},
 		{
 			.Filepath = "/home/user/Saved Files/file 1.txt",
-			.Dirname  = "/home/user/Saved Files/",
+			.Dirname  = "/home/user/Saved Files",
 			.Basename = "file 1.txt",
 		},
 		{
 			.Filepath = "Testing/Test1/Test2/../..",
-			.Dirname  = "Testing/Test1/Test2/../",
+			.Dirname  = "Testing/Test1/Test2/..",
 			.Basename = "..",
 		},
 		{
 			.Filepath = "Does/Not//////////Exist////At////All",
-			.Dirname  = "Does/Not//////////Exist////At////",
+			.Dirname  = "Does/Not//////////Exist////At",
 			.Basename = "All",
 		},
 	};

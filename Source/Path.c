@@ -297,13 +297,14 @@ int BifrostDirname(struct BifrostHeap *Heap, const char *Path) {
 		return -EFAULT;
 	}
 
-	struct BifrostSlice Slice = { 0 };
+	struct BifrostSlice Slice = { .Ptr = (Prefix == 0) ? "." : BIFROST_PATHSEP, .Len = 1 };
 
-	if (Prefix == 0 && Token.Ind >= Len) {
-		Slice.Ptr = "." BIFROST_PATHSEP, Slice.Len = strlen(Slice.Ptr);
-	}
-	else {
+	if (Token.Ind < Len) {
 		Slice.Ptr = (char *)Path, Slice.Len = Len - (Token.Ind - 1);
+
+		while (Slice.Len > Prefix && Slice.Ptr[Slice.Len - 1] == BIFROST_PATHSEP[0]) {
+			Slice.Len -= 1;
+		}
 	}
 
 	return BifrostHeapAppend((Heap->Len = 0, Heap), "%.*s", (int)Slice.Len, Slice.Ptr);
