@@ -52,7 +52,7 @@ static int BifrostHeapFormat__(struct BifrostHeap *Heap, const char *Format, va_
 	size_t New = (size_t)Len + Heap->Len + 1;
 
 	if (New > Heap->Cap) {
-		int Error = BifrostMemAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC);
+		int Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC);
 
 		if (Error < 0) {
 			return Error;
@@ -230,7 +230,7 @@ int BifrostHeapWrite(struct BifrostHeap *Heap, int File, unsigned int Flag, cons
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-int BifrostMemAlloc(void *Ptr__, size_t *Cap, size_t TypeSize, size_t NewCap, unsigned int Flag) {
+int BifrostAlloc(void *Ptr__, size_t *Cap, size_t TypeSize, size_t NewCap, unsigned int Flag) {
 	void **Ptr = (void **)Ptr__;
 
 	if ((Flag & BIFROST_MEM_RALLOC) == BIFROST_MEM_RALLOC) {
@@ -286,7 +286,7 @@ int BifrostMemAlloc(void *Ptr__, size_t *Cap, size_t TypeSize, size_t NewCap, un
 //+=============================================================================================================+
 //| - Ptr:                                                                                                      |
 //|   The memory to deallocate. Ptr must be passed in as a NULL pointer or a pointer to memory allocated        |
-//|   using BifrostMemAlloc() or a function in the malloc(3) family.                                            |
+//|   using BifrostAlloc() or a function in the malloc(3) family.                                               |
 //|                                                                                                             |
 //| - Cap:                                                                                                      |
 //|   The amount of memory currently allocated to Ptr.                                                          |
@@ -302,7 +302,7 @@ int BifrostMemAlloc(void *Ptr__, size_t *Cap, size_t TypeSize, size_t NewCap, un
 //+=============================================================================================================+
 //| This function has no return value. Invalid function parameters are not handled by this function.            |
 //+=============================================================================================================+
-void BifrostMemFree(void *Ptr, size_t Cap, size_t TypeSize, unsigned int Flag) {
+void BifrostFree(void *Ptr, size_t Cap, size_t TypeSize, unsigned int Flag) {
 	if (Ptr != NULL) {
 		if ((Flag & BIFROST_MEM_ZEROED) == BIFROST_MEM_ZEROED) {
 			BifrostZeroMemory__(Ptr, Cap * TypeSize);

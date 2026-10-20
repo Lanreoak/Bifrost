@@ -56,5 +56,5 @@ int main(void) {
 		}
 	}
 
-	return BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
+	return BifrostFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
 }

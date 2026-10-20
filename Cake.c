@@ -524,7 +524,7 @@ static int CakeAppendStr__(struct CakeArray *Array, ... /* (char *) */) {
 	va_list Args; size_t New = Array->Len + 1; for (va_start(Args, Array); va_arg(Args, char *) != NULL; New += 1) {} va_end(Args);
 
 	if (New > Array->Cap) {
-		int Error = BifrostMemAlloc(&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), (BIFROST_BUFSIZE > New * 2) ? BIFROST_BUFSIZE : New * 2, BIFROST_MEM_RALLOC);
+		int Error = BifrostAlloc(&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), (BIFROST_BUFSIZE > New * 2) ? BIFROST_BUFSIZE : New * 2, BIFROST_MEM_RALLOC);
 
 		if (Error < 0) {
 			return Error;
@@ -559,7 +559,7 @@ static int CakeAppendArr__(struct CakeArray *Array, ... /* (char *[]) */) {
 		for (Index = 0, New = Array->Len + 1; Ptr[Index] != NULL; New += 1, Index += 1);
 
 		if (New > Array->Cap) {
-			Error = BifrostMemAlloc(&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), (BIFROST_BUFSIZE > New * 2) ? BIFROST_BUFSIZE : New * 2, BIFROST_MEM_RALLOC);
+			Error = BifrostAlloc(&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), (BIFROST_BUFSIZE > New * 2) ? BIFROST_BUFSIZE : New * 2, BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return Error;
@@ -999,8 +999,8 @@ int main(int Argc, char *Argv[]) {
 	struct CakeArray Array = { 0 }; Argc = CakeMain__(Stack, &Array, Argc, Argv);
 
 	for (size_t Index = 0; Index < sizeof(Stack) / sizeof(Stack[0]); Index += 1) {
-		BifrostMemFree(Stack[Index].Ptr, Stack[Index].Cap, 1, BIFROST_MEM_ZEROED);
+		BifrostFree(Stack[Index].Ptr, Stack[Index].Cap, 1, BIFROST_MEM_ZEROED);
 	}
 
-	return BifrostMemFree(Array.Ptr, Array.Cap, sizeof(Array.Ptr[0]), 0), Argc;
+	return BifrostFree(Array.Ptr, Array.Cap, sizeof(Array.Ptr[0]), 0), Argc;
 }

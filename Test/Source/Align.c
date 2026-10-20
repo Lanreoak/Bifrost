@@ -27,7 +27,7 @@ struct TestArg {
 
 static void TestAlign__(struct BifrostHeap Stack[], struct TestArg Arg) {
 	if (Stack[1].Cap < Arg.Bound) {
-		int Error = BifrostMemAlloc(&Stack[1].Ptr, &Stack[1].Cap, 1, Arg.Bound, BIFROST_MEM_RALLOC);
+		int Error = BifrostAlloc(&Stack[1].Ptr, &Stack[1].Cap, 1, Arg.Bound, BIFROST_MEM_RALLOC);
 
 		if (Error < 0) {
 			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "Failed to allocate memory: %s\n", strerror(-Error));
@@ -107,7 +107,7 @@ int main(void) {
 	RunTest__(Stack);
 
 	for (size_t Index = 0; Index < sizeof(Stack) / sizeof(Stack[0]); Index += 1) {
-		BifrostMemFree(Stack[Index].Ptr, Stack[Index].Cap, 1, BIFROST_MEM_ZEROED);
+		BifrostFree(Stack[Index].Ptr, Stack[Index].Cap, 1, BIFROST_MEM_ZEROED);
 	}
 
 	return 0;

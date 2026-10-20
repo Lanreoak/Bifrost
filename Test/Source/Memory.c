@@ -34,9 +34,9 @@ struct DynArray {
 	size_t Cap;
 };
 
-static void TestMemAlloc__(struct BifrostHeap *Heap, struct DynArray *Array, struct TestArgs Args) {
+static void TestAlloc__(struct BifrostHeap *Heap, struct DynArray *Array, struct TestArgs Args) {
 	if (Args.Free == 1) {
-		BifrostMemFree(Array->Ptr, Array->Cap, sizeof(Array->Ptr[0]), 0);
+		BifrostFree(Array->Ptr, Array->Cap, sizeof(Array->Ptr[0]), 0);
 		Array->Cap = 0; Array->Ptr = NULL;
 	}
 
@@ -45,7 +45,7 @@ static void TestMemAlloc__(struct BifrostHeap *Heap, struct DynArray *Array, str
 		.Cap = Array->Cap,
 	};
 
-	int Error = BifrostMemAlloc(&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), Args.NewCap, Args.Flag);
+	int Error = BifrostAlloc(&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), Args.NewCap, Args.Flag);
 
 	if (Error != Args.Error) {
 		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
@@ -103,7 +103,7 @@ static void TestMemAlloc__(struct BifrostHeap *Heap, struct DynArray *Array, str
 static void RunTest__(struct BifrostHeap *Heap) {
 	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
 		"+===============================================================================================================+\n"
-		"| Running BifrostMemAlloc() tests.                                                                              |\n"
+		"| Running BifrostAlloc() tests.                                                                                 |\n"
 		"+===============================================================================================================+\n"
 	);
 
@@ -191,13 +191,13 @@ static void RunTest__(struct BifrostHeap *Heap) {
 	struct DynArray Array = { 0 };
 
 	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
-		TestMemAlloc__(Heap, &Array, Args[Index]);
+		TestAlloc__(Heap, &Array, Args[Index]);
 	}
 
-	BifrostMemFree(Array.Ptr, Array.Cap, sizeof(Array.Ptr[0]), BIFROST_MEM_ZEROED);
+	BifrostFree(Array.Ptr, Array.Cap, sizeof(Array.Ptr[0]), BIFROST_MEM_ZEROED);
 }
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-	return RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
+	return RunTest__(&Heap), BifrostFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
 }

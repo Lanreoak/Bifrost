@@ -299,11 +299,11 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		(void)TestDirname__(Heap, &Reap, Args[Index]);
 	}
 
-	BifrostMemFree(Reap.Ptr, Reap.Cap, 1, BIFROST_MEM_ZEROED);
+	BifrostFree(Reap.Ptr, Reap.Cap, 1, BIFROST_MEM_ZEROED);
 }
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
-	return RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
+	return RunTest__(&Heap), BifrostFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
 }
 

@@ -343,7 +343,7 @@ int BifrostHeapWrite(struct BifrostHeap *Heap, int File, unsigned int Flag, cons
 //+=============================================================================================================+
 //| Refer to ../Source/Memory.c.                                                                                |
 //+=============================================================================================================+
-int BifrostMemAlloc(void *Ptr, size_t *Cap, size_t TypeSize, size_t NewCap, unsigned int Flag);
+int BifrostAlloc(void *Ptr, size_t *Cap, size_t TypeSize, size_t NewCap, unsigned int Flag);
 
 //+=============================================================================================================+
 //| Deallocates Ptr.                                                                                            |
@@ -352,7 +352,7 @@ int BifrostMemAlloc(void *Ptr, size_t *Cap, size_t TypeSize, size_t NewCap, unsi
 //+=============================================================================================================+
 //| - Ptr:                                                                                                      |
 //|   The memory to deallocate. Ptr must be passed in as a NULL pointer or a pointer to memory allocated        |
-//|   using BifrostMemAlloc() or a function in the malloc(3) family.                                            |
+//|   using BifrostAlloc() or a function in the malloc(3) family.                                               |
 //|                                                                                                             |
 //| - Cap:                                                                                                      |
 //|   The amount of memory currently allocated to Ptr.                                                          |
@@ -372,7 +372,7 @@ int BifrostMemAlloc(void *Ptr, size_t *Cap, size_t TypeSize, size_t NewCap, unsi
 //+=============================================================================================================+
 //| Refer to ../Source/Memory.c.                                                                                |
 //+=============================================================================================================+
-void BifrostMemFree(void *Ptr, size_t Cap, size_t TypeSize, unsigned int Flag);
+void BifrostFree(void *Ptr, size_t Cap, size_t TypeSize, unsigned int Flag);
 
 //+=============================================================================================================+
 //| Parses and converts the provides string into an (un)signed integer within the specified range.              |

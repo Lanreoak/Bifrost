@@ -325,7 +325,7 @@ int BifrostExecPath(struct BifrostHeap *Heap) {
 
 	for (long long int Error = 0; /* (* ~ *) */; /* ( * .*) */) {
 		if (Heap->Cap < (size_t)Error + 1) {
-			Error = (Error * 2) + 1, Error = BifrostMemAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Error) ? BIFROST_BUFSIZE : (size_t)Error, BIFROST_MEM_RALLOC);
+			Error = (Error * 2) + 1, Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Error) ? BIFROST_BUFSIZE : (size_t)Error, BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return (int)Error;
@@ -372,7 +372,7 @@ int BifrostFlatten(struct BifrostHeap *Heap, const char *Path, size_t *Prefix__)
 	size_t Len = strlen(Path);
 
 	if (Heap->Cap < Len + 1) {
-		int Error = BifrostMemAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Len + 1) ? BIFROST_BUFSIZE : Len + 1, BIFROST_MEM_RALLOC);
+		int Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Len + 1) ? BIFROST_BUFSIZE : Len + 1, BIFROST_MEM_RALLOC);
 
 		if (Error < 0) {
 			return Error;
@@ -434,7 +434,7 @@ int BifrostGetPath(struct BifrostHeap *Heap, int File) {
 
 	for (size_t OldLen = Heap->Len + 1; /* (* ~ *) */; /* ( * .*) */) {
 		if (Heap->Cap - OldLen < (size_t)Error + 1) {
-			Error = (Error * 2) + 1, Error = BifrostMemAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Error) ? BIFROST_BUFSIZE : (size_t)Error, BIFROST_MEM_RALLOC);
+			Error = (Error * 2) + 1, Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Error) ? BIFROST_BUFSIZE : (size_t)Error, BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return (int)Error;
@@ -640,7 +640,7 @@ int BifrostRemove(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 	int Error = 0; size_t New = (strlen(Path) * 2) + 1 + BifrostAlignLen(BIFROST_BUFSIZE * 4, sizeof(struct dirent64), __alignof__(struct dirent64));
 
 	if (New > Heap->Cap) {
-		Error = BifrostMemAlloc(&Heap->Ptr, &Heap->Cap, 1, New, BIFROST_MEM_RALLOC);
+		Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, New, BIFROST_MEM_RALLOC);
 
 		if (Error < 0) {
 			return Error;
