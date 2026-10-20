@@ -337,8 +337,8 @@ int BifrostExecPath(struct BifrostHeap *Heap) {
 	}
 
 	for (long long int Error = 0; /* (* ~ *) */; /* ( * .*) */) {
-		if (Heap->Cap < Heap->Len + 1) {
-			Error = BifrostMemAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > (Heap->Len * 2) + 1) ? BIFROST_BUFSIZE : (Heap->Len * 2) + 1, BIFROST_MEM_RALLOC);
+		if (Heap->Cap < (size_t)Error + 1) {
+			Error = (Error * 2) + 1, Error = BifrostMemAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Error) ? BIFROST_BUFSIZE : (size_t)Error, BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return (int)Error;
@@ -347,12 +347,8 @@ int BifrostExecPath(struct BifrostHeap *Heap) {
 
 		Error = readlink("/proc/self/exe", Heap->Ptr, Heap->Cap);
 
-		if (Error < 0) {
-			return -errno;
-		}
-
-		if ((Heap->Len = (size_t)Error) != Heap->Cap) {
-			return (Heap->Ptr[Heap->Len] = '\0');
+		if (Error != (long long int)Heap->Cap) {
+			return (Error < 0) ? -errno : (Heap->Ptr[Heap->Len = (size_t)Error] = '\0');
 		}
 	}
 }
@@ -387,8 +383,8 @@ int BifrostGetPath(struct BifrostHeap *Heap, int File) {
 	}
 
 	for (size_t OldLen = Heap->Len + 1; /* (* ~ *) */; /* ( * .*) */) {
-		if (Heap->Cap - OldLen < Heap->Len + 1) {
-			Error = BifrostMemAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > (Heap->Len * 2) + 1) ? BIFROST_BUFSIZE : (Heap->Len * 2) + 1, BIFROST_MEM_RALLOC);
+		if (Heap->Cap - OldLen < (size_t)Error + 1) {
+			Error = (Error * 2) + 1, Error = BifrostMemAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Error) ? BIFROST_BUFSIZE : (size_t)Error, BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return (int)Error;
@@ -397,12 +393,8 @@ int BifrostGetPath(struct BifrostHeap *Heap, int File) {
 
 		Error = readlink(Heap->Ptr, &Heap->Ptr[OldLen], Heap->Cap - OldLen);
 
-		if (Error < 0) {
-			return -errno;
-		}
-
-		if ((Heap->Len = (size_t)Error) != Heap->Cap - OldLen) {
-			return (memmove(Heap->Ptr, &Heap->Ptr[OldLen], Heap->Len), Heap->Ptr[Heap->Len] = '\0');
+		if (Error != (long long int)(Heap->Cap - OldLen)) {
+			return (Error < 0) ? -errno : (memmove(Heap->Ptr, &Heap->Ptr[OldLen], Heap->Len = (size_t)Error), Heap->Ptr[Heap->Len] = '\0');
 		}
 	}
 }
