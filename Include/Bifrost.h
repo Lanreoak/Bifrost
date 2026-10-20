@@ -475,7 +475,7 @@ int BifrostBasename(struct BifrostHeap *Heap, const char *Path);
 int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mode, unsigned int Flag);
 
 //+=============================================================================================================+
-//| Returns the dirname of the provided filepath without accessing the filesystem.                              |
+//| Flattens and returns the dirname of the provided filepath without accessing the filesystem.                 |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
