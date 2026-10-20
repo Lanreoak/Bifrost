@@ -26,6 +26,10 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#if !defined (S_ISVTX)
+	#define S_ISVTX (01000)
+#endif
+
 struct TestArg {
 	const char *Path;
 	unsigned int Mode;
@@ -56,7 +60,7 @@ static int TestCreateDir__(struct BifrostHeap *Heap, struct TestArg Arg) {
 		goto ExitFunction;
 	}
 
-	int DirFd = BifrostOpen(Heap, Arg.Path, O_DIRECTORY | O_RDONLY | O_NONBLOCK, 0, Arg.Flag);
+	int DirFd = BifrostOpen(Heap, Arg.Path, O_DIRECTORY | O_RDONLY | O_NONBLOCK, 0);
 
 	if (DirFd < 0) {
 		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
@@ -216,7 +220,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Error = -EACCES,
 		},
 		{
-			.Path = "Does/Not/Exist",
+			.Path = "Does/Not/Exist/",
 			.Mode = S_IRWXU,
 			.Flag = BIFROST_PATH_CREATEALL,
 			.Error = 0,
@@ -240,12 +244,6 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Error = 0,
 		},
 		{
-			.Path = "Testing",
-			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Flag = BIFROST_PATH_SKIPBNAME,
-			.Error = -EEXIST,
-		},
-		{
 			.Path = "Testing/Test1/Test2/../..",
 			.Mode = S_IRWXU | S_IXGRP | S_IXOTH,
 			.Flag = BIFROST_PATH_CREATEALL,
@@ -266,19 +264,13 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		{
 			.Path = "Testing/Test1/Test2",
 			.Mode = S_IRWXU | S_IXGRP | S_IXOTH,
-			.Flag = BIFROST_PATH_SKIPBNAME,
-			.Error = -EEXIST,
-		},
-		{
-			.Path = "Testing/Test1/Test2",
-			.Mode = S_IRWXU | S_IXGRP | S_IXOTH,
 			.Flag = 0,
 			.Error = -EEXIST,
 		},
 		{
-			.Path = "Testing/Test1/Test2/Test3/Test4",
+			.Path = "Testing/Test1/Test2/Test3",
 			.Mode = S_IRWXU | S_IXGRP | S_IXOTH,
-			.Flag = BIFROST_PATH_SKIPBNAME,
+			.Flag = 0,
 			.Error = 0,
 		},
 		{
@@ -289,7 +281,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Path = "AnotherTest///////////",
-			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH | 001000,
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH | S_ISVTX,
 			.Flag = 0,
 			.Error = 0,
 		},
@@ -306,21 +298,9 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Error = -EEXIST,
 		},
 		{
-			.Path = ".",
-			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Flag = BIFROST_PATH_SKIPBNAME,
-			.Error = -EEXIST,
-		},
-		{
 			.Path = "./",
 			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Flag = BIFROST_PATH_SKIPBNAME,
-			.Error = -EEXIST,
-		},
-		{
-			.Path = "././",
-			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
-			.Flag = BIFROST_PATH_SKIPBNAME,
+			.Flag = 0,
 			.Error = -EEXIST,
 		},
 		{

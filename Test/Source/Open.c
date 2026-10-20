@@ -30,12 +30,12 @@ struct TestArg {
 	const char *OutPath;
 	int OpenFlag;
 	int OpenMode;
-	unsigned int Flag;
 	int Error;
+	int Padding__;
 };
 
 static int TestOpen__(struct BifrostHeap Stack[], struct TestArg Arg) {
-	int DirFd = BifrostOpen(&Stack[0], Arg.InpPath, Arg.OpenFlag, Arg.OpenMode, Arg.Flag);
+	int DirFd = BifrostOpen(&Stack[0], Arg.InpPath, Arg.OpenFlag, Arg.OpenMode);
 
 	if (DirFd < 0) {
 		if (DirFd == Arg.Error) {
@@ -110,7 +110,6 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 			.OutPath = NULL,
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = 0,
 			.Error = -EINVAL,
 		},
 		{
@@ -118,7 +117,6 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 			.OutPath = NULL,
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = 0,
 			.Error = -EINVAL,
 		},
 		{
@@ -126,7 +124,6 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 			.OutPath = NULL,
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = 0,
 			.Error = -ENOENT,
 		},
 		{
@@ -134,15 +131,6 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 			.OutPath = "/usr/bin",
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = 0,
-			.Error = 0,
-		},
-		{
-			.InpPath = "/bin",
-			.OutPath = "/",
-			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
-			.OpenMode = 0,
-			.Flag = BIFROST_PATH_SKIPBNAME,
 			.Error = 0,
 		},
 		{
@@ -150,7 +138,6 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 			.OutPath = "/usr/bin",
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = 0,
 			.Error = 0,
 		},
 		{
@@ -158,7 +145,6 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 			.OutPath = "/usr/bin",
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = 0,
 			.Error = 0,
 		},
 		{
@@ -166,7 +152,6 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 			.OutPath = "/usr/bin/bash",
 			.OpenFlag = O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = 0,
 			.Error = 0,
 		},
 		{
@@ -174,31 +159,20 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 			.OutPath = NULL,
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = 0,
 			.Error = -ENOTDIR,
 		},
 		{
-			.InpPath = "//bin/bash",
-			.OutPath = "/usr/bin",
-			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
+			.InpPath = "//bin/bash/",
+			.OutPath = NULL,
+			.OpenFlag = O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = BIFROST_PATH_SKIPBNAME,
-			.Error = 0,
+			.Error = -ENOTDIR,
 		},
 		{
 			.InpPath = ".",
 			.OutPath = "/home/lanre/Programming/Bifrost",
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = 0,
-			.Error = 0,
-		},
-		{
-			.InpPath = ".",
-			.OutPath = "/home/lanre/Programming/Bifrost",
-			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
-			.OpenMode = 0,
-			.Flag = BIFROST_PATH_SKIPBNAME,
 			.Error = 0,
 		},
 		{
@@ -206,7 +180,6 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 			.OutPath = "/home/lanre/Programming/Bifrost",
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = BIFROST_PATH_SKIPBNAME,
 			.Error = 0,
 		},
 		{
@@ -214,15 +187,6 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 			.OutPath = "/",
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = 0,
-			.Error = 0,
-		},
-		{
-			.InpPath = "///////////",
-			.OutPath = "/",
-			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
-			.OpenMode = 0,
-			.Flag = BIFROST_PATH_SKIPBNAME,
 			.Error = 0,
 		},
 		{
@@ -230,15 +194,6 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 			.OutPath = "/home/lanre/Programming/Bifrost",
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = BIFROST_PATH_SKIPBNAME,
-			.Error = 0,
-		},
-		{
-			.InpPath = "././",
-			.OutPath = "/home/lanre/Programming/Bifrost",
-			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
-			.OpenMode = 0,
-			.Flag = 0,
 			.Error = 0,
 		},
 		{
@@ -246,7 +201,6 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 			.OutPath = "/home/lanre/Programming/Bifrost",
 			.OpenFlag = O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = 0,
 			.Error = -EISDIR,
 		},
 		{
@@ -254,15 +208,13 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 			.OutPath = "/home/lanre/Programming",
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = 0,
 			.Error = 0,
 		},
 		{
 			.InpPath = "./..",
-			.OutPath = "/home/lanre/Programming/Bifrost",
+			.OutPath = "/home/lanre/Programming",
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = BIFROST_PATH_SKIPBNAME,
 			.Error = 0,
 		},
 		{
@@ -270,15 +222,6 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 			.OutPath = "/home/lanre/Programming/Bifrost/Test",
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = 0,
-			.Error = 0,
-		},
-		{
-			.InpPath = "Test",
-			.OutPath = "/home/lanre/Programming/Bifrost",
-			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
-			.OpenMode = 0,
-			.Flag = BIFROST_PATH_SKIPBNAME,
 			.Error = 0,
 		},
 		{
@@ -286,7 +229,6 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 			.OutPath = Stack[2].Ptr,
 			.OpenFlag = O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Flag = 0,
 			.Error = 0,
 		},
 	};

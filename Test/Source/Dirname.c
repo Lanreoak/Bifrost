@@ -40,7 +40,7 @@ static int TestDirname__(struct BifrostHeap *Heap, struct BifrostHeap *Reap, str
 
 	size_t Len = strlen(Arg.Dirname);
 
-	if (Len != Heap->Len || memcmp(Arg.Dirname, Heap->Ptr, Heap->Len + 1) != 0) {
+	if (Len != Heap->Len || strcmp(Arg.Dirname, Heap->Ptr) != 0) {
 		(void)BifrostHeapWrite(Reap, STDERR_FILENO, 0,
 			"[-] TEST FAILED: Failed to resolve '%s' dirname\n"
 			"\t+=======================================================================================================+\n"
@@ -70,7 +70,7 @@ static int TestDirname__(struct BifrostHeap *Heap, struct BifrostHeap *Reap, str
 
 	Len = strlen(Arg.Basename);
 
-	if (Len != Heap->Len || memcmp(Arg.Basename, Heap->Ptr, Heap->Len + 1) != 0) {
+	if (Len != Heap->Len || strcmp(Arg.Basename, Heap->Ptr) != 0) {
 		(void)BifrostHeapWrite(Reap, STDERR_FILENO, 0,
 			"[-] TEST FAILED: Failed to resolve '%s' basename\n"
 			"\t+=======================================================================================================+\n"

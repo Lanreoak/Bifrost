@@ -29,22 +29,35 @@ struct TestArg {
 	int Error;
 };
 
-static int TestRemove__(struct BifrostHeap *Heap, struct TestArg Arg) {
+static int TestRemove__(struct BifrostHeap Stack[], struct TestArg Arg) {
 	int Error = 0;
 
 	if (Arg.IsFile == 1) {
-		Error = BifrostCreateDir(Heap, Arg.Path, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, BIFROST_PATH_CREATEALL | BIFROST_PATH_SKIPBNAME);
+		Error = BifrostDirname(&Stack[1], Arg.Path);
+
+		if (Error < 0) {
+			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
+				"[-] TEST FAILED: Failed to resolve '%s'\n"
+				"\t+=======================================================================================================+\n"
+				"\t| Result.                                                                                               |\n"
+				"\t+=======================================================================================================+\n"
+				"\tErrNum: '%03d', Description: '%s'\n", Arg.Path, -Error, strerror(-Error)
+			);
+			return -1;
+		}
+
+		Error = BifrostCreateDir(&Stack[0], Stack[1].Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, BIFROST_PATH_CREATEALL);
 
 		if (Error == 0 || Error == -EEXIST) {
 			Error = ((Error = open(Arg.Path, O_WRONLY | O_CREAT)) < 0) ? -errno : (close(Error), 0);
 		}
 	}
 	else {
-		Error = BifrostCreateDir(Heap, Arg.Path, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, BIFROST_PATH_CREATEALL);
+		Error = BifrostCreateDir(&Stack[0], Arg.Path, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, BIFROST_PATH_CREATEALL);
 	}
 
 	if (Error < 0 && Error != -EEXIST) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
 			"[-] TEST FAILED: Failed to create '%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Result.                                                                                               |\n"
@@ -54,10 +67,10 @@ static int TestRemove__(struct BifrostHeap *Heap, struct TestArg Arg) {
 		return -1;
 	}
 
-	Error = BifrostRemove(Heap, Arg.Path, Arg.Flag);
+	Error = BifrostRemove(&Stack[0], Arg.Path, Arg.Flag);
 
 	if (Error != Arg.Error) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
 			"[-] TEST FAILED: Failed to remove '%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Expected Result.                                                                                      |\n"
@@ -71,11 +84,11 @@ static int TestRemove__(struct BifrostHeap *Heap, struct TestArg Arg) {
 		return -1;
 	}
 
-	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Arg.Path), 0;
+	return BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Arg.Path), 0;
 }
 
-static void RunTest__(struct BifrostHeap *Heap) {
-	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+static void RunTest__(struct BifrostHeap Stack[]) {
+	(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
 		"+===============================================================================================================+\n"
 		"| Running BifrostRemove() tests.                                                                                |\n"
 		"+===============================================================================================================+\n"
@@ -133,11 +146,29 @@ static void RunTest__(struct BifrostHeap *Heap) {
 	};
 
 	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
-		(void)TestRemove__(Heap, Args[Index]);
+		(void)TestRemove__(Stack, Args[Index]);
 	}
 }
 
 int main(void) {
-	struct BifrostHeap Heap = { 0 };
-	return RunTest__(&Heap), BifrostMemFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
+	struct BifrostHeap Stack[] = {
+		{
+			.Ptr = NULL,
+			.Len = 0,
+			.Cap = 0,
+		},
+		{
+			.Ptr = NULL,
+			.Len = 0,
+			.Cap = 0,
+		},
+	};
+
+	RunTest__(Stack);
+
+	for (size_t Index = 0; Index < sizeof(Stack) / sizeof(Stack[0]); Index += 1) {
+		BifrostMemFree(Stack[Index].Ptr, Stack[Index].Cap, 1, BIFROST_MEM_ZEROED);
+	}
+
+	return 0;
 }

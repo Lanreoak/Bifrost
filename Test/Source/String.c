@@ -103,6 +103,18 @@ static void RunTest__(struct BifrostHeap *Heap) {
 
 	struct TestArgs Args[] = {
 		{
+			.Ptr = "",
+			.OutL = (char *[]) { "", NULL },
+			.OutR = (char *[]) { "", NULL },
+			.Delim = "/",
+		},
+		{
+			.Ptr = "/",
+			.OutL = (char *[]) { "", "", NULL },
+			.OutR = (char *[]) { "", "", NULL },
+			.Delim = "/",
+		},
+		{
 			.Ptr = "/home/user/Testing/",
 			.OutL = (char *[]) { "", "home", "user", "Testing", "", NULL },
 			.OutR = (char *[]) { "", "Testing", "user", "home", "", NULL },

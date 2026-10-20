@@ -102,11 +102,6 @@
 	//| Delete the specified directory and all its contents.                                                |
 	//+=====================================================================================================+
 	#define BIFROST_PATH_REMOVEALL (1U << 1)
-
-	//+=====================================================================================================+
-	//| Only apply the specified operation on the dirname components of the specified filepath.             |
-	//+=====================================================================================================+
-	#define BIFROST_PATH_SKIPBNAME (1U << 2)
 #endif
 
 //+=============================================================================================================+
@@ -452,16 +447,12 @@ int BifrostBasename(struct BifrostHeap *Heap, const char *Path);
 //|   NUL terminated string.                                                                                    |
 //|                                                                                                             |
 //| - Mode:                                                                                                     |
-//|   The file permission bits to set when creating the directory. The specified bits are either applied to     |
-//|   the last dirname component or to the basename depending on the specified Flag, and the bits are only      |
-//|   applied, if the directory was created by this function.                                                   |
+//|   The file permission bits to set when creating the directory. Mode is only applied to the last dirname     |
+//|   component of Path.                                                                                        |
 //|                                                                                                             |
 //| - Flag:                                                                                                     |
 //|   BIFROST_PATH_CREATEALL                                                                                    |
 //|   Create all the missing dirname components of the specified filepath.                                      |
-//|                                                                                                             |
-//|   BIFROST_PATH_SKIPBNAME                                                                                    |
-//|   Stop the directory creation at the last dirname component of the specified filepath.                      |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -585,20 +576,15 @@ int BifrostGetPath(struct BifrostHeap *Heap, int File);
 //|   caller.                                                                                                   |
 //|                                                                                                             |
 //| - Path:                                                                                                     |
-//|   The filepath of the directory to open. Path must be passed in as a non-NULL pointer to a non-empty,       |
-//|   NUL terminated string.                                                                                    |
+//|   The filepath of the file / directory to open. Path must be passed in as a non-NULL pointer to a non-      |
+//|   empty, NUL terminated string.                                                                             |
 //|                                                                                                             |
 //| - OpenFlag:                                                                                                 |
-//|   The flags to pass to the underlying openat(2) system call. The specified OpenFlags are either applied     |
-//|   to the last dirname component or to the basename, depending on the specified Flag.                        |
+//|   The flags to pass to openat(2). OpenFlag is only applied to the last dirname component of Path.           |
 //|                                                                                                             |
 //| - OpenMode:                                                                                                 |
-//|   The file permission bits to pass to the underlying openat(2) system call. The specified bits are either   |
-//|   applied to the last dirname component or to the basename depending on the specified Flag.                 |
-//|                                                                                                             |
-//| - Flag:                                                                                                     |
-//|   BIFROST_PATH_SKIPBNAME                                                                                    |
-//|   Stop the directory traversal at the last dirname component of the specified filepath.                     |
+//|   The file permission bits to pass to openat(2). OpenMode is only applied to the last dirname component     |
+//|   of Path.                                                                                                  |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -609,7 +595,7 @@ int BifrostGetPath(struct BifrostHeap *Heap, int File);
 //+=============================================================================================================+
 //| Refer to ../Source/Path.c.                                                                                  |
 //+=============================================================================================================+
-int BifrostOpen(struct BifrostHeap *Heap, const char *Path, int OpenFlag, int OpenMode, unsigned int Flag);
+int BifrostOpen(struct BifrostHeap *Heap, const char *Path, int OpenFlag, int OpenMode);
 
 //+=============================================================================================================+
 //| Opens and returns the file descriptor of the specified file / directory relative to DirFd.                  |
@@ -626,20 +612,15 @@ int BifrostOpen(struct BifrostHeap *Heap, const char *Path, int OpenFlag, int Op
 //|   a valid file descriptor opened with the relevant open(2) flags.                                           |
 //|                                                                                                             |
 //| - Path:                                                                                                     |
-//|   The filepath of the file to open. Path must be passed in as a non-NULL pointer to a non-empty, NUL        |
-//|   terminated string containing a relative filepath.                                                         |
+//|   The filepath of the file / directory to open. Path must be passed in as a non-NULL pointer to a non-      |
+//|   empty, NUL terminated string containing a relative filepath.                                              |
 //|                                                                                                             |
 //| - OpenFlag:                                                                                                 |
-//|   The flags to pass to the underlying openat(2) system call. The specified OpenFlags are either applied     |
-//|   to the last dirname component or to the basename, depending on the specified Flag.                        |
+//|   The flags to pass to openat(2). OpenFlag is only applied to the last dirname component of Path.           |
 //|                                                                                                             |
 //| - OpenMode:                                                                                                 |
-//|   The file permission bits to pass to the underlying openat(2) system call. The specified bits are either   |
-//|   applied to the last dirname component or to the basename depending on the specified Flag.                 |
-//|                                                                                                             |
-//| - Flag:                                                                                                     |
-//|   BIFROST_PATH_SKIPBNAME                                                                                    |
-//|   Stop the directory traversal at the last dirname component of the specified filepath.                     |
+//|   The file permission bits to pass to openat(2). OpenMode is only applied to the last dirname component     |
+//|   of Path.                                                                                                  |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -650,7 +631,7 @@ int BifrostOpen(struct BifrostHeap *Heap, const char *Path, int OpenFlag, int Op
 //+=============================================================================================================+
 //| Refer to ../Source/Path.c.                                                                                  |
 //+=============================================================================================================+
-int BifrostOpenat(struct BifrostHeap *Heap, int DirFd, const char *Path, int OpenFlag, int OpenMode, unsigned int Flag);
+int BifrostOpenat(struct BifrostHeap *Heap, int DirFd, const char *Path, int OpenFlag, int OpenMode);
 
 //+=============================================================================================================+
 //| Deletes the specified file / directory.                                                                     |
