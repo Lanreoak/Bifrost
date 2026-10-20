@@ -174,17 +174,17 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		{
 			.Filepath = "./",
 			.Dirname  = ".",
-			.Basename = "./",
+			.Basename = ".",
 		},
 		{
 			.Filepath = "././",
 			.Dirname  = ".",
-			.Basename = "./",
+			.Basename = ".",
 		},
 		{
 			.Filepath = "./././",
 			.Dirname  = ".",
-			.Basename = "./",
+			.Basename = ".",
 		},
 		{
 			.Filepath = ".",
@@ -262,14 +262,19 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Basename = "..",
 		},
 		{
+			.Filepath = "/home/user/../",
+			.Dirname  = "/home/user",
+			.Basename = "../",
+		},
+		{
 			.Filepath = "/home/user/Documents/.",
 			.Dirname  = "/home/user",
-			.Basename = ".",
+			.Basename = "Documents/",
 		},
 		{
 			.Filepath = "/home/user/Documents/./.",
 			.Dirname  = "/home/user",
-			.Basename = ".",
+			.Basename = "Documents/",
 		},
 		{
 			.Filepath = "/home/user/Saved Files/file 1.txt",

@@ -121,7 +121,7 @@ static int BifrostRemoveChildren__(void *DirPtr, size_t DirLen, int *DirFd) {
 }
 
 //+=============================================================================================================+
-//| Returns the basename of the provided filepath without accessing the filesystem.                             |
+//| Flattens and returns the basename of the provided filepath without accessing the filesystem.                |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
@@ -140,30 +140,26 @@ static int BifrostRemoveChildren__(void *DirPtr, size_t DirLen, int *DirFd) {
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 int BifrostBasename(struct BifrostHeap *Heap, const char *Path) {
-	if (Heap == NULL || (Heap->Cap != 0 && Heap->Ptr == NULL) || Heap->Cap >= PTRDIFF_MAX || Path == NULL || Path[0] == '\0') {
-		return -EINVAL;
+	size_t Prefix = 0; int Error = BifrostFlatten(Heap, Path, &Prefix);
+
+	if (Error < 0) {
+		return Error;
 	}
 
-	size_t Len = strlen(Path); size_t Prefix = (Path[0] != BIFROST_PATHSEP[0]) ? 0 : ((Path[0] == Path[1] && Path[0] != Path[2]) ? 2 : 1);
-
-	while (Len > Prefix && Path[Len - 1] == BIFROST_PATHSEP[0]) {
-		Len -= 1;
+	if (Heap->Len > Prefix && Heap->Ptr[Heap->Len - 1] == BIFROST_PATHSEP[0]) {
+		Heap->Len -= 1;
 	}
 
-	struct BifrostToken Token = { 0 };
+	for (struct BifrostToken Token = { 0 }; BifrostRsplit(&Token, &Heap->Ptr[Prefix], Heap->Len - Prefix, BIFROST_PATHSEP) == 0; /* ( * .*) */) {
+		if (Token.Len == 0) {
+			return Heap->Ptr[Heap->Len] = '\0';
+		}
 
-	if (BifrostRsplit(&Token, (char *)&Path[Prefix], Len - Prefix, BIFROST_PATHSEP) == -1) {
-		// Unreachable.
-		return -EFAULT;
+		return memmove(Heap->Ptr, Token.Ptr, Heap->Len = (Heap->Ptr[Heap->Len] == BIFROST_PATHSEP[0]) ? Token.Len + 1 : Token.Len), Heap->Ptr[Heap->Len] = '\0';
 	}
 
-	struct BifrostSlice Slice = { .Ptr = (char *)Path, .Len = Len };
-
-	if (Token.Len > 0) {
-		Slice.Ptr = Token.Ptr, Slice.Len = Token.Len + ((Path[Len] == BIFROST_PATHSEP[0]) ? 1 : 0);
-	}
-
-	return BifrostHeapAppend((Heap->Len = 0, Heap), "%.*s", (int)Slice.Len, Slice.Ptr);
+	// Unreachable.
+	return -EFAULT;
 }
 
 //+=============================================================================================================+

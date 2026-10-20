@@ -413,7 +413,7 @@ void BifrostMemFree(void *Ptr, size_t Cap, size_t TypeSize, unsigned int Flag);
 int BifrostParseInt(const char *Inp, void *Out, intmax_t Min, uintmax_t Max, int Base);
 
 //+=============================================================================================================+
-//| Returns the basename of the provided filepath without accessing the filesystem.                             |
+//| Flattens and returns the basename of the provided filepath without accessing the filesystem.                |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
