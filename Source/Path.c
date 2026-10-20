@@ -354,6 +354,69 @@ int BifrostExecPath(struct BifrostHeap *Heap) {
 }
 
 //+=============================================================================================================+
+//| Normalizes a filepath, removing current directory components (.) and multiple path seperators, while        |
+//| being aware of filepath prefixes and their conventions. Note that this function does not perform any        |
+//| resolution or removal of parent directory components (..).                                                  |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| * Heap:                                                                                                     |
+//|   The memory to store the filepath into. Heap must be passed in as a non-NULL pointer and Heap->Cap must    |
+//|   be 0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by     |
+//|   the caller. Heap is NUL terminated on success.                                                            |
+//|                                                                                                             |
+//| * Path:                                                                                                     |
+//|   The filepath to process. Path must be passed in as a non-NULL pointer to a non-empty, NUL terminated      |
+//|   string.                                                                                                   |
+//|                                                                                                             |
+//| * Prefix:                                                                                                   |
+//|   The variable to store the length of the filepath prefix into. Prefix can be passed in as NULL.            |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+int BifrostFlatten(struct BifrostHeap *Heap, const char *Path, size_t *Prefix__) {
+	if (Heap == NULL || (Heap->Cap != 0 && Heap->Ptr == NULL) || Heap->Cap >= PTRDIFF_MAX || Path == NULL || Path[0] == '\0') {
+		return -EINVAL;
+	}
+
+	size_t Len = strlen(Path);
+
+	if (Heap->Cap < Len + 1) {
+		int Error = BifrostMemAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Len + 1) ? BIFROST_BUFSIZE : Len + 1, BIFROST_MEM_RALLOC);
+
+		if (Error < 0) {
+			return Error;
+		}
+	}
+
+	Heap->Len = 0; size_t Prefix = (Path[0] != BIFROST_PATHSEP[0]) ? 0 : ((Path[0] == Path[1] && Path[0] != Path[2]) ? 2 : 1);
+
+	if (Prefix != 0) {
+		(void)memcpy(Heap->Ptr, Path, Heap->Len = Prefix);
+
+		if (Prefix == Len) {
+			goto ExitFunction;
+		}
+	}
+
+	for (struct BifrostToken Token = { 0 }; BifrostSplit(&Token, (char *)&Path[Prefix], Len - Prefix, BIFROST_PATHSEP) == 0; /* ( * .*) */) {
+		if (Token.Len != 0 && (Token.Len != 1 || Token.Ptr[0] != '.')) {
+			memcpy(&Heap->Ptr[Heap->Len], Token.Ptr, Token.Len += ((Token.Ind > Len - Prefix) ? 0 : 1)), Heap->Len += Token.Len;
+		}
+	}
+
+ExitFunction:
+	if (Prefix__ != NULL) {
+		*Prefix__ = Prefix;
+	}
+
+	return (Heap->Ptr[(Heap->Len == 0) ? (Heap->Ptr[0] = '.', Heap->Len += 1) : Heap->Len] = '\0');
+}
+
+//+=============================================================================================================+
 //| Returns the filepath that corresponds to the specified file descriptor.                                     |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
