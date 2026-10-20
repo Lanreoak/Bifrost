@@ -157,7 +157,13 @@ int BifrostBasename(struct BifrostHeap *Heap, const char *Path) {
 		return -EFAULT;
 	}
 
-	return (Token.Len == 0) ? BifrostHeapAppend((Heap->Len = 0, Heap), "%.*s", (int)Len, Path) : BifrostHeapAppend((Heap->Len = 0, Heap), "%.*s", (int)(Token.Len + 1), Token.Ptr);
+	struct BifrostSlice Slice = { .Ptr = (char *)Path, .Len = Len };
+
+	if (Token.Len > 0) {
+		Slice.Ptr = Token.Ptr, Slice.Len = Token.Len + ((Path[Len] == BIFROST_PATHSEP[0]) ? 1 : 0);
+	}
+
+	return BifrostHeapAppend((Heap->Len = 0, Heap), "%.*s", (int)Slice.Len, Slice.Ptr);
 }
 
 //+=============================================================================================================+
