@@ -341,9 +341,9 @@ int BifrostExecPath(struct BifrostHeap *Heap) {
 }
 
 //+=============================================================================================================+
-//| Normalizes a filepath, removing current directory components (.) and multiple path seperators, while        |
-//| being aware of filepath prefixes and their conventions. Note that this function does not perform any        |
-//| resolution or removal of parent directory components (..).                                                  |
+//| Normalizes a filepath, removing current directory components (.) and multiple path seperators, without      |
+//| accessing the filesystem. Note that this function does not perform any resolution or removal of parent      |
+//| directory components (..).                                                                                  |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
