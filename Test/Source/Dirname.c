@@ -217,6 +217,21 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Basename = "Test",
 		},
 		{
+			.Filepath = "./Test",
+			.Dirname  = ".",
+			.Basename = "Test",
+		},
+		{
+			.Filepath = "././Test",
+			.Dirname  = ".",
+			.Basename = "Test",
+		},
+		{
+			.Filepath = "./././Test",
+			.Dirname  = ".",
+			.Basename = "Test",
+		},
+		{
 			.Filepath = "//Test",
 			.Dirname  = "//",
 			.Basename = "Test",
