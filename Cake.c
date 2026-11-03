@@ -31,11 +31,11 @@
 //+=============================================================================================================+
 //| Version guards.                                                                                             |
 //+=============================================================================================================+
-#if (APOLLO_VERSION != 20261020L)
+#if (APOLLO_VERSION != 20261030L)
 	#error "Unsupported libApollo version detected."
 #endif
 
-#if (BIFROST_VERSION != 20261020L)
+#if (BIFROST_VERSION != 20261103L)
 	#error "Unsupported libBifrost version detected."
 #endif
 
@@ -43,7 +43,7 @@
 //| Program information.                                                                                        |
 //+=============================================================================================================+
 #define CAKE "Cake"
-#define CAKE_VERSION "v2026.10.20"
+#define CAKE_VERSION "v2026.11.03"
 
 //+=============================================================================================================+
 //| Generic compiler flags.                                                                                     |
