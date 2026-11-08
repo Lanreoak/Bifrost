@@ -22,10 +22,10 @@
 
 struct TestArgs {
 	const char *Inp;
-	union { uintmax_t U; intmax_t I; } Out;
-	union { uintmax_t U; intmax_t I; } Res;
-	intmax_t Min;
-	uintmax_t Max;
+	union { unsigned long long int U; long long int I; } Out;
+	union { unsigned long long int U; long long int I; } Res;
+	long long int Min;
+	unsigned long long int Max;
 	int Base;
 	int Error;
 };
@@ -55,11 +55,11 @@ static int TestParseInt__(struct BifrostHeap *Heap, struct TestArgs Args) {
 				"\t+=======================================================================================================+\n"
 				"\t| Expected Result.                                                                                      |\n"
 				"\t+=======================================================================================================+\n"
-				"\t%ji\n"
+				"\t%lld\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Actual Result.                                                                                        |\n"
 				"\t+=======================================================================================================+\n"
-				"\t%ji\n", Args.Inp, Args.Base, Args.Res.I, Args.Out.I
+				"\t%lld\n", Args.Inp, Args.Base, Args.Res.I, Args.Out.I
 			);
 			return -1;
 		}
@@ -71,11 +71,11 @@ static int TestParseInt__(struct BifrostHeap *Heap, struct TestArgs Args) {
 				"\t+=======================================================================================================+\n"
 				"\t| Expected Result.                                                                                      |\n"
 				"\t+=======================================================================================================+\n"
-				"\t%ju\n"
+				"\t%llu\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Actual Result.                                                                                        |\n"
 				"\t+=======================================================================================================+\n"
-				"\t%ju\n", Args.Inp, Args.Base, Args.Res.U, Args.Out.U
+				"\t%llu\n", Args.Inp, Args.Base, Args.Res.U, Args.Out.U
 			);
 			return -1;
 		}
@@ -394,7 +394,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Out.U = 0,
 			.Res.U = 0,
 			.Min = 0,
-			.Max = UINTMAX_MAX,
+			.Max = ULLONG_MAX,
 			.Base = 10,
 			.Error = -ERANGE,
 		},
@@ -403,7 +403,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Out.U = 0,
 			.Res.U = 0,
 			.Min = 0,
-			.Max = UINTMAX_MAX,
+			.Max = ULLONG_MAX,
 			.Base = 10,
 			.Error = -ERANGE,
 		},
@@ -411,8 +411,8 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Inp = "32768232243232323232233444444444444444444423232",
 			.Out.I = 0,
 			.Res.I = 0,
-			.Min = INTMAX_MIN,
-			.Max = INTMAX_MAX,
+			.Min = LLONG_MIN,
+			.Max = LLONG_MAX,
 			.Base = 10,
 			.Error = -ERANGE,
 		},
@@ -420,8 +420,8 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Inp = "-2323232333333333333333333333333333333333333",
 			.Out.I = 0,
 			.Res.I = 0,
-			.Min = INTMAX_MIN,
-			.Max = INTMAX_MAX,
+			.Min = LLONG_MIN,
+			.Max = LLONG_MAX,
 			.Base = 10,
 			.Error = -ERANGE,
 		},
@@ -772,7 +772,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Out.U = 0,
 			.Res.U = 0,
 			.Min = 0,
-			.Max = UINTMAX_MAX,
+			.Max = ULLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},
@@ -781,7 +781,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Out.U = 0,
 			.Res.U = 0,
 			.Min = 0,
-			.Max = UINTMAX_MAX,
+			.Max = ULLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},
@@ -790,7 +790,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Out.U = 0,
 			.Res.U = 655343434343435,
 			.Min = 0,
-			.Max = UINTMAX_MAX,
+			.Max = ULLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},
@@ -799,7 +799,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Out.U = 0,
 			.Res.U = 32732323232332368,
 			.Min = 0,
-			.Max = UINTMAX_MAX,
+			.Max = ULLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},
@@ -808,7 +808,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Out.U = 0,
 			.Res.U = 12121217337,
 			.Min = 0,
-			.Max = UINTMAX_MAX,
+			.Max = ULLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},
@@ -817,7 +817,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Out.U = 0,
 			.Res.U = 2323,
 			.Min = 0,
-			.Max = UINTMAX_MAX,
+			.Max = ULLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},
@@ -826,7 +826,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Out.U = 0,
 			.Res.U = 2255555555555322,
 			.Min = 0,
-			.Max = UINTMAX_MAX,
+			.Max = ULLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},
@@ -835,7 +835,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Out.U = 0,
 			.Res.U = 11122222222222222211U,
 			.Min = 0,
-			.Max = UINTMAX_MAX,
+			.Max = ULLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},
@@ -843,8 +843,8 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Inp = "00",
 			.Out.I = 0,
 			.Res.I = 0,
-			.Min = INTMAX_MIN,
-			.Max = INTMAX_MAX,
+			.Min = LLONG_MIN,
+			.Max = LLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},
@@ -852,8 +852,8 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Inp = "0",
 			.Out.I = 0,
 			.Res.I = 0,
-			.Min = INTMAX_MIN,
-			.Max = INTMAX_MAX,
+			.Min = LLONG_MIN,
+			.Max = LLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},
@@ -861,8 +861,8 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Inp = "-655343434343435",
 			.Out.I = 0,
 			.Res.I = -655343434343435,
-			.Min = INTMAX_MIN,
-			.Max = INTMAX_MAX,
+			.Min = LLONG_MIN,
+			.Max = LLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},
@@ -870,8 +870,8 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Inp = "-32732323232332368",
 			.Out.I = 0,
 			.Res.I = -32732323232332368,
-			.Min = INTMAX_MIN,
-			.Max = INTMAX_MAX,
+			.Min = LLONG_MIN,
+			.Max = LLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},
@@ -879,8 +879,8 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Inp = "-12121217337",
 			.Out.I = 0,
 			.Res.I = -12121217337,
-			.Min = INTMAX_MIN,
-			.Max = INTMAX_MAX,
+			.Min = LLONG_MIN,
+			.Max = LLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},
@@ -888,8 +888,8 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Inp = "2323",
 			.Out.I = 0,
 			.Res.I = 2323,
-			.Min = INTMAX_MIN,
-			.Max = INTMAX_MAX,
+			.Min = LLONG_MIN,
+			.Max = LLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},
@@ -897,8 +897,8 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Inp = "2255555555555322",
 			.Out.I = 0,
 			.Res.I = 2255555555555322,
-			.Min = INTMAX_MIN,
-			.Max = INTMAX_MAX,
+			.Min = LLONG_MIN,
+			.Max = LLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},
@@ -906,8 +906,8 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Inp = "-1112222222222222221",
 			.Out.I = 0,
 			.Res.I = -1112222222222222221,
-			.Min = INTMAX_MIN,
-			.Max = INTMAX_MAX,
+			.Min = LLONG_MIN,
+			.Max = LLONG_MAX,
 			.Base = 10,
 			.Error = 0,
 		},

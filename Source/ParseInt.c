@@ -17,7 +17,7 @@
 
 #include <Bifrost.h>
 #include <errno.h>
-#include <inttypes.h>
+#include <stdlib.h>
 
 //+=============================================================================================================+
 //| Parses and converts the provides string into an (un)signed integer within the specified range.              |
@@ -30,7 +30,7 @@
 //|                                                                                                             |
 //| - Out:                                                                                                      |
 //|   The integer to store the parsed digits into. Out must be passed in as a non-NULL pointer to an integer    |
-//|   of type intmax_t or uintmax_t.                                                                            |
+//|   of type long long int or unsigned long long int.                                                          |
 //|                                                                                                             |
 //| - Min:                                                                                                      |
 //|   The minimum valid value that Out[0] can contain.                                                          |
@@ -46,37 +46,37 @@
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-int BifrostParseInt(const char *Inp, void *Out, intmax_t Min, uintmax_t Max, int Base) {
+int BifrostParseInt(const char *Inp, void *Out, long long int Min, unsigned long long int Max, int Base) {
 	if (Inp == NULL || Inp[0] == '\0' || BifrostIsSpace(Inp[0]) == 0 || Out == NULL || Base < 2 || Base > 36) {
 		return -EINVAL;
 	}
 
-	union PtrType { uintmax_t *U; intmax_t *I; } PtrType = { Out }; char *TmpStr = NULL; errno = 0;
+	union PtrType { unsigned long long int *U; long long int *I; } PtrType = { Out }; char *TmpStr = NULL; errno = 0;
 
 	if (Min < 0) {
-		if (Min >= (intmax_t)Max) {
+		if (Min >= (long long int)Max) {
 			return -EINVAL;
 		}
 
-		*PtrType.I = strtoimax(Inp, &TmpStr, Base);
+		*PtrType.I = strtoll(Inp, &TmpStr, Base);
 
 		if (errno != 0) {
 			return -errno;
 		}
 
-		return (TmpStr != NULL && TmpStr[0] != '\0') ? -EINVAL : ((*PtrType.I < Min || *PtrType.I > (intmax_t)Max) ? -ERANGE : 0);
+		return (TmpStr != NULL && TmpStr[0] != '\0') ? -EINVAL : ((*PtrType.I < Min || *PtrType.I > (long long int)Max) ? -ERANGE : 0);
 	}
 	else {
-		if ((uintmax_t)Min >= Max) {
+		if ((unsigned long long int)Min >= Max) {
 			return -EINVAL;
 		}
 
-		*PtrType.U = strtoumax(Inp, &TmpStr, Base);
+		*PtrType.U = strtoull(Inp, &TmpStr, Base);
 
 		if (errno != 0) {
 			return -errno;
 		}
 
-		return (TmpStr != NULL && TmpStr[0] != '\0') ? -EINVAL : ((*PtrType.U < (uintmax_t)Min || *PtrType.U > Max) ? -ERANGE : 0);
+		return (TmpStr != NULL && TmpStr[0] != '\0') ? -EINVAL : ((*PtrType.U < (unsigned long long int)Min || *PtrType.U > Max) ? -ERANGE : 0);
 	}
 }
