@@ -17,9 +17,8 @@
 
 #include <Bifrost.h>
 #include <errno.h>
+#include <stdint.h>
 #include <string.h>
-#include <Bifrost.h>
-#include <errno.h>
 #include <sys/stat.h>
 
 //+=============================================================================================================+

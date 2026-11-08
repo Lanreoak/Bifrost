@@ -20,7 +20,6 @@
 //+=============================================================================================================+
 #if !defined(BIFROST_VERSION)
 
-#include <stdint.h>
 #include <stdio.h>
 #include <unistd.h>
 
