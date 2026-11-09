@@ -79,7 +79,7 @@ static int BifrostHeapFormat__(struct BifrostHeap *Heap, const char *Format, va_
 //| This function has no return value. Invalid function parameters are not handled by this function.            |
 //+=============================================================================================================+
 static inline void BifrostZeroMemory__(void *Ptr, size_t Len) {
-	for (volatile char *Ptr__ = (volatile char *)Ptr; Len > 0; Ptr__[Len -= 1] = 0);
+	for (volatile char *Ptr__ = (volatile char *)Ptr; Len > 0; Ptr__[Len -= 1] = 0) {}
 }
 
 //+=============================================================================================================+

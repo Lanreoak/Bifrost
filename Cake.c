@@ -492,7 +492,7 @@ static struct CakeTarget Targets[] = {
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-static int CakeParseTarget__(uintmax_t *Parsed, char *Ptr, size_t Len) {
+static int CakeParseTarget__(unsigned long long int *Parsed, char *Ptr, size_t Len) {
 	for (size_t Index = 0; Index < CAKE_MAX_TARGET; Index += 1) {
 		if (Len == strlen(Targets[Index].Name) && memcmp(Ptr, Targets[Index].Name, Len) == 0) {
 			return *Parsed = Index, 0;
@@ -556,7 +556,7 @@ static int CakeAppendArr__(struct CakeArray *Array, ... /* (char *[]) */) {
 	va_list Args; size_t New = 0; size_t Index = 0; char **Ptr = NULL; int Error = 0;
 
 	for (va_start(Args, Array); (Ptr = va_arg(Args, char **)) != NULL; /* ( * .*) */) {
-		for (Index = 0, New = Array->Len + 1; Ptr[Index] != NULL; New += 1, Index += 1);
+		for (Index = 0, New = Array->Len + 1; Ptr[Index] != NULL; New += 1, Index += 1) {}
 
 		if (New > Array->Cap) {
 			Error = BifrostAlloc(&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), (BIFROST_BUFSIZE > New * 2) ? BIFROST_BUFSIZE : New * 2, BIFROST_MEM_RALLOC);
@@ -566,7 +566,7 @@ static int CakeAppendArr__(struct CakeArray *Array, ... /* (char *[]) */) {
 			}
 		}
 
-		for (Index = 0; (Array->Ptr[Array->Len] = Ptr[Index]) != NULL; Index += 1, Array->Len += 1);
+		for (Index = 0; (Array->Ptr[Array->Len] = Ptr[Index]) != NULL; Index += 1, Array->Len += 1) {}
 	}
 
 	return (va_end(Args)), 0;
@@ -724,12 +724,12 @@ static int CakeCompile__(struct BifrostHeap Stack[], struct CakeArray *Array, in
 				}
 
 				if ((JobIndex += 1) == UserOpt.Job.Val) {
-					for (/* (*. * ) */; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1]));
+					for (/* (*. * ) */; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1])) {}
 				}
 			}
 		}
 
-		for ((void)close(OutFd), Array->Ptr[Array->Len = ArrLen] = NULL; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1]));
+		for ((void)close(OutFd), Array->Ptr[Array->Len = ArrLen] = NULL; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1])) {}
 	}
 
 	// Binary files.
@@ -771,12 +771,12 @@ static int CakeCompile__(struct BifrostHeap Stack[], struct CakeArray *Array, in
 				}
 
 				if ((JobIndex += 1) == UserOpt.Job.Val) {
-					for (/* (*. * ) */; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1]));
+					for (/* (*. * ) */; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1])) {}
 				}
 			}
 		}
 
-		for (Array->Ptr[Array->Len = ArrLen] = NULL; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1]));
+		for (Array->Ptr[Array->Len = ArrLen] = NULL; JobIndex > 0; CakeProcWait__(&Stack[0], Proc[JobIndex -= 1])) {}
 	}
 
 	return CAKE_EXIT_SUCCESS;
@@ -850,7 +850,7 @@ static int CakeMain__(struct BifrostHeap Stack[], struct CakeArray *Array, int A
 
 	struct ApolloOptRes OptRes = { 0 }; struct CakeOpt UserOpt = { 0 }; int Error = 0;
 
-	for (uintmax_t Parsed = 0; /* (* ~ *) */; /* ( * .*) */) {
+	for (unsigned long long int Parsed = 0; /* (* ~ *) */; /* ( * .*) */) {
 		switch (ApolloParseOpt(&OptRes, Argv, Argc, OptList, sizeof(OptList) / sizeof(OptList[0]), 0)) {
 			case 0:
 				break;
