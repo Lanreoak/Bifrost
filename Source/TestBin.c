@@ -103,7 +103,7 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const 
 		abort();
 	}
 
-	if (Argv == NULL || Argv[0] == NULL || Argv[0][0] != '/') {
+	if (Argv == NULL || Argv[0] == NULL || Argv[0][0] != BIFROST_PATHSEP[0]) {
 		(void)fprintf(stderr, "Invalid Argv array provided to BifrostTestBin()\n");
 		abort();
 	}
