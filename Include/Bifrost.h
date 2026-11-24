@@ -93,7 +93,7 @@
 //+=============================================================================================================+
 #if 1
 	//+=====================================================================================================+
-	//| Create all missing parent components of the specified directory.                                    |
+	//| Create the specified directory and all its missing dirname components.                              |
 	//+=====================================================================================================+
 	#define BIFROST_PATH_CREATEALL (1U << 0)
 
@@ -477,7 +477,7 @@ int BifrostCloseFiles(int Error, int Count, ... /* int */);
 //|                                                                                                             |
 //| - Flag:                                                                                                     |
 //|   BIFROST_PATH_CREATEALL                                                                                    |
-//|   Create all the missing dirname components of the specified filepath.                                      |
+//|   Create the specified directory and all its missing dirname components.                                    |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+

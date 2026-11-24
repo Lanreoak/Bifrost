@@ -15,10 +15,6 @@
 //| <https://www.gnu.org/licenses/>.                                                                            |
 //+=============================================================================================================+
 
-#if !defined(_POSIX_C_SOURCE)
-	#define _POSIX_C_SOURCE (200809L)
-#endif
-
 #if !defined(_GNU_SOURCE)
 	#define _GNU_SOURCE (1)
 #endif
@@ -196,7 +192,7 @@ int BifrostCloseFiles(int Error, int Count, ... /* int */) {
 //|                                                                                                             |
 //| - Flag:                                                                                                     |
 //|   BIFROST_PATH_CREATEALL                                                                                    |
-//|   Create all the missing dirname components of the specified filepath.                                      |
+//|   Create the specified directory and all its missing dirname components.                                    |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
