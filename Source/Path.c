@@ -27,39 +27,16 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 
+//+=============================================================================================================+
+//| getdents64(2).                                                                                              |
+//+=============================================================================================================+
 #define GETDENTS64__(DirFd__, DirPtr__, DirLen__) (syscall(SYS_getdents64, DirFd__, DirPtr__, DirLen__))
-
-//+=============================================================================================================+
-//| Closes all opened file descriptors and returns the provided error code.                                     |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| - OldFd, NewFd:                                                                                             |
-//|   The file descriptors to close. OldFd and NewFd must either contain AT_FDCWD or valid open descriptors.    |
-//|                                                                                                             |
-//| - Error:                                                                                                    |
-//|   The error code to return from this function.                                                              |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return whatever value was provided for Error.                                            |
-//+=============================================================================================================+
-static int BifrostCloseFile__(int OldFd, int NewFd, int Error) {
-	if (OldFd != AT_FDCWD) {
-		(void)close(OldFd);
-	}
-
-	if (NewFd != AT_FDCWD) {
-		(void)close(NewFd);
-	}
-
-	return Error;
-}
 
 //+=============================================================================================================+
 //| Recursively deletes the contents of the specified directory.                                                |
@@ -164,6 +141,42 @@ int BifrostBasename(struct BifrostHeap *Heap, const char *Path) {
 }
 
 //+=============================================================================================================+
+//| Closes all open file descriptors and returns the specified error code.                                      |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Error:                                                                                                    |
+//|   The error code to return from this function.                                                              |
+//|                                                                                                             |
+//| - Count:                                                                                                    |
+//|   The amount of file descriptors passed in VarArg. Count must be the exact amount of variadic arguments     |
+//|   passed to this function.                                                                                  |
+//|                                                                                                             |
+//| - VarArg:                                                                                                   |
+//|   The file descriptors to close. VarArg must either contain valid open file descriptors or AT_FDCWD.        |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return whatever value was provided for Error. Invalid function parameters are not        |
+//| handled by this function.                                                                                   |
+//+=============================================================================================================+
+int BifrostCloseFiles(int Error, int Count, ... /* int */) {
+	va_list Args;
+	int File = 0;
+
+	for (va_start(Args, Count); Count > 0; Count -= 1) {
+		File = va_arg(Args, int);
+
+		if (File != AT_FDCWD) {
+			(void)close(File);
+		}
+	}
+
+	va_end(Args);
+	return Error;
+}
+
+//+=============================================================================================================+
 //| Creates a new directory in the specified filepath.                                                          |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
@@ -226,10 +239,10 @@ int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mo
 			Error = openat(NewFd, "..", O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 
 			if (Error < 0) {
-				return BifrostCloseFile__(OldFd, NewFd, -errno);
+				return BifrostCloseFiles(-errno, 2, OldFd, NewFd);
 			}
 
-			NewFd = (NewFd != AT_FDCWD) ? ((void)close(NewFd), Error) : Error;
+			NewFd = BifrostCloseFiles(Error, 1, NewFd);
 			continue;
 		}
 
@@ -238,7 +251,7 @@ int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mo
 		if (Error < 0) {
 			if ((Error = -errno) == -ENOENT) {
 				if (Token.Ind >= Heap->Len) {
-					return BifrostCloseFile__(OldFd, NewFd, (mkdirat(NewFd, Token.Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH) < 0 || fchmodat(NewFd, Token.Ptr, Mode, AT_SYMLINK_NOFOLLOW) < 0) ? -errno : 0);
+					return BifrostCloseFiles((mkdirat(NewFd, Token.Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH) < 0 || fchmodat(NewFd, Token.Ptr, Mode, AT_SYMLINK_NOFOLLOW) < 0) ? -errno : 0, 2, OldFd, NewFd);
 				}
 
 				if ((Flag & BIFROST_PATH_CREATEALL) == BIFROST_PATH_CREATEALL) {
@@ -249,7 +262,7 @@ int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mo
 			}
 
 			if (Error < 0) {
-				return BifrostCloseFile__(OldFd, NewFd, Error);
+				return BifrostCloseFiles(Error, 2, OldFd, NewFd);
 			}
 		}
 
@@ -257,7 +270,7 @@ int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mo
 	}
 
 ExitFunction:
-	return BifrostCloseFile__(OldFd, NewFd, -EEXIST);
+	return BifrostCloseFiles(-EEXIST, 2, OldFd, NewFd);
 }
 
 //+=============================================================================================================+
@@ -510,7 +523,7 @@ int BifrostOpen(struct BifrostHeap *Heap, const char *Path, int OpenFlag, int Op
 			Error = openat(NewFd, "..", O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 
 			if (Error < 0) {
-				return BifrostCloseFile__(OldFd, NewFd, -errno);
+				return BifrostCloseFiles(-errno, 2, OldFd, NewFd);
 			}
 
 			NewFd = (NewFd != AT_FDCWD) ? ((void)close(NewFd), Error) : Error;
@@ -520,7 +533,7 @@ int BifrostOpen(struct BifrostHeap *Heap, const char *Path, int OpenFlag, int Op
 		Token.Ptr[Token.Len] = '\0', Error = openat(NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 
 		if (Error < 0) {
-			return BifrostCloseFile__(OldFd, NewFd, -errno);
+			return BifrostCloseFiles(-errno, 2, OldFd, NewFd);
 		}
 
 		OldFd = (OldFd != AT_FDCWD) ? ((void)close(OldFd), NewFd) : NewFd, NewFd = Error;
@@ -530,14 +543,14 @@ ExitFunction:
 	Error = BifrostBasename(Heap, Path);
 
 	if (Error < 0) {
-		return BifrostCloseFile__(OldFd, NewFd, Error);
+		return BifrostCloseFiles(Error, 2, OldFd, NewFd);
 	}
 
 	if (Heap->Len == Prefix && Heap->Ptr[0] == BIFROST_PATHSEP[0]) {
 		return NewFd;
 	}
 
-	return BifrostCloseFile__(OldFd, NewFd, ((Error = openat(NewFd, Heap->Ptr, OpenFlag, OpenMode)) < 0) ? -errno : Error);
+	return BifrostCloseFiles(((Error = openat(NewFd, Heap->Ptr, OpenFlag, OpenMode)) < 0) ? -errno : Error, 2, OldFd, NewFd);
 }
 
 //+=============================================================================================================+
@@ -602,7 +615,7 @@ int BifrostOpenat(struct BifrostHeap *Heap, int DirFd, const char *Path, int Ope
 			Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, "..", O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 
 			if (Error < 0) {
-				return BifrostCloseFile__(OldFd, NewFd, -errno);
+				return BifrostCloseFiles(-errno, 2, OldFd, NewFd);
 			}
 
 			NewFd = (NewFd != AT_FDCWD) ? ((void)close(NewFd), Error) : Error;
@@ -612,14 +625,14 @@ int BifrostOpenat(struct BifrostHeap *Heap, int DirFd, const char *Path, int Ope
 		Token.Ptr[Token.Len] = '\0', Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 
 		if (Error < 0) {
-			return BifrostCloseFile__(OldFd, NewFd, -errno);
+			return BifrostCloseFiles(-errno, 2, OldFd, NewFd);
 		}
 
 		OldFd = (OldFd != AT_FDCWD) ? ((void)close(OldFd), NewFd) : NewFd, NewFd = Error;
 	}
 
 ExitFunction:
-	return BifrostCloseFile__(OldFd, NewFd, ((Error = BifrostBasename(Heap, Path)) < 0 || ((Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Heap->Ptr, OpenFlag, OpenMode)) >= 0)) ? Error : -errno);
+	return BifrostCloseFiles(((Error = BifrostBasename(Heap, Path)) < 0 || ((Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Heap->Ptr, OpenFlag, OpenMode)) >= 0)) ? Error : -errno, 2, OldFd, NewFd);
 }
 
 //+=============================================================================================================+
@@ -667,24 +680,24 @@ int BifrostRemove(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 	int OldFd = Error; Error = BifrostBasename(Heap, Path);
 
 	if (Error < 0) {
-		return BifrostCloseFile__(OldFd, AT_FDCWD, Error);
+		return BifrostCloseFiles(Error, 1, OldFd);
 	}
 
 	if (Heap->Ptr[Heap->Len - 1] != BIFROST_PATHSEP[0]) {
 		if ((Error = unlinkat(OldFd, Heap->Ptr, 0)) == 0 || (Error = -errno) != -EISDIR) {
-			return BifrostCloseFile__(OldFd, AT_FDCWD, Error);
+			return BifrostCloseFiles(Error, 1, OldFd);
 		}
 	}
 
 	if ((Flag & BIFROST_PATH_REMOVEALL) != BIFROST_PATH_REMOVEALL) {
-		return BifrostCloseFile__(OldFd, AT_FDCWD, (unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) ? -errno : 0);
+		return BifrostCloseFiles((unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) ? -errno : 0, 1, OldFd);
 	}
 
 	int NewFd = openat(OldFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK | O_NOFOLLOW);
 
 	if (NewFd < 0) {
-		return BifrostCloseFile__(OldFd, AT_FDCWD, -errno);
+		return BifrostCloseFiles(-errno, 1, OldFd);
 	}
 
-	return BifrostCloseFile__(OldFd, NewFd, ((Error = BifrostRemoveChildren__(BifrostAlignPtr(&Heap->Ptr[Heap->Len + 1], __alignof__(struct dirent64)), BIFROST_BUFSIZE * 4, &NewFd)) < 0) ? Error : ((unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) ? -errno : 0));
+	return BifrostCloseFiles(((Error = BifrostRemoveChildren__(BifrostAlignPtr(&Heap->Ptr[Heap->Len + 1], __alignof__(struct dirent64)), BIFROST_BUFSIZE * 4, &NewFd)) < 0) ? Error : ((unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) ? -errno : 0), 2, OldFd, NewFd);
 }

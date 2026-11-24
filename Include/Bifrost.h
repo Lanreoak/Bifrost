@@ -432,6 +432,32 @@ int BifrostParseInt(const char *Inp, void *Out, long long int Min, unsigned long
 int BifrostBasename(struct BifrostHeap *Heap, const char *Path);
 
 //+=============================================================================================================+
+//| Closes all open file descriptors and returns the specified error code.                                      |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Error:                                                                                                    |
+//|   The error code to return from this function.                                                              |
+//|                                                                                                             |
+//| - Count:                                                                                                    |
+//|   The amount of file descriptors passed in VarArg. Count must be the exact amount of variadic arguments     |
+//|   passed to this function.                                                                                  |
+//|                                                                                                             |
+//| - VarArg:                                                                                                   |
+//|   The file descriptors to close. VarArg must either contain valid open file descriptors or AT_FDCWD.        |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return whatever value was provided for Error. Invalid function parameters are not        |
+//| handled by this function.                                                                                   |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/Path.c.                                                                                  |
+//+=============================================================================================================+
+int BifrostCloseFiles(int Error, int Count, ... /* int */);
+
+//+=============================================================================================================+
 //| Creates a new directory in the specified filepath.                                                          |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
