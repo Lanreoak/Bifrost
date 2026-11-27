@@ -1,7 +1,7 @@
 //+=============================================================================================================+
 //| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
 //+=============================================================================================================+
-//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//| This file is part of Bifrost: `https://codeberg.org/Lanre/Bifrost'.                                         |
 //+=============================================================================================================+
 //| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
 //| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
@@ -12,11 +12,12 @@
 //| License for more details.                                                                                   |
 //|                                                                                                             |
 //| You should have received a copy of the GNU General Public License along with this program. If not, see      |
-//| <https://www.gnu.org/licenses/>.                                                                            |
+//| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
-#include <Bifrost.h>
 #include <string.h>
+
+#include "Bifrost.h"
 
 //+=============================================================================================================+
 //| Checks if C is an ASCII alphanumeric character.                                                             |
@@ -177,7 +178,8 @@ int BifrostRsplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char 
 	if (Delim == NULL) {
 		for (Token->Len = 0; Token->Ind < Len + 1; Token->Ind += 1) {
 			if (Token->Ind == Len) {
-				Token->Ptr = &Ptr[Len - Token->Ind], Token->Ind += 1;
+				Token->Ptr = &Ptr[Len - Token->Ind];
+				Token->Ind += 1;
 				return (Token->Len == 0) ? -1 : 0;
 			}
 
@@ -187,7 +189,8 @@ int BifrostRsplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char 
 			}
 
 			if (Token->Len != 0) {
-				Token->Ptr = &Ptr[Len - Token->Ind], Token->Ind += 1;
+				Token->Ptr = &Ptr[Len - Token->Ind];
+				Token->Ind += 1;
 				return 0;
 			}
 		}
@@ -197,12 +200,14 @@ int BifrostRsplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char 
 
 		for (Token->Len = 0; Token->Ind < Len + 1; Token->Ind += 1, Token->Len += 1) {
 			if (Token->Ind == Len) {
-				Token->Ptr = &Ptr[Len - Token->Ind], Token->Ind += 1;
+				Token->Ptr = &Ptr[Len - Token->Ind];
+				Token->Ind += 1;
 				return 0;
 			}
 
 			if (Token->Ind + DelimLen <= Len && memcmp(&Ptr[Len - Token->Ind - DelimLen], Delim, DelimLen) == 0) {
-				Token->Ptr = &Ptr[Len - Token->Ind], Token->Ind += DelimLen;
+				Token->Ptr = &Ptr[Len - Token->Ind];
+				Token->Ind += DelimLen;
 				return 0;
 			}
 		}
@@ -239,7 +244,8 @@ int BifrostSplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char *
 	if (Delim == NULL) {
 		for (Token->Len = 0; Token->Ind < Len + 1; Token->Ind += 1) {
 			if (Token->Ind == Len) {
-				Token->Ptr = &Ptr[Token->Ind - Token->Len], Token->Ind += 1;
+				Token->Ptr = &Ptr[Token->Ind - Token->Len];
+				Token->Ind += 1;
 				return (Token->Len == 0) ? -1 : 0;
 			}
 
@@ -249,7 +255,8 @@ int BifrostSplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char *
 			}
 
 			if (Token->Len != 0) {
-				Token->Ptr = &Ptr[Token->Ind - Token->Len], Token->Ind += 1;
+				Token->Ptr = &Ptr[Token->Ind - Token->Len];
+				Token->Ind += 1;
 				return 0;
 			}
 		}
@@ -259,12 +266,14 @@ int BifrostSplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char *
 
 		for (Token->Len = 0; Token->Ind < Len + 1; Token->Ind += 1, Token->Len += 1) {
 			if (Token->Ind == Len) {
-				Token->Ptr = &Ptr[Token->Ind - Token->Len], Token->Ind += 1;
+				Token->Ptr = &Ptr[Token->Ind - Token->Len];
+				Token->Ind += 1;
 				return 0;
 			}
 
 			if (Token->Ind + DelimLen <= Len && memcmp(&Ptr[Token->Ind], Delim, DelimLen) == 0) {
-				Token->Ptr = &Ptr[Token->Ind - Token->Len], Token->Ind += DelimLen;
+				Token->Ptr = &Ptr[Token->Ind - Token->Len];
+				Token->Ind += DelimLen;
 				return 0;
 			}
 		}

@@ -1,7 +1,7 @@
 //+=============================================================================================================+
 //| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
 //+=============================================================================================================+
-//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//| This file is part of Bifrost: `https://codeberg.org/Lanre/Bifrost'.                                         |
 //+=============================================================================================================+
 //| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
 //| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
@@ -12,12 +12,13 @@
 //| License for more details.                                                                                   |
 //|                                                                                                             |
 //| You should have received a copy of the GNU General Public License along with this program. If not, see      |
-//| <https://www.gnu.org/licenses/>.                                                                            |
+//| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
-#include <Bifrost.h>
 #include <errno.h>
 #include <stdlib.h>
+
+#include "Bifrost.h"
 
 //+=============================================================================================================+
 //| Parses and converts the provides string into an (un)signed integer within the specified range.              |
@@ -51,7 +52,10 @@ int BifrostParseInt(const char *Inp, void *Out, long long int Min, unsigned long
 		return -EINVAL;
 	}
 
-	union PtrType { unsigned long long int *U; long long int *I; } PtrType = { Out }; char *TmpStr = NULL; errno = 0;
+	char *TmpStr = NULL;
+
+	errno = 0;
+	union PtrType { unsigned long long int *U; long long int *I; } PtrType = { Out };
 
 	if (Min < 0) {
 		if (Min >= (long long int)Max) {
@@ -64,7 +68,13 @@ int BifrostParseInt(const char *Inp, void *Out, long long int Min, unsigned long
 			return -errno;
 		}
 
-		return (TmpStr != NULL && TmpStr[0] != '\0') ? -EINVAL : ((*PtrType.I < Min || *PtrType.I > (long long int)Max) ? -ERANGE : 0);
+		if (TmpStr != NULL && TmpStr[0] != '\0') {
+			return -EINVAL;
+		}
+
+		if (*PtrType.I < Min || *PtrType.I > (long long int)Max) {
+			return -ERANGE;
+		}
 	}
 	else {
 		if ((unsigned long long int)Min >= Max) {
@@ -77,6 +87,14 @@ int BifrostParseInt(const char *Inp, void *Out, long long int Min, unsigned long
 			return -errno;
 		}
 
-		return (TmpStr != NULL && TmpStr[0] != '\0') ? -EINVAL : ((*PtrType.U < (unsigned long long int)Min || *PtrType.U > Max) ? -ERANGE : 0);
+		if (TmpStr != NULL && TmpStr[0] != '\0') {
+			return -EINVAL;
+		}
+
+		if (*PtrType.U < (unsigned long long int)Min || *PtrType.U > Max) {
+			return -ERANGE;
+		}
 	}
+
+	return 0;
 }

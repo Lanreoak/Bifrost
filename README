@@ -2,21 +2,23 @@
 | BIFROST |
 +=========+
 
-Bifrost is a fully featured, POSIX compliant, C99 compatible library that is a collection of functions, macros
-and types. This library is the "bridge" connecting them together.
+Bifrost is a fully featured, POSIX compliant, C99 compatible library that
+provides high performance, resilient and intuitive abstractions over several
+low level operations. It provides various functions for processing strings,
+recycling allocated memory, performing filesystem operations and spawning
+child processes.
 
-Bifrost provides various functions for processing strings, performing filesystem operations or spawning child
-processes.
+Refer to `Include/Bifrost.h' for the documention of all available functions,
+types, constants... You can also check out the `Trondheim' repository, for
+an example of a real world program built using this library.
 
-Refer to Include/Bifrost.h for a quick overview of how to use this library. You can also check out the Trondheim
-repository, for an example of a portable, real world program built using this library.
-
-	Trondheim: 'https://codeberg.org/Lanre/Trondheim'
+	Trondheim: `https://codeberg.org/Lanre/Trondheim'
 
 +=========+
 | LICENSE |
 +=========+
 
-Bifrost and all its components are licensed under GPL-3.0-or-later. See the LICENSE file for more information.
+Bifrost and all its components are licensed under GPL-3.0-or-later. See the
+LICENSE file for more information.
 
 Copyright (C) 2025-2026 Kolade Ayomide.

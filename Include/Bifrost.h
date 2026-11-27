@@ -1,7 +1,7 @@
 //+=============================================================================================================+
 //| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
 //+=============================================================================================================+
-//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//| This file is part of Bifrost: `https://codeberg.org/Lanre/Bifrost'.                                         |
 //+=============================================================================================================+
 //| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
 //| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
@@ -12,7 +12,7 @@
 //| License for more details.                                                                                   |
 //|                                                                                                             |
 //| You should have received a copy of the GNU General Public License along with this program. If not, see      |
-//| <https://www.gnu.org/licenses/>.                                                                            |
+//| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
 //+=============================================================================================================+
@@ -444,7 +444,7 @@ int BifrostBasename(struct BifrostHeap *Heap, const char *Path);
 //|   passed to this function.                                                                                  |
 //|                                                                                                             |
 //| - VarArg:                                                                                                   |
-//|   The file descriptors to close. VarArg must either contain valid open file descriptors or AT_FDCWD.        |
+//|   The file descriptors to close. VarArg must contain valid open file descriptors.                           |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -697,7 +697,7 @@ int BifrostRemove(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 //| - Envp:                                                                                                     |
 //|   The environment of the program to execute. If Envp is passed in as NULL, the environment of the           |
 //|   parent process will be inherited by the child process. If Envp is non-NULL, it must refer to a NULL       |
-//|   terminated array of NUL terminated strings in the form 'NAME=CONTENT'.                                    |
+//|   terminated array of NUL terminated strings in the form `NAME=CONTENT'.                                    |
 //|                                                                                                             |
 //| - Cwd:                                                                                                      |
 //|   The current working directory of the program to execute. If Cwd is passed in as NULL, the current         |
@@ -764,7 +764,6 @@ int BifrostProcWait(int Pid);
 //| - Limit:                                                                                                    |
 //|   The maximum number of bytes to read from the file. If this parameter is 0, this function will attempt     |
 //|   to read the entire file into Heap.                                                                        |
-//|   this function will attempt to read the entire file.                                                       |
 //|                                                                                                             |
 //| - File:                                                                                                     |
 //|   The file descriptor of the file to read from. File must refer to a file already opened for reading.       |
@@ -772,7 +771,9 @@ int BifrostProcWait(int Pid);
 //|                                                                                                             |
 //| - Flag:                                                                                                     |
 //|   BIFROST_IO_SIZEHINT                                                                                       |
-//|   Estimate the size of the specified file and (re)allocate memory accordingly before reading from it.       |
+//|   Estimate the size of the specified file and (re)allocate memory accordingly before reading from it. If    |
+//|   Limit is specified as a non-zero value, whichever is smaller between Limit and the filesize will be       |
+//|   preemptively allocated.                                                                                   |
 //|                                                                                                             |
 //|   BIFROST_IO_READLINE                                                                                       |
 //|   Read up to Limit bytes or return on the first newline character encountered. The behavior of this flag    |
@@ -1048,7 +1049,7 @@ int BifrostSplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char *
 //| - Envp:                                                                                                     |
 //|   The environment of the program to execute. If Envp is passed in as NULL, the environment of the parent    |
 //|   process will be inherited by the child process. If Envp is non-NULL, it must refer to a NULL terminated   |
-//|   array of NUL terminated strings in the form 'NAME=CONTENT'.                                               |
+//|   array of NUL terminated strings in the form `NAME=CONTENT'.                                               |
 //|                                                                                                             |
 //| - Cwd:                                                                                                      |
 //|   The current working directory of the program to execute. If Cwd is passed in as NULL, the current         |
@@ -1073,7 +1074,7 @@ int BifrostSplit(struct BifrostToken *Token, char *Ptr, size_t Len, const char *
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function has no return value. Invalid function parameters or execution failures will cause this        |
-//| function to abort(3).                                                                                       |
+//| function to _exit(2).                                                                                       |
 //+=============================================================================================================+
 //| IMPLEMENTATION                                                                                              |
 //+=============================================================================================================+

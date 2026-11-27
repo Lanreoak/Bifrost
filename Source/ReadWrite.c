@@ -1,7 +1,7 @@
 //+=============================================================================================================+
 //| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
 //+=============================================================================================================+
-//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//| This file is part of Bifrost: `https://codeberg.org/Lanre/Bifrost'.                                         |
 //+=============================================================================================================+
 //| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
 //| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
@@ -12,14 +12,15 @@
 //| License for more details.                                                                                   |
 //|                                                                                                             |
 //| You should have received a copy of the GNU General Public License along with this program. If not, see      |
-//| <https://www.gnu.org/licenses/>.                                                                            |
+//| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
-#include <Bifrost.h>
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>
 #include <sys/stat.h>
+
+#include "Bifrost.h"
 
 //+=============================================================================================================+
 //| Base 16 digits.                                                                                             |
@@ -70,14 +71,16 @@ static inline int BifrostFsync__(int File) {
 //+=============================================================================================================+
 static int BifrostWrite__(const char *Ptr, size_t Len, int File, unsigned int Flag) {
 	for (long long int WriteLen = 0; Len != 0; /* ( * .*) */) {
-		errno = 0, WriteLen = write(File, Ptr, Len);
+		errno = 0;
+		WriteLen = write(File, Ptr, Len);
 
 		if (errno != 0 && errno != EINTR) {
 			return -errno;
 		}
 
 		if (WriteLen > 0) {
-			Ptr += (size_t)WriteLen, Len -= (size_t)WriteLen;
+			Ptr += (size_t)WriteLen;
+			Len -= (size_t)WriteLen;
 		}
 	}
 
@@ -116,8 +119,8 @@ static int BifrostWriteEscaped__(const char *Ptr, size_t Len, int File, unsigned
 		goto ExitFunction;
 	}
 
-	struct BifrostHeap Buf = { .Ptr = (char[BIFROST_BUFSIZE]) { 0 }, .Len = 0, .Cap = BIFROST_BUFSIZE };
 	unsigned char Char = '\0';
+	struct BifrostHeap Buf = { .Ptr = (char[BIFROST_BUFSIZE]) { 0 }, .Len = 0, .Cap = BIFROST_BUFSIZE };
 
 	for (size_t Cursor = 0, ToPrint = 0; Cursor < Len + 1; Cursor += 1) {
 		if (Cursor != Len && Ptr[Cursor] >= ' ' && Ptr[Cursor] <= '~') {
@@ -127,20 +130,26 @@ static int BifrostWriteEscaped__(const char *Ptr, size_t Len, int File, unsigned
 
 		while (ToPrint > Buf.Cap - Buf.Len) {
 			(void)memcpy(&Buf.Ptr[Buf.Len], &Ptr[Cursor - ToPrint], Buf.Cap - Buf.Len);
+			Error = BifrostWrite__(Buf.Ptr, Buf.Cap, File, 0);
 
-			if ((Error = BifrostWrite__(Buf.Ptr, Buf.Cap, File, 0)) < 0) {
+			if (Error < 0) {
 				return Error;
 			}
 
-			ToPrint -= (Buf.Cap - Buf.Len), Buf.Len = 0;
+			ToPrint -= (Buf.Cap - Buf.Len);
+			Buf.Len = 0;
 		}
 
 		(void)memcpy(&Buf.Ptr[Buf.Len], &Ptr[Cursor - ToPrint], ToPrint);
-		Buf.Len += ToPrint, ToPrint = 0;
+
+		Buf.Len += ToPrint;
+		ToPrint = 0;
 
 		if (Cursor == Len) {
 			if (Buf.Len != 0) {
-				if ((Error = BifrostWrite__(Buf.Ptr, Buf.Len, File, 0)) < 0) {
+				Error = BifrostWrite__(Buf.Ptr, Buf.Len, File, 0);
+
+				if (Error < 0) {
 					return Error;
 				}
 			}
@@ -149,54 +158,79 @@ static int BifrostWriteEscaped__(const char *Ptr, size_t Len, int File, unsigned
 		}
 
 		if (Buf.Cap - Buf.Len < 4) {
-			if ((Error = BifrostWrite__(Buf.Ptr, Buf.Len, File, 0)) < 0) {
+			Error = BifrostWrite__(Buf.Ptr, Buf.Len, File, 0);
+
+			if (Error < 0) {
 				return Error;
 			}
 
 			Buf.Len = 0;
 		}
 
-		switch (Char = (unsigned char)Ptr[Cursor]) {
+		Char = (unsigned char)Ptr[Cursor];
+
+		switch (Char) {
 			case '\0':
-				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = '0', Buf.Len += 2;
+				Buf.Ptr[Buf.Len] = '\\';
+				Buf.Ptr[Buf.Len + 1] = '0';
+				Buf.Len += 2;
 				break;
 
 			case '\a':
-				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'a', Buf.Len += 2;
+				Buf.Ptr[Buf.Len] = '\\';
+				Buf.Ptr[Buf.Len + 1] = 'a';
+				Buf.Len += 2;
 				break;
 
 			case '\b':
-				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'b', Buf.Len += 2;
+				Buf.Ptr[Buf.Len] = '\\';
+				Buf.Ptr[Buf.Len + 1] = 'b';
+				Buf.Len += 2;
 				break;
 
 			case '\f':
-				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'f', Buf.Len += 2;
+				Buf.Ptr[Buf.Len] = '\\';
+				Buf.Ptr[Buf.Len + 1] = 'f';
+				Buf.Len += 2;
 				break;
 
 			case '\n':
-				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'n', Buf.Ptr[Buf.Len + 2] = '\n', Buf.Len += 3;
+				Buf.Ptr[Buf.Len] = '\\';
+				Buf.Ptr[Buf.Len + 1] = 'n';
+				Buf.Ptr[Buf.Len + 2] = '\n';
+				Buf.Len += 3;
 				break;
 
 			case '\r':
-				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'r', Buf.Len += 2;
+				Buf.Ptr[Buf.Len] = '\\';
+				Buf.Ptr[Buf.Len + 1] = 'r';
+				Buf.Len += 2;
 				break;
 
 			case '\t':
-				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 't', Buf.Len += 2;
+				Buf.Ptr[Buf.Len] = '\\';
+				Buf.Ptr[Buf.Len + 1] = 't';
+				Buf.Len += 2;
 				break;
 
 			case '\v':
-				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'v', Buf.Len += 2;
+				Buf.Ptr[Buf.Len] = '\\';
+				Buf.Ptr[Buf.Len + 1] = 'v';
+				Buf.Len += 2;
 				break;
 
 			default:
-				Buf.Ptr[Buf.Len] = '\\', Buf.Ptr[Buf.Len + 1] = 'x', Buf.Ptr[Buf.Len + 2] = BIFROST_HEXDIGITS__[(Char >> 4) & 15], Buf.Ptr[Buf.Len + 3] = BIFROST_HEXDIGITS__[Char & 15], Buf.Len += 4;
+				Buf.Ptr[Buf.Len] = '\\';
+				Buf.Ptr[Buf.Len + 1] = 'x';
+				Buf.Ptr[Buf.Len + 2] = BIFROST_HEXDIGITS__[(Char >> 4) & 15];
+				Buf.Ptr[Buf.Len + 3] = BIFROST_HEXDIGITS__[Char & 15];
+				Buf.Len += 4;
 				break;
 		}
 	}
 
 ExitFunction:
-	return (Error == 0 && (Flag & BIFROST_IO_SYNCDATA) == BIFROST_IO_SYNCDATA) ? BifrostFsync__(File) : Error;
+	return (Error < 0 || (Flag & BIFROST_IO_SYNCDATA) != BIFROST_IO_SYNCDATA) ? Error : BifrostFsync__(File);
 }
 
 //+=============================================================================================================+
@@ -213,7 +247,6 @@ ExitFunction:
 //| - Limit:                                                                                                    |
 //|   The maximum number of bytes to read from the file. If this parameter is 0, this function will attempt     |
 //|   to read the entire file into Heap.                                                                        |
-//|   this function will attempt to read the entire file.                                                       |
 //|                                                                                                             |
 //| - File:                                                                                                     |
 //|   The file descriptor of the file to read from. File must refer to a file already opened for reading.       |
@@ -221,7 +254,9 @@ ExitFunction:
 //|                                                                                                             |
 //| - Flag:                                                                                                     |
 //|   BIFROST_IO_SIZEHINT                                                                                       |
-//|   Estimate the size of the specified file and (re)allocate memory accordingly before reading from it.       |
+//|   Estimate the size of the specified file and (re)allocate memory accordingly before reading from it. If    |
+//|   Limit is specified as a non-zero value, whichever is smaller between Limit and the filesize will be       |
+//|   preemptively allocated.                                                                                   |
 //|                                                                                                             |
 //|   BIFROST_IO_READLINE                                                                                       |
 //|   Read up to Limit bytes or return on the first newline character encountered. The behavior of this flag    |
@@ -241,10 +276,15 @@ int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, unsigned int F
 
 	if ((Flag & BIFROST_IO_SIZEHINT) == BIFROST_IO_SIZEHINT) {
 		struct stat Stat = { 0 };
-		size_t New = Heap->Len + 1 + ((fstat(File, &Stat) < 0 || Stat.st_size <= 0) ? 0 : (size_t)Stat.st_size);
+		size_t New = Heap->Len + 1;
+
+		if (fstat(File, &Stat) == 0) {
+			size_t Size = Stat.st_size;
+			New += ((Limit > Size) ? Size : Limit);
+		}
 
 		if (New > Heap->Cap) {
-			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC);
+			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + New, BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return Error;
@@ -254,10 +294,12 @@ int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, unsigned int F
 
 	long long int ReadLen = -1;
 
-	for (size_t TmpLimit = Limit, Unused = 0; /* (* ~ *) */; /* ( * .*) */) {
+	size_t Unused = 0;
+	size_t TmpLimit = Limit;
+
+	while (1) {
 		if (Heap->Cap == 0 || Heap->Len >= Heap->Cap - 1) {
-			Unused = (Heap->Len * 2) + 1;
-			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Unused) ? BIFROST_BUFSIZE : Unused, BIFROST_MEM_RALLOC);
+			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + HeapLen + 1, BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return Error;
@@ -274,7 +316,11 @@ int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, unsigned int F
 		}
 
 		if (ReadLen > 0) {
-			Heap->Len += (size_t)ReadLen, Limit -= ((TmpLimit == 0) ? 0 : (size_t)ReadLen);
+			Heap->Len += (size_t)ReadLen;
+
+			if (TmpLimit != 0) {
+				Limit -= (size_t)ReadLen;
+			}
 
 			if ((Flag & BIFROST_IO_READLINE) == BIFROST_IO_READLINE) {
 				if (Heap->Ptr[Heap->Len - 1] == '\r' || Heap->Ptr[Heap->Len - 1] == '\n') {
@@ -288,7 +334,8 @@ int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, unsigned int F
 		}
 	}
 
-	return (Heap->Ptr[Heap->Len] = '\0');
+	Heap->Ptr[Heap->Len] = '\0';
+	return 0;
 }
 
 //+=============================================================================================================+

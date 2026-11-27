@@ -1,7 +1,7 @@
 //+=============================================================================================================+
 //| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
 //+=============================================================================================================+
-//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//| This file is part of Bifrost: `https://codeberg.org/Lanre/Bifrost'.                                         |
 //+=============================================================================================================+
 //| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
 //| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
@@ -12,14 +12,15 @@
 //| License for more details.                                                                                   |
 //|                                                                                                             |
 //| You should have received a copy of the GNU General Public License along with this program. If not, see      |
-//| <https://www.gnu.org/licenses/>.                                                                            |
+//| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
-#include <Bifrost.h>
 #include <errno.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdlib.h>
+
+#include "Bifrost.h"
 
 //+=============================================================================================================+
 //| Appends the formatted ouput string to Heap, (re)allocating Heap->Ptr as required.                           |
@@ -44,7 +45,11 @@
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 static int BifrostHeapFormat__(struct BifrostHeap *Heap, const char *Format, va_list Args) {
-	va_list Args__; va_copy(Args__, Args); int Len = vsnprintf(NULL, 0, Format, Args__); va_end(Args__);
+	va_list Args__;
+	va_copy(Args__, Args);
+
+	int Len = vsnprintf(NULL, 0, Format, Args__);
+	va_end(Args__);
 
 	if (Len < 0 || Heap->Len >= PTRDIFF_MAX - (size_t)Len - 1) {
 		return -ERANGE;
@@ -53,14 +58,21 @@ static int BifrostHeapFormat__(struct BifrostHeap *Heap, const char *Format, va_
 	size_t New = (size_t)Len + Heap->Len + 1;
 
 	if (New > Heap->Cap) {
-		int Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > New) ? BIFROST_BUFSIZE : New, BIFROST_MEM_RALLOC);
+		int Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, New + BIFROST_BUFSIZE, BIFROST_MEM_RALLOC);
 
 		if (Error < 0) {
 			return Error;
 		}
 	}
 
-	return (vsnprintf(&Heap->Ptr[Heap->Len], Heap->Cap - Heap->Len, Format, Args) < 0) ? -errno : (Heap->Ptr[Heap->Len += (size_t)Len] = '\0');
+	if (vsnprintf(&Heap->Ptr[Heap->Len], Heap->Cap - Heap->Len, Format, Args) < 0) {
+		return -errno;
+	}
+
+	Heap->Len += (size_t)Len;
+	Heap->Ptr[Heap->Len] = '\0';
+
+	return 0;
 }
 
 //+=============================================================================================================+
@@ -79,7 +91,10 @@ static int BifrostHeapFormat__(struct BifrostHeap *Heap, const char *Format, va_
 //| This function has no return value. Invalid function parameters are not handled by this function.            |
 //+=============================================================================================================+
 static inline void BifrostZeroMemory__(void *Ptr, size_t Len) {
-	for (volatile char *Ptr__ = (volatile char *)Ptr; Len > 0; Ptr__[Len -= 1] = 0) {}
+	for (volatile char *Ptr__ = (volatile char *)Ptr; Len > 0; /* ( * .*) */) {
+		Len -= 1;
+		Ptr__[Len] = 0;
+	}
 }
 
 //+=============================================================================================================+
@@ -150,7 +165,13 @@ int BifrostHeapAppend(struct BifrostHeap *Heap, const char *Format, ...) {
 		return -EINVAL;
 	}
 
-	va_list Args; va_start(Args, Format); int Error = BifrostHeapFormat__(Heap, Format, Args); va_end(Args); return Error;
+	va_list Args;
+	va_start(Args, Format);
+
+	int Error = BifrostHeapFormat__(Heap, Format, Args);
+	va_end(Args);
+
+	return Error;
 }
 
 //+=============================================================================================================+
@@ -197,7 +218,13 @@ int BifrostHeapWrite(struct BifrostHeap *Heap, int File, unsigned int Flag, cons
 		Heap->Len = 0;
 	}
 
-	va_list Args; va_start(Args, Format); int Error = BifrostHeapFormat__(Heap, Format, Args); va_end(Args); return (Error < 0) ? Error : BifrostWrite(Heap->Ptr, Heap->Len, File, Flag);
+	va_list Args;
+	va_start(Args, Format);
+
+	int Error = BifrostHeapFormat__(Heap, Format, Args);
+	va_end(Args);
+
+	return (Error < 0) ? Error : BifrostWrite(Heap->Ptr, Heap->Len, File, Flag);
 }
 
 //+=============================================================================================================+
@@ -253,7 +280,8 @@ int BifrostAlloc(void *Ptr__, size_t *Cap, size_t TypeSize, size_t NewCap, unsig
 			BifrostZeroMemory__(&((char *)NewPtr)[*Cap * TypeSize], (NewCap - *Cap) * TypeSize);
 		}
 
-		*Ptr = NewPtr, *Cap = NewCap;
+		*Ptr = NewPtr;
+		*Cap = NewCap;
 	}
 	else {
 		if (Ptr == NULL || *Ptr != NULL || NewCap == 0 || NewCap >= PTRDIFF_MAX || TypeSize == 0 || TypeSize >= PTRDIFF_MAX) {
@@ -264,7 +292,9 @@ int BifrostAlloc(void *Ptr__, size_t *Cap, size_t TypeSize, size_t NewCap, unsig
 			return -ERANGE;
 		}
 
-		if ((*Ptr = malloc(NewCap * TypeSize)) == NULL) {
+		*Ptr = malloc(NewCap * TypeSize);
+
+		if (*Ptr == NULL) {
 			return -errno;
 		}
 

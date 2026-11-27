@@ -1,7 +1,7 @@
 //+=============================================================================================================+
 //| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
 //+=============================================================================================================+
-//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//| This file is part of Bifrost: `https://codeberg.org/Lanre/Bifrost'.                                         |
 //+=============================================================================================================+
 //| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
 //| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
@@ -12,18 +12,19 @@
 //| License for more details.                                                                                   |
 //|                                                                                                             |
 //| You should have received a copy of the GNU General Public License along with this program. If not, see      |
-//| <https://www.gnu.org/licenses/>.                                                                            |
+//| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
 #if !defined(_POSIX_C_SOURCE)
 	#define _POSIX_C_SOURCE (200809L)
 #endif
 
-#include <Bifrost.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <string.h>
 #include <sys/wait.h>
+
+#include "Bifrost.h"
 
 //+=============================================================================================================+
 //| Anonymous pipes to the standard streams of a child process.                                                 |
@@ -71,11 +72,24 @@ static int BifrostValidate__(struct BifrostStdio *Stdinp, struct BifrostStdio *S
 	struct BifrostStdio *Stdio[] = { Stdinp, Stderr, Stdout };
 
 	for (size_t Index = 0; Index < sizeof(Stdio) / sizeof(Stdio[0]); Index += 1) {
-		if (Stdio[Index] != NULL && ((Stdio[Index]->Flag == BIFROST_STDIO_USERFD && Stdio[Index]->File >= 0) || Stdio[Index]->Flag == BIFROST_STDIO_ASPIPE || Stdio[Index]->Flag == BIFROST_STDIO_PARENT)) {
-			continue;
+		if (Stdio[Index] == NULL) {
+			return -EINVAL;
 		}
 
-		return -EINVAL;
+		switch (Stdio[Index]->Flag) {
+			case BIFROST_STDIO_USERFD:
+				if (Stdio[Index]->File < 0) {
+					return -EINVAL;
+				}
+				// Fallthrough.
+
+			case BIFROST_STDIO_ASPIPE:
+			case BIFROST_STDIO_PARENT:
+				break;
+
+			default:
+				return -EINVAL;
+		}
 	}
 
 	return 0;
@@ -107,19 +121,40 @@ static int BifrostCreatePipes__(struct BifrostPipe__ *InpPipe, struct BifrostPip
 	int Pipe[2] = { -1, -1 };
 
 	if (InpPipe->Ptr->Flag == BIFROST_STDIO_ASPIPE) {
-		if (pipe(Pipe) < 0 || fcntl(InpPipe->RdEnd = Pipe[0], F_SETFL, O_RDONLY | O_NONBLOCK) < 0 || fcntl(InpPipe->WrEnd = Pipe[1], F_SETFL, O_WRONLY | O_NONBLOCK) < 0) {
+		if (pipe(Pipe) < 0) {
+			return -errno;
+		}
+
+		InpPipe->RdEnd = Pipe[0];
+		InpPipe->WrEnd = Pipe[1];
+
+		if (fcntl(InpPipe->RdEnd, F_SETFL, O_RDONLY | O_NONBLOCK) < 0 || fcntl(InpPipe->WrEnd, F_SETFL, O_WRONLY | O_NONBLOCK) < 0) {
 			return -errno;
 		}
 	}
 
 	if (ErrPipe->Ptr->Flag == BIFROST_STDIO_ASPIPE) {
-		if (pipe(Pipe) < 0 || fcntl(ErrPipe->RdEnd = Pipe[0], F_SETFL, O_RDONLY | O_NONBLOCK) < 0 || fcntl(ErrPipe->WrEnd = Pipe[1], F_SETFL, O_WRONLY | O_NONBLOCK) < 0) {
+		if (pipe(Pipe) < 0) {
+			return -errno;
+		}
+
+		ErrPipe->RdEnd = Pipe[0];
+		ErrPipe->WrEnd = Pipe[1];
+
+		if (fcntl(ErrPipe->RdEnd, F_SETFL, O_RDONLY | O_NONBLOCK) < 0 || fcntl(ErrPipe->WrEnd, F_SETFL, O_WRONLY | O_NONBLOCK) < 0) {
 			return -errno;
 		}
 	}
 
 	if (OutPipe->Ptr->Flag == BIFROST_STDIO_ASPIPE) {
-		if (pipe(Pipe) < 0 || fcntl(OutPipe->RdEnd = Pipe[0], F_SETFL, O_RDONLY | O_NONBLOCK) < 0 || fcntl(OutPipe->WrEnd = Pipe[1], F_SETFL, O_WRONLY | O_NONBLOCK) < 0) {
+		if (pipe(Pipe) < 0) {
+			return -errno;
+		}
+
+		OutPipe->RdEnd = Pipe[0];
+		OutPipe->WrEnd = Pipe[1];
+
+		if (fcntl(OutPipe->RdEnd, F_SETFL, O_RDONLY | O_NONBLOCK) < 0 || fcntl(OutPipe->WrEnd, F_SETFL, O_WRONLY | O_NONBLOCK) < 0) {
 			return -errno;
 		}
 	}
@@ -147,33 +182,15 @@ static int BifrostCreatePipes__(struct BifrostPipe__ *InpPipe, struct BifrostPip
 //+=============================================================================================================+
 static int BifrostClosePipes__(struct BifrostPipe__ InpPipe, struct BifrostPipe__ ErrPipe, struct BifrostPipe__ OutPipe, int Error) {
 	if (InpPipe.Ptr->Flag == BIFROST_STDIO_ASPIPE) {
-		if (InpPipe.RdEnd != -1) {
-			(void)close(InpPipe.RdEnd);
-		}
-
-		if (InpPipe.WrEnd != -1) {
-			(void)close(InpPipe.WrEnd);
-		}
+		(void)BifrostCloseFiles(Error, 2, InpPipe.RdEnd, InpPipe.WrEnd);
 	}
 
 	if (ErrPipe.Ptr->Flag == BIFROST_STDIO_ASPIPE) {
-		if (ErrPipe.RdEnd != -1) {
-			(void)close(ErrPipe.RdEnd);
-		}
-
-		if (ErrPipe.WrEnd != -1) {
-			(void)close(ErrPipe.WrEnd);
-		}
+		(void)BifrostCloseFiles(Error, 2, ErrPipe.RdEnd, ErrPipe.WrEnd);
 	}
 
 	if (OutPipe.Ptr->Flag == BIFROST_STDIO_ASPIPE) {
-		if (OutPipe.RdEnd != -1) {
-			(void)close(OutPipe.RdEnd);
-		}
-
-		if (OutPipe.WrEnd != -1) {
-			(void)close(OutPipe.WrEnd);
-		}
+		(void)BifrostCloseFiles(Error, 2, OutPipe.RdEnd, OutPipe.WrEnd);
 	}
 
 	return Error;
@@ -210,8 +227,9 @@ static int BifrostDuplicatePipes__(struct BifrostPipe__ *InpPipe, struct Bifrost
 				Error = -errno;
 			}
 
-			(void)close(InpPipe->RdEnd), InpPipe->RdEnd = -1;
-			(void)close(InpPipe->WrEnd), InpPipe->WrEnd = -1;
+			(void)BifrostCloseFiles(-1, 2, InpPipe->RdEnd, InpPipe->WrEnd);
+			InpPipe->RdEnd = -1;
+			InpPipe->WrEnd = -1;
 			break;
 
 		case BIFROST_STDIO_USERFD:
@@ -228,8 +246,9 @@ static int BifrostDuplicatePipes__(struct BifrostPipe__ *InpPipe, struct Bifrost
 				Error = -errno;
 			}
 
-			(void)close(ErrPipe->RdEnd), ErrPipe->RdEnd = -1;
-			(void)close(ErrPipe->WrEnd), ErrPipe->WrEnd = -1;
+			(void)BifrostCloseFiles(-1, 2, ErrPipe->RdEnd, ErrPipe->WrEnd);
+			ErrPipe->RdEnd = -1;
+			ErrPipe->WrEnd = -1;
 			break;
 
 		case BIFROST_STDIO_USERFD:
@@ -246,8 +265,9 @@ static int BifrostDuplicatePipes__(struct BifrostPipe__ *InpPipe, struct Bifrost
 				Error = -errno;
 			}
 
-			(void)close(OutPipe->RdEnd), OutPipe->RdEnd = -1;
-			(void)close(OutPipe->WrEnd), OutPipe->WrEnd = -1;
+			(void)BifrostCloseFiles(-1, 2, OutPipe->RdEnd, OutPipe->WrEnd);
+			OutPipe->RdEnd = -1;
+			OutPipe->WrEnd = -1;
 			break;
 
 		case BIFROST_STDIO_USERFD:
@@ -273,7 +293,7 @@ static int BifrostDuplicatePipes__(struct BifrostPipe__ *InpPipe, struct Bifrost
 //| - Envp:                                                                                                     |
 //|   The environment of the program to execute. If Envp is passed in as NULL, the environment of the           |
 //|   parent process will be inherited by the child process. If Envp is non-NULL, it must refer to a NULL       |
-//|   terminated array of NUL terminated strings in the form 'NAME=CONTENT'.                                    |
+//|   terminated array of NUL terminated strings in the form `NAME=CONTENT'.                                    |
 //|                                                                                                             |
 //| - Cwd:                                                                                                      |
 //|   The current working directory of the program to execute. If Cwd is passed in as NULL, the current         |
@@ -315,7 +335,9 @@ int BifrostProcInit(char *Argv[], char *Envp[], const char *Cwd, struct BifrostS
 		return BifrostClosePipes__(InpPipe, ErrPipe, OutPipe, Error);
 	}
 
-	switch (Error = fork()) {
+	Error = fork();
+
+	switch (Error) {
 		case -1:
 			return BifrostClosePipes__(InpPipe, ErrPipe, OutPipe, -errno);
 
@@ -335,15 +357,15 @@ int BifrostProcInit(char *Argv[], char *Envp[], const char *Cwd, struct BifrostS
 
 		default:
 			if (Stdinp->Flag == BIFROST_STDIO_ASPIPE) {
-				(void)close(InpPipe.RdEnd), InpPipe.RdEnd = -1, Stdinp->File = InpPipe.WrEnd;
+				Stdinp->File = BifrostCloseFiles(InpPipe.WrEnd, 1, InpPipe.RdEnd);
 			}
 
 			if (Stderr->Flag == BIFROST_STDIO_ASPIPE) {
-				(void)close(ErrPipe.WrEnd), ErrPipe.WrEnd = -1, Stderr->File = ErrPipe.RdEnd;
+				Stderr->File = BifrostCloseFiles(ErrPipe.RdEnd, 1, ErrPipe.WrEnd);
 			}
 
 			if (Stdout->Flag == BIFROST_STDIO_ASPIPE) {
-				(void)close(OutPipe.WrEnd), OutPipe.WrEnd = -1, Stdout->File = OutPipe.RdEnd;
+				Stdout->File = BifrostCloseFiles(OutPipe.RdEnd, 1, OutPipe.WrEnd);
 			}
 
 			return Error;
@@ -365,21 +387,23 @@ int BifrostProcInit(char *Argv[], char *Envp[], const char *Cwd, struct BifrostS
 //| will return a negative number that corresponds to the detected error, i.e., -errno.                         |
 //+=============================================================================================================+
 int BifrostProcWait(int Pid) {
-	if (Pid <= 0) {
-		return -EINVAL;
+	if (Pid > 0) {
+		int Error = 0;
+
+		while (1) {
+			if (waitpid((pid_t)Pid, &Error, 0) < 0) {
+				return -errno;
+			}
+
+			if (WIFEXITED(Error) == 1) {
+				return (signed char)WEXITSTATUS(Error);
+			}
+
+			if (WIFSIGNALED(Error) == 1) {
+				return 1;
+			}
+		}
 	}
 
-	for (int Error = 0; /* (* ~ *) */; /* ( * .*) */) {
-		if (waitpid((pid_t)Pid, &Error, 0) < 0) {
-			return -errno;
-		}
-
-		if (WIFEXITED(Error) == 1) {
-			return (signed char)WEXITSTATUS(Error);
-		}
-
-		if (WIFSIGNALED(Error) == 1) {
-			return 1;
-		}
-	}
+	return -EINVAL;
 }

@@ -1,7 +1,7 @@
 //+=============================================================================================================+
 //| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
 //+=============================================================================================================+
-//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//| This file is part of Bifrost: `https://codeberg.org/Lanre/Bifrost'.                                         |
 //+=============================================================================================================+
 //| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
 //| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
@@ -12,14 +12,13 @@
 //| License for more details.                                                                                   |
 //|                                                                                                             |
 //| You should have received a copy of the GNU General Public License along with this program. If not, see      |
-//| <https://www.gnu.org/licenses/>.                                                                            |
+//| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
 #if !defined(_GNU_SOURCE)
 	#define _GNU_SOURCE (1)
 #endif
 
-#include <Bifrost.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -28,6 +27,8 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+
+#include "Bifrost.h"
 
 //+=============================================================================================================+
 //| getdents64(2).                                                                                              |
@@ -53,7 +54,12 @@
 //| corresponds to the detected error.                                                                          |
 //+=============================================================================================================+
 static int BifrostRemoveChildren__(void *DirPtr, size_t DirLen, int *DirFd) {
-	long long int Error = 0; size_t Cursor = 0; size_t Len = 0; struct dirent64 *Dirent = NULL;
+	long long int Error = 0;
+
+	size_t Cursor = 0;
+	size_t Len = 0;
+
+	struct dirent64 *Dirent = NULL;
 
 	while (1) {
 		Error = GETDENTS64__(*DirFd, DirPtr, DirLen);
@@ -69,27 +75,38 @@ static int BifrostRemoveChildren__(void *DirPtr, size_t DirLen, int *DirFd) {
 		for (Cursor = 0, Len = (size_t)Error; Cursor < Len; Cursor += Dirent->d_reclen) {
 			Dirent = (void *)&((char *)DirPtr)[Cursor];
 
-			if (Dirent->d_name[0] == '\0' || (Dirent->d_name[0] == '.' && (Dirent->d_name[1] == '\0' || (Dirent->d_name[1] == '.' && Dirent->d_name[2] == '\0')))) {
+			if (strcmp(Dirent->d_name, ".") == 0 || strcmp(Dirent->d_name, "..") == 0 || unlinkat(*DirFd, Dirent->d_name, (Dirent->d_type != DT_DIR) ? 0 : AT_REMOVEDIR) == 0) {
 				continue;
 			}
 
-			if (unlinkat(*DirFd, Dirent->d_name, (Dirent->d_type != DT_DIR) ? 0 : AT_REMOVEDIR) < 0) {
-				if (errno != ENOTEMPTY || (Error = openat(*DirFd, Dirent->d_name, O_RDONLY | O_DIRECTORY | O_NONBLOCK | O_NOFOLLOW)) < 0) {
-					return -errno;
-				}
-
-				(void)close(*DirFd), *DirFd = (int)Error, Error = BifrostRemoveChildren__(DirPtr, DirLen, DirFd);
-
-				if (Error < 0) {
-					return (int)Error;
-				}
-
-				if ((Error = openat(*DirFd, "..", O_RDONLY | O_DIRECTORY | O_NONBLOCK | O_NOFOLLOW)) < 0) {
-					return -errno;
-				}
-
-				(void)close(*DirFd), *DirFd = (int)Error; break;
+			if (errno != ENOTEMPTY) {
+				return -errno;
 			}
+
+			Error = openat(*DirFd, Dirent->d_name, O_RDONLY | O_DIRECTORY | O_NONBLOCK | O_NOFOLLOW);
+
+			if (Error < 0) {
+				return -errno;
+			}
+
+			(void)close(*DirFd);
+			*DirFd = (int)Error;
+
+			Error = BifrostRemoveChildren__(DirPtr, DirLen, DirFd);
+
+			if (Error < 0) {
+				return (int)Error;
+			}
+
+			Error = openat(*DirFd, "..", O_RDONLY | O_DIRECTORY | O_NONBLOCK | O_NOFOLLOW);
+
+			if (Error < 0) {
+				return -errno;
+			}
+
+			(void)close(*DirFd);
+			*DirFd = (int)Error;
+			break;
 		}
 	}
 }
@@ -114,7 +131,8 @@ static int BifrostRemoveChildren__(void *DirPtr, size_t DirLen, int *DirFd) {
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 int BifrostBasename(struct BifrostHeap *Heap, const char *Path) {
-	size_t Prefix = 0; int Error = BifrostFlatten(Heap, Path, &Prefix);
+	size_t Prefix = 0;
+	int Error = BifrostFlatten(Heap, Path, &Prefix);
 
 	if (Error < 0) {
 		return Error;
@@ -126,10 +144,21 @@ int BifrostBasename(struct BifrostHeap *Heap, const char *Path) {
 
 	for (struct BifrostToken Token = { 0 }; BifrostRsplit(&Token, &Heap->Ptr[Prefix], Heap->Len - Prefix, BIFROST_PATHSEP) == 0; /* ( * .*) */) {
 		if (Token.Len == 0) {
-			return Heap->Ptr[Heap->Len] = '\0';
+			Heap->Ptr[Heap->Len] = '\0';
+		}
+		else {
+			if (Heap->Ptr[Heap->Len] == BIFROST_PATHSEP[0]) {
+				Heap->Len = Token.Len + 1;
+			}
+			else {
+				Heap->Len = Token.Len;
+			}
+
+			(void)memmove(Heap->Ptr, Token.Ptr, Heap->Len);
+			Heap->Ptr[Heap->Len] = '\0';
 		}
 
-		return memmove(Heap->Ptr, Token.Ptr, Heap->Len = (Heap->Ptr[Heap->Len] == BIFROST_PATHSEP[0]) ? Token.Len + 1 : Token.Len), Heap->Ptr[Heap->Len] = '\0';
+		return 0;
 	}
 
 	// Unreachable.
@@ -149,7 +178,7 @@ int BifrostBasename(struct BifrostHeap *Heap, const char *Path) {
 //|   passed to this function.                                                                                  |
 //|                                                                                                             |
 //| - VarArg:                                                                                                   |
-//|   The file descriptors to close. VarArg must either contain valid open file descriptors or AT_FDCWD.        |
+//|   The file descriptors to close. VarArg must contain valid open file descriptors.                           |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -163,9 +192,11 @@ int BifrostCloseFiles(int Error, int Count, ... /* int */) {
 	for (va_start(Args, Count); Count > 0; Count -= 1) {
 		File = va_arg(Args, int);
 
-		if (File != AT_FDCWD) {
-			(void)close(File);
+		if (File < 0 || File == AT_FDCWD) {
+			continue;
 		}
+
+		(void)close(File);
 	}
 
 	va_end(Args);
@@ -200,7 +231,8 @@ int BifrostCloseFiles(int Error, int Count, ... /* int */) {
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mode, unsigned int Flag) {
-	size_t Prefix = 0; int Error = BifrostFlatten(Heap, Path, &Prefix);
+	size_t Prefix = 0;
+	int Error = BifrostFlatten(Heap, Path, &Prefix);
 
 	if (Error < 0) {
 		return Error;
@@ -210,7 +242,11 @@ int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mo
 	int NewFd = AT_FDCWD;
 
 	if (Prefix != 0) {
-		char Tmp = Heap->Ptr[Prefix]; Heap->Ptr[Prefix] = '\0', NewFd = openat(NewFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK), Heap->Ptr[Prefix] = Tmp;
+		char Tmp = Heap->Ptr[Prefix];
+		Heap->Ptr[Prefix] = '\0';
+
+		NewFd = openat(NewFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
+		Heap->Ptr[Prefix] = Tmp;
 
 		if (NewFd < 0) {
 			return -errno;
@@ -228,41 +264,53 @@ int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mo
 	for (struct BifrostToken Token = { 0 }; BifrostSplit(&Token, &Heap->Ptr[Prefix], Heap->Len - Prefix, BIFROST_PATHSEP) == 0; /* ( * .*) */) {
 		if (Token.Len == 2 && Token.Ptr[0] == '.' && Token.Ptr[1] == '.') {
 			if (OldFd != AT_FDCWD) {
-				(void)close(NewFd), NewFd = OldFd, OldFd = AT_FDCWD;
+				NewFd = BifrostCloseFiles(OldFd, 1, NewFd);
+				OldFd = AT_FDCWD;
 				continue;
 			}
 
 			Error = openat(NewFd, "..", O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 
 			if (Error < 0) {
+				return BifrostCloseFiles(-errno, 1, NewFd);
+			}
+			else {
+				NewFd = BifrostCloseFiles(Error, 1, NewFd);
+				continue;
+			}
+		}
+
+		Token.Ptr[Token.Len] = '\0';
+		Error = openat(NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
+
+		if (Error < 0) {
+			if (errno != ENOENT) {
 				return BifrostCloseFiles(-errno, 2, OldFd, NewFd);
 			}
 
-			NewFd = BifrostCloseFiles(Error, 1, NewFd);
-			continue;
-		}
+			if (Token.Ind >= Heap->Len) {
+				Error = 0;
 
-		Token.Ptr[Token.Len] = '\0', Error = openat(NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
-
-		if (Error < 0) {
-			if ((Error = -errno) == -ENOENT) {
-				if (Token.Ind >= Heap->Len) {
-					return BifrostCloseFiles((mkdirat(NewFd, Token.Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH) < 0 || fchmodat(NewFd, Token.Ptr, Mode, AT_SYMLINK_NOFOLLOW) < 0) ? -errno : 0, 2, OldFd, NewFd);
+				if (mkdirat(NewFd, Token.Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH) < 0 || fchmodat(NewFd, Token.Ptr, Mode, AT_SYMLINK_NOFOLLOW) < 0) {
+					Error = -errno;
 				}
 
-				if ((Flag & BIFROST_PATH_CREATEALL) == BIFROST_PATH_CREATEALL) {
-					if (mkdirat(NewFd, Token.Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH) < 0 || (Error = openat(NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK)) < 0) {
-						Error = -errno;
-					}
-				}
-			}
-
-			if (Error < 0) {
 				return BifrostCloseFiles(Error, 2, OldFd, NewFd);
 			}
+
+			if ((Flag & BIFROST_PATH_CREATEALL) != BIFROST_PATH_CREATEALL || mkdirat(NewFd, Token.Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH) < 0) {
+				return BifrostCloseFiles(-errno, 2, OldFd, NewFd);
+			}
+
+			Error = openat(NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
+
+			if (Error < 0) {
+				return BifrostCloseFiles(-errno, 2, OldFd, NewFd);
+			}
 		}
 
-		OldFd = (OldFd != AT_FDCWD) ? ((void)close(OldFd), NewFd) : NewFd, NewFd = Error;
+		OldFd = BifrostCloseFiles(NewFd, 1, OldFd);
+		NewFd = Error;
 	}
 
 ExitFunction:
@@ -289,7 +337,8 @@ ExitFunction:
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 int BifrostDirname(struct BifrostHeap *Heap, const char *Path) {
-	size_t Prefix = 0; int Error = BifrostFlatten(Heap, Path, &Prefix);
+	size_t Prefix = 0;
+	int Error = BifrostFlatten(Heap, Path, &Prefix);
 
 	if (Error < 0) {
 		return Error;
@@ -303,10 +352,16 @@ int BifrostDirname(struct BifrostHeap *Heap, const char *Path) {
 		Heap->Len -= Token.Len;
 
 		if (Heap->Len == 0) {
-			Heap->Ptr[0] = '.', Heap->Len = 1;
+			Heap->Ptr[0] = '.';
+			Heap->Len = 1;
 		}
 
-		return (Heap->Ptr[(Heap->Len > Prefix && Heap->Ptr[Heap->Len - 1] == BIFROST_PATHSEP[0]) ? Heap->Len -= 1 : Heap->Len] = '\0');
+		if (Heap->Len > Prefix && Heap->Ptr[Heap->Len - 1] == BIFROST_PATHSEP[0]) {
+			Heap->Len -= 1;
+		}
+
+		Heap->Ptr[Heap->Len] = '\0';
+		return 0;
 	}
 
 	// Unreachable.
@@ -333,9 +388,12 @@ int BifrostExecPath(struct BifrostHeap *Heap) {
 		return -EINVAL;
 	}
 
-	for (long long int Error = 0; /* (* ~ *) */; /* ( * .*) */) {
-		if (Heap->Cap < (size_t)Error + 1) {
-			Error = (Error * 2) + 1, Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Error) ? BIFROST_BUFSIZE : (size_t)Error, BIFROST_MEM_RALLOC);
+	Heap->Len = 0;
+	long long int Error = 0;
+
+	while (1) {
+		if (Heap->Len + 1 > Heap->Cap) {
+			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, Heap->Len + 1 + BIFROST_BUFSIZE, BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return (int)Error;
@@ -344,8 +402,15 @@ int BifrostExecPath(struct BifrostHeap *Heap) {
 
 		Error = readlink("/proc/self/exe", Heap->Ptr, Heap->Cap);
 
-		if (Error != (long long int)Heap->Cap) {
-			return (Error < 0) ? -errno : (Heap->Ptr[Heap->Len = (size_t)Error] = '\0');
+		if (Error < 0) {
+			return -errno;
+		}
+
+		Heap->Len = (size_t)Error;
+
+		if (Heap->Len < Heap->Cap) {
+			Heap->Ptr[Heap->Len] = '\0';
+			return 0;
 		}
 	}
 }
@@ -381,18 +446,20 @@ int BifrostFlatten(struct BifrostHeap *Heap, const char *Path, size_t *Prefix__)
 
 	size_t Len = strlen(Path);
 
-	if (Heap->Cap < Len + 1) {
-		int Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Len + 1) ? BIFROST_BUFSIZE : Len + 1, BIFROST_MEM_RALLOC);
+	if (Len + 1 > Heap->Cap) {
+		int Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + Len + 1, BIFROST_MEM_RALLOC);
 
 		if (Error < 0) {
 			return Error;
 		}
 	}
 
-	Heap->Len = 0; size_t Prefix = (Path[0] != BIFROST_PATHSEP[0]) ? 0 : ((Path[0] == Path[1] && Path[0] != Path[2]) ? 2 : 1);
+	Heap->Len = 0;
+	size_t Prefix = (Path[0] != BIFROST_PATHSEP[0]) ? 0 : ((Path[0] == Path[1] && Path[0] != Path[2]) ? 2 : 1);
 
 	if (Prefix != 0) {
-		(void)memcpy(Heap->Ptr, Path, Heap->Len = Prefix);
+		Heap->Len = Prefix;
+		(void)memcpy(Heap->Ptr, Path, Heap->Len);
 
 		if (Prefix == Len) {
 			goto ExitFunction;
@@ -401,7 +468,12 @@ int BifrostFlatten(struct BifrostHeap *Heap, const char *Path, size_t *Prefix__)
 
 	for (struct BifrostToken Token = { 0 }; BifrostSplit(&Token, (char *)&Path[Prefix], Len - Prefix, BIFROST_PATHSEP) == 0; /* ( * .*) */) {
 		if (Token.Len != 0 && (Token.Len != 1 || Token.Ptr[0] != '.')) {
-			memcpy(&Heap->Ptr[Heap->Len], Token.Ptr, Token.Len += ((Token.Ind > Len - Prefix) ? 0 : 1)), Heap->Len += Token.Len;
+			if (Token.Ind <= Len - Prefix) {
+				Token.Len += 1;
+			}
+
+			(void)memcpy(&Heap->Ptr[Heap->Len], Token.Ptr, Token.Len);
+			Heap->Len += Token.Len;
 		}
 	}
 
@@ -410,7 +482,13 @@ ExitFunction:
 		*Prefix__ = Prefix;
 	}
 
-	return (Heap->Ptr[(Heap->Len == 0) ? (Heap->Ptr[0] = '.', Heap->Len += 1) : Heap->Len] = '\0');
+	if (Heap->Len == 0) {
+		Heap->Ptr[0] = '.';
+		Heap->Len += 1;
+	}
+
+	Heap->Ptr[Heap->Len] = '\0';
+	return 0;
 }
 
 //+=============================================================================================================+
@@ -436,15 +514,19 @@ int BifrostGetPath(struct BifrostHeap *Heap, int File) {
 		return -EINVAL;
 	}
 
-	long long int Error = BifrostHeapAppend((Heap->Len = 0, Heap), "/proc/self/fd/%d", File);
+	Heap->Len = 0;
+	long long int Error = BifrostHeapAppend(Heap, "/proc/self/fd/%d", File);
 
 	if (Error < 0) {
 		return (int)Error;
 	}
 
-	for (size_t OldLen = Heap->Len + 1; /* (* ~ *) */; /* ( * .*) */) {
-		if (Heap->Cap - OldLen < (size_t)Error + 1) {
-			Error = (Error * 2) + 1, Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, (BIFROST_BUFSIZE > Error) ? BIFROST_BUFSIZE : (size_t)Error, BIFROST_MEM_RALLOC);
+	size_t OldLen = Heap->Len + 1;
+	Heap->Len = 0;
+
+	while (1) {
+		if (Heap->Len + 1 > Heap->Cap - OldLen) {
+			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + Heap->Len + 1 + OldLen, BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return (int)Error;
@@ -453,8 +535,16 @@ int BifrostGetPath(struct BifrostHeap *Heap, int File) {
 
 		Error = readlink(Heap->Ptr, &Heap->Ptr[OldLen], Heap->Cap - OldLen);
 
-		if (Error != (long long int)(Heap->Cap - OldLen)) {
-			return (Error < 0) ? -errno : (memmove(Heap->Ptr, &Heap->Ptr[OldLen], Heap->Len = (size_t)Error), Heap->Ptr[Heap->Len] = '\0');
+		if (Error < 0) {
+			return -errno;
+		}
+
+		Heap->Len = (size_t)Error;
+
+		if (Heap->Len < Heap->Cap - OldLen) {
+			(void)memmove(Heap->Ptr, &Heap->Ptr[OldLen], Heap->Len);
+			Heap->Ptr[Heap->Len] = '\0';
+			return 0;
 		}
 	}
 }
@@ -498,7 +588,11 @@ int BifrostOpen(struct BifrostHeap *Heap, const char *Path, int OpenFlag, int Op
 	int NewFd = AT_FDCWD;
 
 	if (Prefix != 0) {
-		char Tmp = Heap->Ptr[Prefix]; Heap->Ptr[Prefix] = '\0', NewFd = openat(NewFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK), Heap->Ptr[Prefix] = Tmp;
+		char Tmp = Heap->Ptr[Prefix];
+		Heap->Ptr[Prefix] = '\0';
+
+		NewFd = openat(NewFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
+		Heap->Ptr[Prefix] = Tmp;
 
 		if (NewFd < 0) {
 			return -errno;
@@ -512,27 +606,31 @@ int BifrostOpen(struct BifrostHeap *Heap, const char *Path, int OpenFlag, int Op
 	for (struct BifrostToken Token = { 0 }; BifrostSplit(&Token, &Heap->Ptr[Prefix], Heap->Len - Prefix, BIFROST_PATHSEP) == 0; /* ( * .*) */) {
 		if (Token.Len == 2 && Token.Ptr[0] == '.' && Token.Ptr[1] == '.') {
 			if (OldFd != AT_FDCWD) {
-				(void)close(NewFd), NewFd = OldFd, OldFd = AT_FDCWD;
+				NewFd = BifrostCloseFiles(OldFd, 1, NewFd);
+				OldFd = AT_FDCWD;
 				continue;
 			}
 
 			Error = openat(NewFd, "..", O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 
 			if (Error < 0) {
-				return BifrostCloseFiles(-errno, 2, OldFd, NewFd);
+				return BifrostCloseFiles(-errno, 1, NewFd);
 			}
-
-			NewFd = (NewFd != AT_FDCWD) ? ((void)close(NewFd), Error) : Error;
-			continue;
+			else {
+				NewFd = BifrostCloseFiles(Error, 1, NewFd);
+				continue;
+			}
 		}
 
-		Token.Ptr[Token.Len] = '\0', Error = openat(NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
+		Token.Ptr[Token.Len] = '\0';
+		Error = openat(NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 
 		if (Error < 0) {
 			return BifrostCloseFiles(-errno, 2, OldFd, NewFd);
 		}
 
-		OldFd = (OldFd != AT_FDCWD) ? ((void)close(OldFd), NewFd) : NewFd, NewFd = Error;
+		OldFd = BifrostCloseFiles(NewFd, 1, OldFd);
+		NewFd = Error;
 	}
 
 ExitFunction:
@@ -543,10 +641,18 @@ ExitFunction:
 	}
 
 	if (Heap->Len == Prefix && Heap->Ptr[0] == BIFROST_PATHSEP[0]) {
-		return NewFd;
+		Error = NewFd;
+		NewFd = AT_FDCWD;
+	}
+	else {
+		Error = openat(NewFd, Heap->Ptr, OpenFlag, OpenMode);
+
+		if (Error < 0) {
+			Error = -errno;
+		}
 	}
 
-	return BifrostCloseFiles(((Error = openat(NewFd, Heap->Ptr, OpenFlag, OpenMode)) < 0) ? -errno : Error, 2, OldFd, NewFd);
+	return BifrostCloseFiles(Error, 2, OldFd, NewFd);
 }
 
 //+=============================================================================================================+
@@ -604,31 +710,47 @@ int BifrostOpenat(struct BifrostHeap *Heap, int DirFd, const char *Path, int Ope
 	for (struct BifrostToken Token = { 0 }; BifrostSplit(&Token, Heap->Ptr, Heap->Len, BIFROST_PATHSEP) == 0; /* ( * .*) */) {
 		if (Token.Len == 2 && Token.Ptr[0] == '.' && Token.Ptr[1] == '.') {
 			if (OldFd != AT_FDCWD) {
-				(void)close(NewFd), NewFd = OldFd, OldFd = AT_FDCWD;
+				NewFd = BifrostCloseFiles(OldFd, 1, NewFd);
+				OldFd = AT_FDCWD;
 				continue;
 			}
 
 			Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, "..", O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 
 			if (Error < 0) {
-				return BifrostCloseFiles(-errno, 2, OldFd, NewFd);
+				return BifrostCloseFiles(-errno, 1, NewFd);
 			}
-
-			NewFd = (NewFd != AT_FDCWD) ? ((void)close(NewFd), Error) : Error;
-			continue;
+			else {
+				NewFd = BifrostCloseFiles(Error, 1, NewFd);
+				continue;
+			}
 		}
 
-		Token.Ptr[Token.Len] = '\0', Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
+		Token.Ptr[Token.Len] = '\0';
+		Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 
 		if (Error < 0) {
 			return BifrostCloseFiles(-errno, 2, OldFd, NewFd);
 		}
 
-		OldFd = (OldFd != AT_FDCWD) ? ((void)close(OldFd), NewFd) : NewFd, NewFd = Error;
+		OldFd = BifrostCloseFiles(NewFd, 1, OldFd);
+		NewFd = Error;
 	}
 
 ExitFunction:
-	return BifrostCloseFiles(((Error = BifrostBasename(Heap, Path)) < 0 || ((Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Heap->Ptr, OpenFlag, OpenMode)) >= 0)) ? Error : -errno, 2, OldFd, NewFd);
+	Error = BifrostBasename(Heap, Path);
+
+	if (Error < 0) {
+		return BifrostCloseFiles(Error, 2, OldFd, NewFd);
+	}
+
+	Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Heap->Ptr, OpenFlag, OpenMode);
+
+	if (Error < 0) {
+		Error = -errno;
+	}
+
+	return BifrostCloseFiles(Error, 2, OldFd, NewFd);
 }
 
 //+=============================================================================================================+
@@ -657,7 +779,8 @@ int BifrostRemove(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 		return -EINVAL;
 	}
 
-	int Error = 0; size_t New = (strlen(Path) * 2) + 1 + BifrostAlignLen(BIFROST_BUFSIZE * 4, sizeof(struct dirent64), __alignof__(struct dirent64));
+	int Error = 0;
+	size_t New = (strlen(Path) * 2) + 1 + BifrostAlignLen(BIFROST_BUFSIZE * 4, sizeof(struct dirent64), __alignof__(struct dirent64));
 
 	if (New > Heap->Cap) {
 		Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, New, BIFROST_MEM_RALLOC);
@@ -669,24 +792,42 @@ int BifrostRemove(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 
 	Error = BifrostDirname(Heap, Path);
 
-	if (Error < 0 || (Error = BifrostOpen(&(struct BifrostHeap) { .Ptr = &Heap->Ptr[Heap->Len + 1], .Len = 0, .Cap = Heap->Cap - (Heap->Len + 1) }, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0)) < 0) {
+	if (Error < 0) {
 		return Error;
 	}
 
-	int OldFd = Error; Error = BifrostBasename(Heap, Path);
+	int OldFd = BifrostOpen(&(struct BifrostHeap) { .Ptr = &Heap->Ptr[Heap->Len + 1], .Len = 0, .Cap = Heap->Cap - (Heap->Len + 1) }, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
+
+	if (OldFd < 0) {
+		return OldFd;
+	}
+
+	Error = BifrostBasename(Heap, Path);
 
 	if (Error < 0) {
 		return BifrostCloseFiles(Error, 1, OldFd);
 	}
 
 	if (Heap->Ptr[Heap->Len - 1] != BIFROST_PATHSEP[0]) {
-		if ((Error = unlinkat(OldFd, Heap->Ptr, 0)) == 0 || (Error = -errno) != -EISDIR) {
+		Error = 0;
+
+		if (unlinkat(OldFd, Heap->Ptr, 0) < 0) {
+			Error = -errno;
+		}
+
+		if (Error == 0 || Error != -EISDIR) {
 			return BifrostCloseFiles(Error, 1, OldFd);
 		}
 	}
 
 	if ((Flag & BIFROST_PATH_REMOVEALL) != BIFROST_PATH_REMOVEALL) {
-		return BifrostCloseFiles((unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) ? -errno : 0, 1, OldFd);
+		Error = 0;
+
+		if (unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) {
+			Error = -errno;
+		}
+
+		return BifrostCloseFiles(Error, 1, OldFd);
 	}
 
 	int NewFd = openat(OldFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK | O_NOFOLLOW);
@@ -695,5 +836,13 @@ int BifrostRemove(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 		return BifrostCloseFiles(-errno, 1, OldFd);
 	}
 
-	return BifrostCloseFiles(((Error = BifrostRemoveChildren__(BifrostAlignPtr(&Heap->Ptr[Heap->Len + 1], __alignof__(struct dirent64)), BIFROST_BUFSIZE * 4, &NewFd)) < 0) ? Error : ((unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) ? -errno : 0), 2, OldFd, NewFd);
+	Error = BifrostRemoveChildren__(BifrostAlignPtr(&Heap->Ptr[Heap->Len + 1], __alignof__(struct dirent64)), BIFROST_BUFSIZE * 4, &NewFd);
+
+	if (Error == 0) {
+		if (unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) {
+			Error = -errno;
+		}
+	}
+
+	return BifrostCloseFiles(Error, 2, OldFd, NewFd);
 }
