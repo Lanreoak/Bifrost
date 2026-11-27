@@ -182,15 +182,15 @@ static int BifrostCreatePipes__(struct BifrostPipe__ *InpPipe, struct BifrostPip
 //+=============================================================================================================+
 static int BifrostClosePipes__(struct BifrostPipe__ InpPipe, struct BifrostPipe__ ErrPipe, struct BifrostPipe__ OutPipe, int Error) {
 	if (InpPipe.Ptr->Flag == BIFROST_STDIO_ASPIPE) {
-		(void)BifrostCloseFiles(Error, 2, InpPipe.RdEnd, InpPipe.WrEnd);
+		(void)BifrostClose(Error, 2, InpPipe.RdEnd, InpPipe.WrEnd);
 	}
 
 	if (ErrPipe.Ptr->Flag == BIFROST_STDIO_ASPIPE) {
-		(void)BifrostCloseFiles(Error, 2, ErrPipe.RdEnd, ErrPipe.WrEnd);
+		(void)BifrostClose(Error, 2, ErrPipe.RdEnd, ErrPipe.WrEnd);
 	}
 
 	if (OutPipe.Ptr->Flag == BIFROST_STDIO_ASPIPE) {
-		(void)BifrostCloseFiles(Error, 2, OutPipe.RdEnd, OutPipe.WrEnd);
+		(void)BifrostClose(Error, 2, OutPipe.RdEnd, OutPipe.WrEnd);
 	}
 
 	return Error;
@@ -227,7 +227,7 @@ static int BifrostDuplicatePipes__(struct BifrostPipe__ *InpPipe, struct Bifrost
 				Error = -errno;
 			}
 
-			(void)BifrostCloseFiles(-1, 2, InpPipe->RdEnd, InpPipe->WrEnd);
+			(void)BifrostClose(-1, 2, InpPipe->RdEnd, InpPipe->WrEnd);
 			InpPipe->RdEnd = -1;
 			InpPipe->WrEnd = -1;
 			break;
@@ -246,7 +246,7 @@ static int BifrostDuplicatePipes__(struct BifrostPipe__ *InpPipe, struct Bifrost
 				Error = -errno;
 			}
 
-			(void)BifrostCloseFiles(-1, 2, ErrPipe->RdEnd, ErrPipe->WrEnd);
+			(void)BifrostClose(-1, 2, ErrPipe->RdEnd, ErrPipe->WrEnd);
 			ErrPipe->RdEnd = -1;
 			ErrPipe->WrEnd = -1;
 			break;
@@ -265,7 +265,7 @@ static int BifrostDuplicatePipes__(struct BifrostPipe__ *InpPipe, struct Bifrost
 				Error = -errno;
 			}
 
-			(void)BifrostCloseFiles(-1, 2, OutPipe->RdEnd, OutPipe->WrEnd);
+			(void)BifrostClose(-1, 2, OutPipe->RdEnd, OutPipe->WrEnd);
 			OutPipe->RdEnd = -1;
 			OutPipe->WrEnd = -1;
 			break;
@@ -357,15 +357,15 @@ int BifrostProcInit(char *Argv[], char *Envp[], const char *Cwd, struct BifrostS
 
 		default:
 			if (Stdinp->Flag == BIFROST_STDIO_ASPIPE) {
-				Stdinp->File = BifrostCloseFiles(InpPipe.WrEnd, 1, InpPipe.RdEnd);
+				Stdinp->File = BifrostClose(InpPipe.WrEnd, 1, InpPipe.RdEnd);
 			}
 
 			if (Stderr->Flag == BIFROST_STDIO_ASPIPE) {
-				Stderr->File = BifrostCloseFiles(ErrPipe.RdEnd, 1, ErrPipe.WrEnd);
+				Stderr->File = BifrostClose(ErrPipe.RdEnd, 1, ErrPipe.WrEnd);
 			}
 
 			if (Stdout->Flag == BIFROST_STDIO_ASPIPE) {
-				Stdout->File = BifrostCloseFiles(OutPipe.RdEnd, 1, OutPipe.WrEnd);
+				Stdout->File = BifrostClose(OutPipe.RdEnd, 1, OutPipe.WrEnd);
 			}
 
 			return Error;

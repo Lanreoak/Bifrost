@@ -455,7 +455,7 @@ int BifrostBasename(struct BifrostHeap *Heap, const char *Path);
 //+=============================================================================================================+
 //| Refer to ../Source/Path.c.                                                                                  |
 //+=============================================================================================================+
-int BifrostCloseFiles(int Error, int Count, ... /* int */);
+int BifrostClose(int Error, int Count, ... /* int */);
 
 //+=============================================================================================================+
 //| Creates a new directory in the specified filepath.                                                          |
