@@ -299,7 +299,7 @@ int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, unsigned int F
 
 	while (1) {
 		if (Heap->Cap == 0 || Heap->Len >= Heap->Cap - 1) {
-			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + HeapLen + 1, BIFROST_MEM_RALLOC);
+			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + Heap->Len + 1, BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return Error;
