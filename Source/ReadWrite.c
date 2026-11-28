@@ -280,7 +280,7 @@ int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, unsigned int F
 
 		if (fstat(File, &Stat) == 0) {
 			size_t Size = (size_t)Stat.st_size;
-			New += ((Limit > Size) ? Size : Limit);
+			New += ((Limit != 0 && Limit < Size) ? Limit : Size);
 		}
 
 		if (New > Heap->Cap) {
@@ -298,8 +298,8 @@ int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, unsigned int F
 	size_t TmpLimit = Limit;
 
 	while (1) {
-		if (Heap->Cap == 0 || Heap->Len >= Heap->Cap - 1) {
-			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + Heap->Len + 1, BIFROST_MEM_RALLOC);
+		if (Heap->Len + 1 > Heap->Cap) {
+			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + (Heap->Len * 2), BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return Error;

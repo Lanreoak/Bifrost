@@ -393,7 +393,7 @@ int BifrostExecPath(struct BifrostHeap *Heap) {
 
 	while (1) {
 		if (Heap->Len + 1 > Heap->Cap) {
-			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, Heap->Len + 1 + BIFROST_BUFSIZE, BIFROST_MEM_RALLOC);
+			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + Heap->Len, BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return (int)Error;
@@ -447,7 +447,7 @@ int BifrostFlatten(struct BifrostHeap *Heap, const char *Path, size_t *Prefix__)
 	size_t Len = strlen(Path);
 
 	if (Len + 1 > Heap->Cap) {
-		int Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + Len + 1, BIFROST_MEM_RALLOC);
+		int Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + Len, BIFROST_MEM_RALLOC);
 
 		if (Error < 0) {
 			return Error;
@@ -526,7 +526,7 @@ int BifrostGetPath(struct BifrostHeap *Heap, int File) {
 
 	while (1) {
 		if (Heap->Len + 1 > Heap->Cap - OldLen) {
-			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + Heap->Len + 1 + OldLen, BIFROST_MEM_RALLOC);
+			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + Heap->Len + OldLen, BIFROST_MEM_RALLOC);
 
 			if (Error < 0) {
 				return (int)Error;

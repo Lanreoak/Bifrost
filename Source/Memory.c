@@ -58,7 +58,7 @@ static int BifrostHeapFormat__(struct BifrostHeap *Heap, const char *Format, va_
 	size_t New = (size_t)Len + Heap->Len + 1;
 
 	if (New > Heap->Cap) {
-		int Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, New + BIFROST_BUFSIZE, BIFROST_MEM_RALLOC);
+		int Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + New, BIFROST_MEM_RALLOC);
 
 		if (Error < 0) {
 			return Error;
