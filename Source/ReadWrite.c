@@ -279,7 +279,7 @@ int BifrostRead(struct BifrostHeap *Heap, size_t Limit, int File, unsigned int F
 		size_t New = Heap->Len + 1;
 
 		if (fstat(File, &Stat) == 0) {
-			size_t Size = Stat.st_size;
+			size_t Size = (size_t)Stat.st_size;
 			New += ((Limit > Size) ? Size : Limit);
 		}
 
