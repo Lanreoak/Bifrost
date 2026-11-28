@@ -159,7 +159,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 	struct TestArgs Args[] = {
 		{
 			.Len = 1,
-			.Cap = BIFROST_BUFSIZE + 1,
+			.Cap = BIFROST_BUFSIZE,
 			.Max = 1,
 			.Flag = 0,
 			.ResetStream = 0,
@@ -168,7 +168,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Len = 2,
-			.Cap = BIFROST_BUFSIZE + 1,
+			.Cap = BIFROST_BUFSIZE,
 			.Max = 1,
 			.Flag = 0,
 			.ResetStream = 0,
@@ -177,7 +177,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Len = 20,
-			.Cap = BIFROST_BUFSIZE + 1,
+			.Cap = BIFROST_BUFSIZE,
 			.Max = 20,
 			.Flag = BIFROST_IO_SIZEHINT,
 			.ResetStream = 0,
@@ -186,7 +186,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Len = 20,
-			.Cap = BIFROST_BUFSIZE + 1,
+			.Cap = BIFROST_BUFSIZE,
 			.Max = 20,
 			.Flag = BIFROST_IO_SIZEHINT,
 			.ResetStream = 0,
@@ -195,7 +195,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Len = 20,
-			.Cap = BIFROST_BUFSIZE + 1,
+			.Cap = BIFROST_BUFSIZE,
 			.Max = 20,
 			.Flag = 0,
 			.ResetStream = 0,
@@ -204,7 +204,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Len = 30,
-			.Cap = BIFROST_BUFSIZE + 1,
+			.Cap = BIFROST_BUFSIZE,
 			.Max = 10,
 			.Flag = 0,
 			.ResetStream = 0,
@@ -213,7 +213,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Len = 10,
-			.Cap = BIFROST_BUFSIZE + 1,
+			.Cap = BIFROST_BUFSIZE,
 			.Max = 10,
 			.Flag = BIFROST_IO_SIZEHINT,
 			.ResetStream = 1,
@@ -222,7 +222,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Len = Slice.Len,
-			.Cap = BIFROST_BUFSIZE + 1,
+			.Cap = BIFROST_BUFSIZE,
 			.Max = 0,
 			.Flag = BIFROST_IO_SIZEHINT,
 			.ResetStream = 1,
@@ -231,7 +231,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Len = Slice.Len,
-			.Cap = BIFROST_BUFSIZE + 1,
+			.Cap = BIFROST_BUFSIZE,
 			.Max = 0,
 			.Flag = 0,
 			.ResetStream = 0,
@@ -240,7 +240,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Len = Slice.Len,
-			.Cap = BIFROST_BUFSIZE + 1,
+			.Cap = BIFROST_BUFSIZE,
 			.Max = 0,
 			.Flag = BIFROST_IO_SIZEHINT,
 			.ResetStream = 0,
@@ -249,7 +249,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Len = Slice.Len * 2,
-			.Cap = BIFROST_BUFSIZE + 1,
+			.Cap = BIFROST_BUFSIZE,
 			.Max = 0,
 			.Flag = BIFROST_IO_SIZEHINT,
 			.ResetStream = 1,
@@ -258,7 +258,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Len = Slice.Len,
-			.Cap = BIFROST_BUFSIZE + 1,
+			.Cap = BIFROST_BUFSIZE,
 			.Max = 0,
 			.Flag = BIFROST_IO_SIZEHINT,
 			.ResetStream = 1,
@@ -267,7 +267,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		},
 		{
 			.Len = Slice.Len,
-			.Cap = BIFROST_BUFSIZE + 1,
+			.Cap = BIFROST_BUFSIZE,
 			.Max = 0,
 			.Flag = 0,
 			.ResetStream = 1,
