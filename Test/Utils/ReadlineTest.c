@@ -1,7 +1,7 @@
 //+=============================================================================================================+
 //| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
 //+=============================================================================================================+
-//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//| This file is part of Bifrost: `https://codeberg.org/Lanre/Bifrost'.                                         |
 //+=============================================================================================================+
 //| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
 //| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
@@ -12,15 +12,17 @@
 //| License for more details.                                                                                   |
 //|                                                                                                             |
 //| You should have received a copy of the GNU General Public License along with this program. If not, see      |
-//| <https://www.gnu.org/licenses/>.                                                                            |
+//| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
-#include <Bifrost.h>
 #include <errno.h>
 #include <string.h>
 
+#include "Bifrost.h"
+
 int main(void) {
-	struct BifrostHeap Heap = { 0 }; (void)BifrostHeapWrite(&Heap, STDERR_FILENO, 0, "What message do you want to display? ");
+	struct BifrostHeap Heap = { 0 };
+	(void)BifrostHeapWrite(&Heap, STDERR_FILENO, 0, "What message do you want to display? ");
 
 	for (int Error = 0; /* (* ~ *) */; /* ( * .*) */) {
 		Heap.Len = 0;

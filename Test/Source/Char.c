@@ -1,7 +1,7 @@
 //+=============================================================================================================+
 //| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
 //+=============================================================================================================+
-//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//| This file is part of Bifrost: `https://codeberg.org/Lanre/Bifrost'.                                         |
 //+=============================================================================================================+
 //| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
 //| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
@@ -12,22 +12,35 @@
 //| License for more details.                                                                                   |
 //|                                                                                                             |
 //| You should have received a copy of the GNU General Public License along with this program. If not, see      |
-//| <https://www.gnu.org/licenses/>.                                                                            |
+//| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
-#include <Bifrost.h>
+#include "Bifrost.h"
 
-struct TestArgs {
+#define TEST_HEAP_MAX (sizeof(TestHeap) / sizeof(TestHeap[0]))
+
+struct TestArg {
 	int Arg;
 	int Inp;
 	int Out;
 	int Padding__;
 };
 
-static int TestChar__(struct BifrostHeap *Heap, struct TestArgs Args) {
-	if (Args.Inp != Args.Out) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-			"[-] TEST FAILED: '%c'\n"
+struct BifrostHeap TestHeap[] = {
+	{
+		.Ptr = NULL,
+		.Len = 0,
+		.Cap = 0,
+	},
+};
+
+static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg Arg) {
+	if (Arg.Inp != Arg.Out) {
+		(void)BifrostHeapWrite(
+			&Heap[0],
+			STDERR_FILENO,
+			0,
+			"[-] TEST FAILED: `%c'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Expected Result.                                                                                      |\n"
 			"\t+=======================================================================================================+\n"
@@ -35,22 +48,26 @@ static int TestChar__(struct BifrostHeap *Heap, struct TestArgs Args) {
 			"\t+=======================================================================================================+\n"
 			"\t| Actual Result.                                                                                        |\n"
 			"\t+=======================================================================================================+\n"
-			"\tOut: [%d]\n", Args.Arg, (int)Args.Inp, (int)Args.Out
+			"\tOut: [%d]\n", Arg.Arg, (int)Arg.Inp, (int)Arg.Out
 		);
 		return -1;
 	}
 
-	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%c' -> [%d]\n", Args.Arg, (int)Args.Out), 0;
+	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: `%c' -> [%d]\n", Arg.Arg, (int)Arg.Out);
+	return 0;
 }
 
-static void RunTest__(struct BifrostHeap *Heap) {
-	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
+	(void)BifrostHeapWrite(
+		&Heap[0],
+		STDERR_FILENO,
+		0,
 		"+===============================================================================================================+\n"
 		"| Running CharType tests.                                                                                       |\n"
 		"+===============================================================================================================+\n"
 	);
 
-	struct TestArgs Args[] = {
+	struct TestArg Args[] = {
 		{
 			.Arg = 'c',
 			.Inp = BifrostIsAlnum('c'),
@@ -139,11 +156,16 @@ static void RunTest__(struct BifrostHeap *Heap) {
 	};
 
 	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
-		(void)TestChar__(Heap, Args[Index]);
+		(void)Test__(Heap, Args[Index]);
 	}
 }
 
 int main(void) {
-	struct BifrostHeap Heap = { 0 };
-	return RunTest__(&Heap), BifrostFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
+	RunTest__(TestHeap);
+
+	for (size_t Index = 0; Index < TEST_HEAP_MAX; Index += 1) {
+		BifrostFree(TestHeap[Index].Ptr, TestHeap[Index].Cap, 1, BIFROST_MEM_ZEROED);
+	}
+
+	return 0;
 }

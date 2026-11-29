@@ -1,7 +1,7 @@
 //+=============================================================================================================+
 //| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
 //+=============================================================================================================+
-//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//| This file is part of Bifrost: `https://codeberg.org/Lanre/Bifrost'.                                         |
 //+=============================================================================================================+
 //| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
 //| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
@@ -12,16 +12,19 @@
 //| License for more details.                                                                                   |
 //|                                                                                                             |
 //| You should have received a copy of the GNU General Public License along with this program. If not, see      |
-//| <https://www.gnu.org/licenses/>.                                                                            |
+//| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
-#include <Bifrost.h>
 #include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-struct TestArgs {
+#include "Bifrost.h"
+
+#define TEST_HEAP_MAX (sizeof(TestHeap) / sizeof(TestHeap[0]))
+
+struct TestArg {
 	size_t NewCap;
 	int Free;
 	unsigned int Flag;
@@ -35,10 +38,19 @@ struct DynArray {
 	size_t Cap;
 };
 
-static void TestAlloc__(struct BifrostHeap *Heap, struct DynArray *Array, struct TestArgs Args) {
-	if (Args.Free == 1) {
+struct BifrostHeap TestHeap[] = {
+	{
+		.Ptr = NULL,
+		.Len = 0,
+		.Cap = 0,
+	},
+};
+
+static void Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct DynArray *Array, struct TestArg Arg) {
+	if (Arg.Free == 1) {
 		BifrostFree(Array->Ptr, Array->Cap, sizeof(Array->Ptr[0]), 0);
-		Array->Cap = 0; Array->Ptr = NULL;
+		Array->Cap = 0;
+		Array->Ptr = NULL;
 	}
 
 	struct Mem { char **Ptr; size_t Cap; } Old = {
@@ -46,69 +58,84 @@ static void TestAlloc__(struct BifrostHeap *Heap, struct DynArray *Array, struct
 		.Cap = Array->Cap,
 	};
 
-	int Error = BifrostAlloc(&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), Args.NewCap, Args.Flag);
+	int Error = BifrostAlloc(&Array->Ptr, &Array->Cap, sizeof(Array->Ptr[0]), Arg.NewCap, Arg.Flag);
 
-	if (Error != Args.Error) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-			"[-] TEST FAILED: OldCap: '%zu', Requested: '%zu'\n"
+	if (Error != Arg.Error) {
+		(void)BifrostHeapWrite(
+			&Heap[0],
+			STDERR_FILENO,
+			0,
+			"[-] TEST FAILED: OldCap: `%zu', Requested: `%zu'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Expected Result.                                                                                      |\n"
 			"\t+=======================================================================================================+\n"
-			"\tErrNum: '%03d', Description: '%s'\n"
+			"\tErrNum: `%03d', Description: `%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Actual Result.                                                                                        |\n"
 			"\t+=======================================================================================================+\n"
-			"\tErrNum: '%03d', Description: '%s'\n", Old.Cap, Args.NewCap, -Args.Error, strerror(-Args.Error), -Error, strerror(-Error)
+			"\tErrNum: `%03d', Description: `%s'\n", Old.Cap, Arg.NewCap, -Arg.Error, strerror(-Arg.Error), -Error, strerror(-Error)
 		);
-		abort();
+		_exit(1);
 	}
 
-	if ((Error < 0 && Array->Cap != Old.Cap) || (Error == 0 && Args.NewCap != Array->Cap)) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-			"[-] TEST FAILED: OldCap: '%zu', Requested: '%zu'\n"
+	if ((Error < 0 && Array->Cap != Old.Cap) || (Error == 0 && Arg.NewCap != Array->Cap)) {
+		(void)BifrostHeapWrite(
+			&Heap[0],
+			STDERR_FILENO,
+			0,
+			"[-] TEST FAILED: OldCap: `%zu', Requested: `%zu'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Expected Result.                                                                                      |\n"
 			"\t+=======================================================================================================+\n"
-			"\tPtr: '%p', Cap: '%zu'\n"
+			"\tPtr: `%p', Cap: `%zu'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Actual Result.                                                                                        |\n"
 			"\t+=======================================================================================================+\n"
-			"\tPtr: '%p', Cap: '%zu'\n", Old.Cap, Args.NewCap, (void *)Old.Ptr, Old.Cap, (void *)Array->Ptr, Array->Cap
+			"\tPtr: `%p', Cap: `%zu'\n", Old.Cap, Arg.NewCap, (void *)Old.Ptr, Old.Cap, (void *)Array->Ptr, Array->Cap
 		);
-		abort();
+		_exit(1);
 	}
 
 	if (Error == 0) {
-		const char *Arg0 = (Array->Ptr[0] = "testing");
-		const char *Arg1 = (Array->Ptr[Array->Cap - 1] = "testing again");
+		char Arg0[] = { "testing" };
+		char Arg1[] = { "testing again" };
+
+		Array->Ptr[0] = "testing";
+		Array->Ptr[Array->Cap - 1] = "testing again";
 
 		if (strcmp(Array->Ptr[0], Arg0) != 0 || strcmp(Array->Ptr[Array->Cap - 1], Arg1) != 0) {
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-				"[-] TEST FAILED: OldCap: '%zu', Requested: '%zu'\n"
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
+				"[-] TEST FAILED: OldCap: `%zu', Requested: `%zu'\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Expected Result.                                                                                      |\n"
 				"\t+=======================================================================================================+\n"
-				"\tArg0: '%s', Args1: '%s'\n"
+				"\tArg0: `%s', Args1: `%s'\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Actual Result.                                                                                        |\n"
 				"\t+=======================================================================================================+\n"
-				"\tArg0: '%s', Args1: '%s'\n", Old.Cap, Args.NewCap, Arg0, Arg1, Array->Ptr[0], Array->Ptr[Array->Cap - 1]
+				"\tArg0: `%s', Args1: `%s'\n", Old.Cap, Arg.NewCap, Arg0, Arg1, Array->Ptr[0], Array->Ptr[Array->Cap - 1]
 			);
-			abort();
+			_exit(1);
 		}
 	}
 
-	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: OldCap: '%zu', Requested: '%zu', NewCap: '%zu'\n", Old.Cap, Args.NewCap, Array->Cap);
+	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: OldCap: `%zu', Requested: `%zu', NewCap: `%zu'\n", Old.Cap, Arg.NewCap, Array->Cap);
 }
 
-static void RunTest__(struct BifrostHeap *Heap) {
-	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
+	(void)BifrostHeapWrite(
+		&Heap[0],
+		STDERR_FILENO,
+		0,
 		"+===============================================================================================================+\n"
 		"| Running BifrostAlloc() tests.                                                                                 |\n"
 		"+===============================================================================================================+\n"
 	);
 
-	struct TestArgs Args[] = {
+	struct TestArg Args[] = {
 		{
 			.NewCap = PTRDIFF_MAX,
 			.Flag = 0,
@@ -192,13 +219,18 @@ static void RunTest__(struct BifrostHeap *Heap) {
 	struct DynArray Array = { 0 };
 
 	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
-		TestAlloc__(Heap, &Array, Args[Index]);
+		Test__(Heap, &Array, Args[Index]);
 	}
 
 	BifrostFree(Array.Ptr, Array.Cap, sizeof(Array.Ptr[0]), BIFROST_MEM_ZEROED);
 }
 
 int main(void) {
-	struct BifrostHeap Heap = { 0 };
-	return RunTest__(&Heap), BifrostFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
+	RunTest__(TestHeap);
+
+	for (size_t Index = 0; Index < TEST_HEAP_MAX; Index += 1) {
+		BifrostFree(TestHeap[Index].Ptr, TestHeap[Index].Cap, 1, BIFROST_MEM_ZEROED);
+	}
+
+	return 0;
 }

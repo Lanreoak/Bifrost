@@ -1,7 +1,7 @@
 //+=============================================================================================================+
 //| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
 //+=============================================================================================================+
-//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//| This file is part of Bifrost: `https://codeberg.org/Lanre/Bifrost'.                                         |
 //+=============================================================================================================+
 //| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
 //| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
@@ -12,15 +12,18 @@
 //| License for more details.                                                                                   |
 //|                                                                                                             |
 //| You should have received a copy of the GNU General Public License along with this program. If not, see      |
-//| <https://www.gnu.org/licenses/>.                                                                            |
+//| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
-#include <Bifrost.h>
 #include <errno.h>
 #include <limits.h>
 #include <string.h>
 
-struct TestArgs {
+#include "Bifrost.h"
+
+#define TEST_HEAP_MAX (sizeof(TestHeap) / sizeof(TestHeap[0]))
+
+struct TestArg {
 	const char *Inp;
 	union { unsigned long long int U; long long int I; } Out;
 	union { unsigned long long int U; long long int I; } Res;
@@ -30,28 +33,46 @@ struct TestArgs {
 	int Error;
 };
 
-static int TestParseInt__(struct BifrostHeap *Heap, struct TestArgs Args) {
-	int Error = BifrostParseInt(Args.Inp, (Args.Min < 0) ? (void *)&Args.Out.I : (void *)&Args.Out.U, Args.Min, Args.Max, Args.Base);
+struct BifrostHeap TestHeap[] = {
+	{
+		.Ptr = NULL,
+		.Len = 0,
+		.Cap = 0,
+	},
+};
 
-	if (Error != Args.Error) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-			"[-] TEST FAILED: '%s', Base: '%d'\n"
+static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg Arg) {
+	int Error = BifrostParseInt(Arg.Inp, (Arg.Min < 0) ? (void *)&Arg.Out.I : (void *)&Arg.Out.U, Arg.Min, Arg.Max, Arg.Base);
+
+	if (Error != Arg.Error) {
+		(void)BifrostHeapWrite(
+			&Heap[0],
+			STDERR_FILENO,
+			0,
+			"[-] TEST FAILED: `%s', Base: `%d'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Expected Result.                                                                                      |\n"
 			"\t+=======================================================================================================+\n"
-			"\tError: '%03d', Description: '%s'\n"
+			"\tError: `%03d', Description: `%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Actual Result.                                                                                        |\n"
 			"\t+=======================================================================================================+\n"
-			"\tError: '%03d', Description: '%s'\n", Args.Inp, Args.Base, -Args.Error, strerror(-Args.Error), -Error, strerror(-Error)
+			"\tError: `%03d', Description: `%s'\n", Arg.Inp, Arg.Base, -Arg.Error, strerror(-Arg.Error), -Error, strerror(-Error)
 		);
 		return -1;
 	}
 
-	if (Error == 0 && Args.Min < 0) {
-		if (Args.Out.I != Args.Res.I) {
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-				"[-] TEST FAILED: '%s', Base: '%d'\n"
+	if (Error != 0) {
+		goto ExitFunction;
+	}
+
+	if (Arg.Min < 0) {
+		if (Arg.Out.I != Arg.Res.I) {
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
+				"[-] TEST FAILED: `%s', Base: `%d'\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Expected Result.                                                                                      |\n"
 				"\t+=======================================================================================================+\n"
@@ -59,15 +80,18 @@ static int TestParseInt__(struct BifrostHeap *Heap, struct TestArgs Args) {
 				"\t+=======================================================================================================+\n"
 				"\t| Actual Result.                                                                                        |\n"
 				"\t+=======================================================================================================+\n"
-				"\t%lld\n", Args.Inp, Args.Base, Args.Res.I, Args.Out.I
+				"\t%lld\n", Arg.Inp, Arg.Base, Arg.Res.I, Arg.Out.I
 			);
 			return -1;
 		}
 	}
-	else if (Error == 0) {
-		if (Args.Out.U != Args.Res.U) {
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-				"[-] TEST FAILED: '%s', Base: '%d'\n"
+	else {
+		if (Arg.Out.U != Arg.Res.U) {
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
+				"[-] TEST FAILED: `%s', Base: `%d'\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Expected Result.                                                                                      |\n"
 				"\t+=======================================================================================================+\n"
@@ -75,23 +99,28 @@ static int TestParseInt__(struct BifrostHeap *Heap, struct TestArgs Args) {
 				"\t+=======================================================================================================+\n"
 				"\t| Actual Result.                                                                                        |\n"
 				"\t+=======================================================================================================+\n"
-				"\t%llu\n", Args.Inp, Args.Base, Args.Res.U, Args.Out.U
+				"\t%llu\n", Arg.Inp, Arg.Base, Arg.Res.U, Arg.Out.U
 			);
 			return -1;
 		}
 	}
 
-	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s', Base: '%d'\n", Args.Inp, Args.Base), 0;
+ExitFunction:
+	(void)BifrostHeapWrite(&Heap[0], STDERR_FILENO, 0, "[+] TEST PASSED: `%s', Base: `%d'\n", Arg.Inp, Arg.Base);
+	return 0;
 }
 
-static void RunTest__(struct BifrostHeap *Heap) {
-	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
+	(void)BifrostHeapWrite(
+		&Heap[0],
+		STDERR_FILENO,
+		0,
 		"+===============================================================================================================+\n"
 		"| Running BifrostParseInt() tests.                                                                              |\n"
 		"+===============================================================================================================+\n"
 	);
 
-	struct TestArgs Args[] = {
+	struct TestArg Args[] = {
 		{
 			.Inp = "",
 			.Out.U = 0,
@@ -914,11 +943,16 @@ static void RunTest__(struct BifrostHeap *Heap) {
 	};
 
 	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
-		(void)TestParseInt__(Heap, Args[Index]);
+		(void)Test__(Heap, Args[Index]);
 	}
 }
 
 int main(void) {
-	struct BifrostHeap Heap = { 0 };
-	return RunTest__(&Heap), BifrostFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
+	RunTest__(TestHeap);
+
+	for (size_t Index = 0; Index < TEST_HEAP_MAX; Index += 1) {
+		BifrostFree(TestHeap[Index].Ptr, TestHeap[Index].Cap, 1, BIFROST_MEM_ZEROED);
+	}
+
+	return 0;
 }

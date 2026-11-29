@@ -123,7 +123,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		{
 			.Path = "/dev/sda1",
 			.Type = "block device file",
-			.Flag = O_RDONLY,
+			.Flag = O_RDONLY | O_PATH | O_NOFOLLOW,
 		},
 	};
 

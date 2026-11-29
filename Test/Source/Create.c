@@ -1,7 +1,7 @@
 //+=============================================================================================================+
 //| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
 //+=============================================================================================================+
-//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//| This file is part of Bifrost: `https://codeberg.org/Lanre/Bifrost'.                                         |
 //+=============================================================================================================+
 //| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
 //| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
@@ -12,23 +12,22 @@
 //| License for more details.                                                                                   |
 //|                                                                                                             |
 //| You should have received a copy of the GNU General Public License along with this program. If not, see      |
-//| <https://www.gnu.org/licenses/>.                                                                            |
+//| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
-#if !defined(_POSIX_C_SOURCE)
-	#define _POSIX_C_SOURCE (200809L)
+#if !defined (_GNU_SOURCE)
+	#define _GNU_SOURCE (1)
 #endif
 
-#include <Bifrost.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 
-#if !defined (S_ISVTX)
-	#define S_ISVTX (01000)
-#endif
+#include "Bifrost.h"
+
+#define TEST_HEAP_MAX (sizeof(TestHeap) / sizeof(TestHeap[0]))
 
 struct TestArg {
 	const char *Path;
@@ -38,20 +37,31 @@ struct TestArg {
 	int Padding__;
 };
 
-static int TestCreateDir__(struct BifrostHeap *Heap, struct TestArg Arg) {
-	int Error = BifrostCreateDir(Heap, Arg.Path, Arg.Mode, Arg.Flag);
+struct BifrostHeap TestHeap[] = {
+	{
+		.Ptr = NULL,
+		.Len = 0,
+		.Cap = 0,
+	},
+};
+
+static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg Arg) {
+	int Error = BifrostCreateDir(&Heap[0], Arg.Path, Arg.Mode, Arg.Flag);
 
 	if (Error != Arg.Error) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-			"[-] TEST FAILED: Failed to create '%s'\n"
+		(void)BifrostHeapWrite(
+			&Heap[0],
+			STDERR_FILENO,
+			0,
+			"[-] TEST FAILED: Failed to create `%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Expected Result.                                                                                      |\n"
 			"\t+=======================================================================================================+\n"
-			"\tErrNum: '%03d', Description: '%s'\n"
+			"\tErrNum: `%03d', Description: `%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Actual Result.                                                                                        |\n"
 			"\t+=======================================================================================================+\n"
-			"\tErrNum: '%03d', Description: '%s'\n", Arg.Path, -Arg.Error, strerror(-Arg.Error), -Error, strerror(-Error)
+			"\tErrNum: `%03d', Description: `%s'\n", Arg.Path, -Arg.Error, strerror(-Arg.Error), -Error, strerror(-Error)
 		);
 		return -1;
 	}
@@ -63,12 +73,15 @@ static int TestCreateDir__(struct BifrostHeap *Heap, struct TestArg Arg) {
 	int DirFd = BifrostOpen(Heap, Arg.Path, O_DIRECTORY | O_RDONLY | O_NONBLOCK, 0);
 
 	if (DirFd < 0) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-			"[-] TEST FAILED: Failed to open '%s'\n"
+		(void)BifrostHeapWrite(
+			&Heap[0],
+			STDERR_FILENO,
+			0,
+			"[-] TEST FAILED: Failed to open `%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Result.                                                                                               |\n"
 			"\t+=======================================================================================================+\n"
-			"\tErrNum: '%03d', Description: '%s'\n", Arg.Path, -DirFd, strerror(-DirFd)
+			"\tErrNum: `%03d', Description: `%s'\n", Arg.Path, -DirFd, strerror(-DirFd)
 		);
 		return -1;
 	}
@@ -76,41 +89,52 @@ static int TestCreateDir__(struct BifrostHeap *Heap, struct TestArg Arg) {
 	Error = BifrostGetPath(Heap, DirFd);
 
 	if (Error < 0) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-			"[-] TEST FAILED: Failed to resolve '%s'\n"
+		(void)BifrostHeapWrite(
+			&Heap[0],
+			STDERR_FILENO,
+			0,
+			"[-] TEST FAILED: Failed to resolve `%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Result.                                                                                               |\n"
 			"\t+=======================================================================================================+\n"
-			"\tErrNum: '%03d', Description: '%s'\n", Arg.Path, -Error, strerror(-Error)
+			"\tErrNum: `%03d', Description: `%s'\n", Arg.Path, -Error, strerror(-Error)
 		);
-		return close(DirFd), -1;
+		return BifrostClose(-1, 1, DirFd);
 	}
 
-	struct stat InpStat = { 0 }; struct stat OutStat = { 0 };
+	struct stat InpStat = { 0 };
+	struct stat OutStat = { 0 };
 
 	if (fstat(DirFd, &InpStat) < 0 || stat(Heap->Ptr, &OutStat) < 0 || InpStat.st_ino != OutStat.st_ino || InpStat.st_dev != OutStat.st_dev || InpStat.st_mode != OutStat.st_mode || (OutStat.st_mode & (mode_t)~S_IFMT) != Arg.Mode) {
-		(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
-			"[-] TEST FAILED: Failed to resolve '%s'\n"
+		(void)BifrostHeapWrite(
+			&Heap[0],
+			STDERR_FILENO,
+			0,
+			"[-] TEST FAILED: Failed to resolve `%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Expected Result.                                                                                      |\n"
 			"\t+=======================================================================================================+\n"
-			"\tMode: '%o', Dev: '%ld', Ino: '%ld'\n"
+			"\tMode: `%o', Dev: `%ld', Ino: `%ld'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Actual Result.                                                                                        |\n"
 			"\t+=======================================================================================================+\n"
-			"\tMode: '%o', Dev: '%ld', Ino: '%ld'\n", Arg.Path, InpStat.st_mode, (long int)InpStat.st_dev, (long int)InpStat.st_ino, OutStat.st_mode, (long int)OutStat.st_dev, (long int)OutStat.st_ino
+			"\tMode: `%o', Dev: `%ld', Ino: `%ld'\n", Arg.Path, InpStat.st_mode, (long int)InpStat.st_dev, (long int)InpStat.st_ino, OutStat.st_mode, (long int)OutStat.st_dev, (long int)OutStat.st_ino
 		);
-		return close(DirFd), -1;
+		return BifrostClose(-1, 1, DirFd);
 	}
 
-	(void)close(DirFd);
+	(void)BifrostClose(0, 1, DirFd);
 
 ExitFunction:
-	return BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Arg.Path), 0;
+	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "[+] TEST PASSED: `%s'\n", Arg.Path);
+	return 0;
 }
 
-static void RunTest__(struct BifrostHeap *Heap) {
-	(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0,
+static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
+	(void)BifrostHeapWrite(
+		&Heap[0],
+		STDERR_FILENO,
+		0,
 		"+===============================================================================================================+\n"
 		"| Running BifrostCreateDir() tests.                                                                             |\n"
 		"+===============================================================================================================+\n"
@@ -318,7 +342,7 @@ static void RunTest__(struct BifrostHeap *Heap) {
 	};
 
 	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
-		(void)TestCreateDir__(Heap, Args[Index]);
+		(void)Test__(Heap, Args[Index]);
 	}
 
 	const char *ToRemove[] = { "    ", "Does", "Testing", "AnotherTest/" };
@@ -328,13 +352,18 @@ static void RunTest__(struct BifrostHeap *Heap) {
 		Error = BifrostRemove(Heap, ToRemove[Index], BIFROST_PATH_REMOVEALL);
 
 		if (Error < 0) {
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "\nFailed to remove test directory '%s': %s\n", ToRemove[Index], strerror(-Error));
-			abort();
+			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "\nFailed to remove test directory `%s': %s\n", ToRemove[Index], strerror(-Error));
+			_exit(1);
 		}
 	}
 }
 
 int main(void) {
-	struct BifrostHeap Heap = { 0 };
-	return RunTest__(&Heap), BifrostFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
+	RunTest__(TestHeap);
+
+	for (size_t Index = 0; Index < TEST_HEAP_MAX; Index += 1) {
+		BifrostFree(TestHeap[Index].Ptr, TestHeap[Index].Cap, 1, BIFROST_MEM_ZEROED);
+	}
+
+	return 0;
 }

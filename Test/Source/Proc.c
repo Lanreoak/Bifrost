@@ -1,7 +1,7 @@
 //+=============================================================================================================+
 //| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
 //+=============================================================================================================+
-//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//| This file is part of Bifrost: `https://codeberg.org/Lanre/Bifrost'.                                         |
 //+=============================================================================================================+
 //| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
 //| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
@@ -12,23 +12,41 @@
 //| License for more details.                                                                                   |
 //|                                                                                                             |
 //| You should have received a copy of the GNU General Public License along with this program. If not, see      |
-//| <https://www.gnu.org/licenses/>.                                                                            |
+//| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
-#if !defined(_POSIX_C_SOURCE)
+#if !defined (_POSIX_C_SOURCE)
 	#define _POSIX_C_SOURCE (200809L)
 #endif
 
-#include <Bifrost.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "Bifrost.h"
+
+#define TEST_HEAP_MAX (sizeof(TestHeap) / sizeof(TestHeap[0]))
 #define TAIL "\n"
 
-static void RunTest__(struct BifrostHeap Stack[]) {
-	(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
+struct BifrostHeap TestHeap[] = {
+	{
+		.Ptr = NULL,
+		.Len = 0,
+		.Cap = 0,
+	},
+	{
+		.Ptr = NULL,
+		.Len = 0,
+		.Cap = 0,
+	},
+};
+
+static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
+	(void)BifrostHeapWrite(
+		&Heap[0],
+		STDERR_FILENO,
+		0,
 		"+===============================================================================================================+\n"
 		"| Running BifrostProc() tests.                                                                                  |\n"
 		"+===============================================================================================================+\n"
@@ -47,36 +65,41 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 		int Error = BifrostProcInit(Argv, NULL, NULL, &Stdinp, &Stderr, &Stdout);
 
 		if (Error < 0) {
-			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
-				"[-] TEST FAILED: '%s'\n"
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
+				"[-] TEST FAILED: `%s'\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Child process failed to spawn.                                                                        |\n"
 				"\t+=======================================================================================================+\n"
-				"\tError code: '%d', Description: '%s'\n", Argv[0], -Error, strerror(-Error)
+				"\tError code: `%d', Description: `%s'\n", Argv[0], -Error, strerror(-Error)
 			);
-			abort();
+			_exit(1);
 		}
 
-		Error = BifrostProcWait(Error);
+		Error = BifrostClose(BifrostProcWait(Error), 3, Stdinp.File, Stderr.File, Stdout.File);
 
 		if (Error < 0) {
-			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
-				"[-] TEST FAILED: '%s'\n"
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
+				"[-] TEST FAILED: `%s'\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Failed to wait for child process.                                                                     |\n"
 				"\t+=======================================================================================================+\n"
-				"\tError code: '%d', Description: '%s'\n", Argv[0], -Error, strerror(-Error)
+				"\tError code: `%d', Description: `%s'\n", Argv[0], -Error, strerror(-Error)
 			);
-			abort();
+			_exit(1);
 		}
 
-		(void)close(Stdinp.File);
-		(void)close(Stderr.File);
-		(void)close(Stdout.File);
-
 		if (Error != 1) {
-			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
-				"[-] TEST FAILED: '%s'\n"
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
+				"[-] TEST FAILED: `%s'\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Expected exit code.                                                                                   |\n"
 				"\t+=======================================================================================================+\n"
@@ -86,40 +109,65 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 				"\t+=======================================================================================================+\n"
 				"\t%d\n", Argv[0], 1, Error
 			);
-			abort();
+			_exit(1);
 		}
 
-		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Argv[0]);
+		(void)BifrostHeapWrite(&Heap[0], STDERR_FILENO, 0, "[+] TEST PASSED: `%s'\n", Argv[0]);
 	}
 
 	//+=====================================================================================================+
 	//| ls /bin/ls /root.                                                                                   |
 	//+=====================================================================================================+
 	{
-		int DirFd = BifrostOpen(&Stack[0], "Test/Utils", O_DIRECTORY | O_RDONLY | O_NONBLOCK, 0);
+		int DirFd = BifrostOpen(&Heap[0], "Test/Utils", O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
 
 		if (DirFd < 0) {
-			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
 				"[-] TEST FAILED: Failed to open test directory\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Result.                                                                                               |\n"
 				"\t+=======================================================================================================+\n"
-				"\tError code: '%d', Description: '%s'\n", -DirFd, strerror(-DirFd)
+				"\tError code: `%d', Description: `%s'\n", -DirFd, strerror(-DirFd)
 			);
-			abort();
+			_exit(1);
 		}
 
-		const char *ErrPath = "Proc.stderr"; const char *OutPath = "Proc.stdout"; int ErrFd = 0; int OutFd = 0;
+		const char *ErrPath = "Proc.stderr";
+		const char *OutPath = "Proc.stdout";
 
-		if ((ErrFd = openat(DirFd, ErrPath, O_RDWR | O_CREAT | O_TRUNC | O_NONBLOCK, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH)) < 0 || (OutFd = openat(DirFd, OutPath, O_RDWR | O_CREAT | O_TRUNC | O_NONBLOCK, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH)) < 0) {
-			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
-				"[-] TEST FAILED: Failed to open test file\n"
+		int ErrFd = BifrostOpenat(&Heap[0], DirFd, ErrPath, O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+
+		if (ErrFd < 0) {
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
+				"[-] TEST FAILED: Failed to open test file `%s'\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Result.                                                                                               |\n"
 				"\t+=======================================================================================================+\n"
-				"\tError code: '%d', Description: '%s'\n", errno, strerror(errno)
+				"\tError code: `%d', Description: `%s'\n", ErrPath, -ErrFd, strerror(-ErrFd)
 			);
-			abort();
+			_exit(1);
+		}
+
+		int OutFd = BifrostOpenat(&Heap[0], DirFd, OutPath, O_RDWR | O_CREAT | O_TRUNC | O_NONBLOCK, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+
+		if (OutFd < 0) {
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
+				"[-] TEST FAILED: Failed to open test file `%s'\n"
+				"\t+=======================================================================================================+\n"
+				"\t| Result.                                                                                               |\n"
+				"\t+=======================================================================================================+\n"
+				"\tError code: `%d', Description: `%s'\n", OutPath, -OutFd, strerror(-OutFd)
+			);
+			_exit(1);
 		}
 
 		char *Argv[] = { "/bin/ls", "/bin/ls", "/root", NULL };
@@ -131,21 +179,27 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 		int Error = BifrostProcInit(Argv, NULL, NULL, &Stdinp, &Stderr, &Stdout);
 
 		if (Error < 0) {
-			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
-				"[-] TEST FAILED: 'Child process failed to spawn'\n"
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
+				"[-] TEST FAILED: `Child process failed to spawn'\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Result.                                                                                               |\n"
 				"\t+=======================================================================================================+\n"
-				"\tError code: '%d', Description: '%s'\n", -Error, strerror(-Error)
+				"\tError code: `%d', Description: `%s'\n", -Error, strerror(-Error)
 			);
-			abort();
+			_exit(1);
 		}
 
 		Error = BifrostProcWait(Error);
 
 		if (Error != 2) {
-			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
-				"[-] TEST FAILED: '%s'\n"
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
+				"[-] TEST FAILED: `%s'\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Expected exit code.                                                                                   |\n"
 				"\t+=======================================================================================================+\n"
@@ -155,26 +209,40 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 				"\t+=======================================================================================================+\n"
 				"\t%d\n", Argv[0], Error
 			);
-			abort();
+			_exit(1);
 		}
 
 		{
-			if ((Error = (lseek(Stderr.File, 0, SEEK_SET) < 0) ? -errno : 0) < 0 || (Error = BifrostRead((Stack[1].Len = 0, &Stack[1]), 0, Stderr.File, BIFROST_IO_SIZEHINT)) < 0) {
-				(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
+			if (lseek(Stderr.File, 0, SEEK_SET) < 0) {
+				Error = -errno;
+			}
+			else {
+				Heap[1].Len = 0;
+				Error = BifrostRead(&Heap[1], 0, Stderr.File, BIFROST_IO_SIZEHINT);
+			}
+
+			if (Error < 0) {
+				(void)BifrostHeapWrite(
+					&Heap[0],
+					STDERR_FILENO,
+					0,
 					"[-] TEST FAILED: Failed to read from stderr file\n"
 					"\t+=======================================================================================================+\n"
 					"\t| Result.                                                                                               |\n"
 					"\t+=======================================================================================================+\n"
-					"\tError code: '%d', Description: '%s'\n", -Error, strerror(-Error)
+					"\tError code: `%d', Description: `%s'\n", -Error, strerror(-Error)
 				);
-				abort();
+				_exit(1);
 			}
 
 			const char *ErrStr = "/bin/ls: cannot open directory '/root': Permission denied\n";
 
-			if (strcmp(Stack[1].Ptr, ErrStr) != 0) {
-				(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
-					"[-] TEST FAILED: 'Stderr file content mismatch'\n"
+			if (strcmp(Heap[1].Ptr, ErrStr) != 0) {
+				(void)BifrostHeapWrite(
+					&Heap[0],
+					STDERR_FILENO,
+					0,
+					"[-] TEST FAILED: `Stderr file content mismatch'\n"
 					"\t+=======================================================================================================+\n"
 					"\t| Expected result.                                                                                      |\n"
 					"\t+=======================================================================================================+\n"
@@ -182,31 +250,43 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 					"\t+=======================================================================================================+\n"
 					"\t| Actual result.                                                                                        |\n"
 					"\t+=======================================================================================================+\n"
-					"\t%s\n", ErrStr, Stack[1].Ptr
+					"\t%s\n", ErrStr, Heap[1].Ptr
 				);
-				abort();
+				_exit(1);
 			}
-
-			(void)close(Stderr.File);
 		}
 
 		{
-			if ((Error = (lseek(Stdout.File, 0, SEEK_SET) < 0) ? -errno : 0) < 0 || (Error = BifrostRead((Stack[1].Len = 0, &Stack[1]), 0, Stdout.File, BIFROST_IO_SIZEHINT)) < 0) {
-				(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
+			if (lseek(Stdout.File, 0, SEEK_SET) < 0) {
+				Error = -errno;
+			}
+			else {
+				Heap[1].Len = 0;
+				Error = BifrostRead(&Heap[1], 0, Stdout.File, BIFROST_IO_SIZEHINT);
+			}
+
+			if (Error < 0) {
+				(void)BifrostHeapWrite(
+					&Heap[0],
+					STDERR_FILENO,
+					0,
 					"[-] TEST FAILED: Failed to read from stdout file\n"
 					"\t+=======================================================================================================+\n"
 					"\t| Result.                                                                                               |\n"
 					"\t+=======================================================================================================+\n"
-					"\tError code: '%d', Description: '%s'\n", -Error, strerror(-Error)
+					"\tError code: `%d', Description: `%s'\n", -Error, strerror(-Error)
 				);
-				abort();
+				_exit(1);
 			}
 
 			const char *OutStr = "/bin/ls\n\n";
 
-			if (strcmp(Stack[1].Ptr, OutStr) != 0) {
-				(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
-					"[-] TEST FAILED: 'Stdout file content mismatch'\n"
+			if (strcmp(Heap[1].Ptr, OutStr) != 0) {
+				(void)BifrostHeapWrite(
+					&Heap[0],
+					STDERR_FILENO,
+					0,
+					"[-] TEST FAILED: `Stdout file content mismatch'\n"
 					"\t+=======================================================================================================+\n"
 					"\t| Expected result.                                                                                      |\n"
 					"\t+=======================================================================================================+\n"
@@ -214,33 +294,40 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 					"\t+=======================================================================================================+\n"
 					"\t| Actual result.                                                                                        |\n"
 					"\t+=======================================================================================================+\n"
-					"\t%s\n", OutStr, Stack[1].Ptr
+					"\t%s\n", OutStr, Heap[1].Ptr
 				);
-				abort();
+				_exit(1);
 			}
-
-			(void)close(Stdout.File);
 		}
 
+		(void)BifrostClose(0, 2, Stderr.File, Stdout.File);
+
 		if (unlinkat(DirFd, ErrPath, 0) < 0 || unlinkat(DirFd, OutPath, 0) < 0) {
-			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
 				"[-] TEST FAILED: Failed to remove test file\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Result.                                                                                               |\n"
 				"\t+=======================================================================================================+\n"
-				"\tError code: '%d', Description: '%s'\n", errno, strerror(errno)
+				"\tError code: `%d', Description: `%s'\n", errno, strerror(errno)
 			);
-			abort();
+			_exit(1);
 		}
 
-		(void)close(DirFd), (void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "[+] TEST PASSED: '%s'\n", Argv[0]);
+		(void)BifrostClose(
+			BifrostHeapWrite(&Heap[0], STDERR_FILENO, 0, "[+] TEST PASSED: `%s'\n", Argv[0]),
+			1,
+			DirFd
+		);
 	}
 
 	//+=====================================================================================================+
 	//| ls /bin/cat.                                                                                        |
 	//+=====================================================================================================+
 	BifrostTestBin(
-		&Stack[0],
+		&Heap[0],
 		(char *[]) { "/bin/ls", "/bin/cat", NULL },
 		(char *[]) { NULL },
 		NULL,
@@ -254,7 +341,7 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 	//| rm -i /bin/rm.                                                                                      |
 	//+=====================================================================================================+
 	BifrostTestBin(
-		&Stack[0],
+		&Heap[0],
 		(char *[]) { "/bin/rm", "-i", "/bin/rm", NULL },
 		NULL,
 		NULL,
@@ -268,7 +355,7 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 	//| rm -i /bin/rm.                                                                                      |
 	//+=====================================================================================================+
 	BifrostTestBin(
-		&Stack[0],
+		&Heap[0],
 		(char *[]) { "/bin/rm", "-i", "/bin/rm", NULL },
 		NULL,
 		NULL,
@@ -282,7 +369,7 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 	//| rm -i /bin/rm.                                                                                      |
 	//+=====================================================================================================+
 	BifrostTestBin(
-		&Stack[0],
+		&Heap[0],
 		(char *[]) { "/bin/rm", "-i", "/bin/rm", NULL },
 		NULL,
 		NULL,
@@ -296,7 +383,7 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 	//| rm /does/not/exist.                                                                                 |
 	//+=====================================================================================================+
 	BifrostTestBin(
-		&Stack[0],
+		&Heap[0],
 		(char *[]) { "/bin/rm", "/does/not/exist", NULL },
 		NULL,
 		NULL,
@@ -310,7 +397,7 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 	//| /bin/rm -i\xFF.                                                                                     |
 	//+=====================================================================================================+
 	BifrostTestBin(
-		&Stack[0],
+		&Heap[0],
 		(char *[]) { "/bin/rm", "-i\xFF", NULL },
 		(char *[]) { NULL },
 		NULL,
@@ -324,7 +411,7 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 	//| cat /root/.bashrc.                                                                                  |
 	//+=====================================================================================================+
 	BifrostTestBin(
-		&Stack[0],
+		&Heap[0],
 		(char *[]) { "/bin/cat", "/root/.bashrc", NULL },
 		NULL,
 		NULL,
@@ -338,7 +425,7 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 	//| env.                                                                                                |
 	//+=====================================================================================================+
 	BifrostTestBin(
-		&Stack[0],
+		&Heap[0],
 		(char *[]) { "/bin/env", NULL },
 		(char *[]) { NULL },
 		NULL,
@@ -352,7 +439,7 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 	//| env.                                                                                                |
 	//+=====================================================================================================+
 	BifrostTestBin(
-		&Stack[0],
+		&Heap[0],
 		(char *[]) { "/bin/env", NULL },
 		(char *[]) { "HOME=/home/user", "PATH=/bin:/usr/bin:/sbin", NULL },
 		NULL,
@@ -367,7 +454,7 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 	//| ls Proc.c.                                                                                          |
 	//+=====================================================================================================+
 	BifrostTestBin(
-		&Stack[0],
+		&Heap[0],
 		(char *[]) { "/bin/ls", "Proc.c", NULL },
 		(char *[]) { NULL },
 		"Source",
@@ -381,7 +468,7 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 	//| ls Proc.c.                                                                                          |
 	//+=====================================================================================================+
 	BifrostTestBin(
-		&Stack[0],
+		&Heap[0],
 		(char *[]) { "/bin/ls", "rm", NULL },
 		(char *[]) { NULL },
 		"/bin",
@@ -393,23 +480,10 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 }
 
 int main(void) {
-	struct BifrostHeap Stack[] = {
-		{
-			.Ptr = NULL,
-			.Len = 0,
-			.Cap = 0,
-		},
-		{
-			.Ptr = NULL,
-			.Len = 0,
-			.Cap = 0,
-		},
-	};
+	RunTest__(TestHeap);
 
-	RunTest__(Stack);
-
-	for (size_t Index = 0; Index < sizeof(Stack) / sizeof(Stack[0]); Index += 1) {
-		BifrostFree(Stack[Index].Ptr, Stack[Index].Cap, 1, BIFROST_MEM_ZEROED);
+	for (size_t Index = 0; Index < TEST_HEAP_MAX; Index += 1) {
+		BifrostFree(TestHeap[Index].Ptr, TestHeap[Index].Cap, 1, BIFROST_MEM_ZEROED);
 	}
 
 	return 0;

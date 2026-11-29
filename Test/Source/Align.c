@@ -1,7 +1,7 @@
 //+=============================================================================================================+
 //| Copyright (C) 2025-2026 Kolade Ayomide                                                                      |
 //+=============================================================================================================+
-//| This file is part of Bifrost: <https://codeberg.org/Lanre/Bifrost/>.                                        |
+//| This file is part of Bifrost: `https://codeberg.org/Lanre/Bifrost'.                                         |
 //+=============================================================================================================+
 //| This program is free software: you can redistribute it and / or modify it under the terms of the GNU        |
 //| General Public License as published by the Free Software Foundation, either version 3 of the License,       |
@@ -12,47 +12,69 @@
 //| License for more details.                                                                                   |
 //|                                                                                                             |
 //| You should have received a copy of the GNU General Public License along with this program. If not, see      |
-//| <https://www.gnu.org/licenses/>.                                                                            |
+//| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
-#include <Bifrost.h>
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "Bifrost.h"
+
+#define TEST_HEAP_MAX (sizeof(TestHeap) / sizeof(TestHeap[0]))
 
 struct TestArg {
 	size_t Bound;
 	size_t Align;
 };
 
-static void TestAlign__(struct BifrostHeap Stack[], struct TestArg Arg) {
-	if (Stack[1].Cap < Arg.Bound) {
-		int Error = BifrostAlloc(&Stack[1].Ptr, &Stack[1].Cap, 1, Arg.Bound, BIFROST_MEM_RALLOC);
+struct BifrostHeap TestHeap[] = {
+	{
+		.Ptr = NULL,
+		.Len = 0,
+		.Cap = 0,
+	},
+	{
+		.Ptr = NULL,
+		.Len = 0,
+		.Cap = 0,
+	},
+};
+
+static void Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg Arg) {
+	if (Heap[1].Cap < Arg.Bound) {
+		int Error = BifrostAlloc(&Heap[1].Ptr, &Heap[1].Cap, 1, Arg.Bound, BIFROST_MEM_RALLOC);
 
 		if (Error < 0) {
-			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "Failed to allocate memory: %s\n", strerror(-Error));
-			abort();
+			(void)BifrostHeapWrite(&Heap[0], STDERR_FILENO, 0, "Failed to allocate memory: %s\n", strerror(-Error));
+			_exit(1);
 		}
 	}
 
-	void *Out = BifrostAlignPtr(Stack[1].Ptr, Arg.Align);
+	void *Out = BifrostAlignPtr(Heap[1].Ptr, Arg.Align);
 
 	if (Out == NULL || (unsigned long long int)Out % Arg.Align != 0) {
-		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
-			"[-] TEST FAILED: OldPtr: '%p', Align: '%zu'\n"
+		(void)BifrostHeapWrite(
+			&Heap[0],
+			STDERR_FILENO,
+			0,
+			"[-] TEST FAILED: OldPtr: `%p', Align: `%zu'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Unaligned pointer.                                                                                    |\n"
 			"\t+=======================================================================================================+\n"
-			"\tNewPtr: '%p'\n", Stack[1].Ptr, Arg.Align, Out
+			"\tNewPtr: `%p'\n", Heap[1].Ptr, Arg.Align, Out
 		);
-		abort();
+		_exit(1);
 	}
 
-	(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "[+] TEST PASSED: OldPtr: '%p', Align: '%zu', NewPtr: '%p'\n", Stack[1].Ptr, Arg.Align, Out);
+	(void)BifrostHeapWrite(&Heap[0], STDERR_FILENO, 0, "[+] TEST PASSED: OldPtr: `%p', Align: `%zu', NewPtr: `%p'\n", Heap[1].Ptr, Arg.Align, Out);
 }
 
-static void RunTest__(struct BifrostHeap Stack[]) {
-	(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0,
+static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
+	(void)BifrostHeapWrite(
+		&Heap[0],
+		STDERR_FILENO,
+		0,
 		"+===============================================================================================================+\n"
 		"| Running BifrostAlign{Len,Ptr}() tests.                                                                        |\n"
 		"+===============================================================================================================+\n"
@@ -86,28 +108,15 @@ static void RunTest__(struct BifrostHeap Stack[]) {
 	};
 
 	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
-		TestAlign__(Stack, Args[Index]);
+		Test__(Heap, Args[Index]);
 	}
 }
 
 int main(void) {
-	struct BifrostHeap Stack[] = {
-		{
-			.Ptr = NULL,
-			.Len = 0,
-			.Cap = 0,
-		},
-		{
-			.Ptr = NULL,
-			.Len = 0,
-			.Cap = 0,
-		},
-	};
+	RunTest__(TestHeap);
 
-	RunTest__(Stack);
-
-	for (size_t Index = 0; Index < sizeof(Stack) / sizeof(Stack[0]); Index += 1) {
-		BifrostFree(Stack[Index].Ptr, Stack[Index].Cap, 1, BIFROST_MEM_ZEROED);
+	for (size_t Index = 0; Index < TEST_HEAP_MAX; Index += 1) {
+		BifrostFree(TestHeap[Index].Ptr, TestHeap[Index].Cap, 1, BIFROST_MEM_ZEROED);
 	}
 
 	return 0;
