@@ -88,9 +88,9 @@ static int BifrostRemoveChildren__(void *DirPtr, size_t DirLen, int *DirFd) {
 			if (Error < 0) {
 				return -errno;
 			}
-
-			(void)close(*DirFd);
-			*DirFd = (int)Error;
+			else {
+				*DirFd = BifrostClose((int)Error, 1, *DirFd);
+			}
 
 			Error = BifrostRemoveChildren__(DirPtr, DirLen, DirFd);
 
@@ -103,10 +103,10 @@ static int BifrostRemoveChildren__(void *DirPtr, size_t DirLen, int *DirFd) {
 			if (Error < 0) {
 				return -errno;
 			}
-
-			(void)close(*DirFd);
-			*DirFd = (int)Error;
-			break;
+			else {
+				*DirFd = BifrostClose((int)Error, 1, *DirFd);
+				break;
+			}
 		}
 	}
 }

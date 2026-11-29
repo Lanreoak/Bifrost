@@ -281,9 +281,7 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const 
 			_exit(1);
 		}
 
-		(void)close(Stdinp.File);
-		(void)close(Stderr.File);
-		(void)close(Stdout.File);
+		(void)BifrostClose(0, 3, Stdinp.File, Stderr.File, Stdout.File);
 
 		if (Error != ExpRet) {
 			Heap->Len = 0;
