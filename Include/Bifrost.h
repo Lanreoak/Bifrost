@@ -444,7 +444,7 @@ int BifrostBasename(struct BifrostHeap *Heap, const char *Path);
 //|   passed to this function.                                                                                  |
 //|                                                                                                             |
 //| - VarArg:                                                                                                   |
-//|   The file descriptors to close. VarArg must contain valid open file descriptors.                           |
+//|   The file descriptors to close. VarArg must contain valid open file descriptors, -1 or AT_FDCWD.           |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -543,16 +543,16 @@ int BifrostExecPath(struct BifrostHeap *Heap);
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| * Heap:                                                                                                     |
+//| - Heap:                                                                                                     |
 //|   The memory to store the filepath into. Heap must be passed in as a non-NULL pointer and Heap->Cap must    |
 //|   be 0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by     |
 //|   the caller. Heap is NUL terminated on success.                                                            |
 //|                                                                                                             |
-//| * Path:                                                                                                     |
+//| - Path:                                                                                                     |
 //|   The filepath to process. Path must be passed in as a non-NULL pointer to a non-empty, NUL terminated      |
 //|   string.                                                                                                   |
 //|                                                                                                             |
-//| * Prefix:                                                                                                   |
+//| - Prefix:                                                                                                   |
 //|   The variable to store the length of the filepath prefix into. Prefix can be passed in as NULL.            |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
