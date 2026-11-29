@@ -537,25 +537,6 @@ int BifrostDirname(struct BifrostHeap *Heap, const char *Path);
 int BifrostExecPath(struct BifrostHeap *Heap);
 
 //+=============================================================================================================+
-//| Returns a string containing the filetype extracted from specified file permission bits.                     |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| - Mode:                                                                                                     |
-//|   The file permission bits to extract the filetype from.                                                    |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return a const string containing the filetype of the file. The returned string must      |
-//| not be passed to free(3) or any dealloction function.                                                       |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Path.c.                                                                                  |
-//+=============================================================================================================+
-const char *BifrostFiletype(int Mode);
-
-//+=============================================================================================================+
 //| Normalizes a filepath, removing current directory components (.) and multiple path seperators, without      |
 //| accessing the filesystem. Note that this function does not perform any resolution or removal of parent      |
 //| directory components (..).                                                                                  |
@@ -584,6 +565,25 @@ const char *BifrostFiletype(int Mode);
 //| Refer to ../Source/Path.c.                                                                                  |
 //+=============================================================================================================+
 int BifrostFlatten(struct BifrostHeap *Heap, const char *Path, size_t *Prefix);
+
+//+=============================================================================================================+
+//| Returns a string containing the filetype extracted from specified file permission bits.                     |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Mode:                                                                                                     |
+//|   The file permission bits to extract the filetype from.                                                    |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return a const string containing the filetype of the file. The returned string must      |
+//| not be passed to free(3) or any dealloction function.                                                       |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/Path.c.                                                                                  |
+//+=============================================================================================================+
+const char *BifrostFtype(int Mode);
 
 //+=============================================================================================================+
 //| Returns the filepath that corresponds to the specified file descriptor.                                     |
