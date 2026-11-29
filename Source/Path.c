@@ -15,7 +15,7 @@
 //| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
-#if !defined(_GNU_SOURCE)
+#if !defined (_GNU_SOURCE)
 	#define _GNU_SOURCE (1)
 #endif
 

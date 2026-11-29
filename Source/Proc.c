@@ -15,7 +15,7 @@
 //| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
-#if !defined(_POSIX_C_SOURCE)
+#if !defined (_POSIX_C_SOURCE)
 	#define _POSIX_C_SOURCE (200809L)
 #endif
 
