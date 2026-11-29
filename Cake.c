@@ -15,7 +15,7 @@
 //| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
-#if !defined(_POSIX_C_SOURCE)
+#if !defined (_POSIX_C_SOURCE)
 	#define _POSIX_C_SOURCE (200809L)
 #endif
 
@@ -36,7 +36,7 @@
 	#error "Unsupported libApollo version detected."
 #endif
 
-#if (BIFROST_VERSION != 20261128L)
+#if (BIFROST_VERSION != 20261129L)
 	#error "Unsupported libBifrost version detected."
 #endif
 
@@ -44,7 +44,7 @@
 //| Program information.                                                                                        |
 //+=============================================================================================================+
 #define CAKE "Cake"
-#define CAKE_VERSION "v2026.11.28"
+#define CAKE_VERSION "2026.11.29"
 
 //+=============================================================================================================+
 //| Generic compiler flags.                                                                                     |
