@@ -416,6 +416,47 @@ int BifrostExecPath(struct BifrostHeap *Heap) {
 }
 
 //+=============================================================================================================+
+//| Returns a string containing the filetype extracted from specified file permission bits.                     |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Mode:                                                                                                     |
+//|   The file permission bits to extract the filetype from.                                                    |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return a const string containing the filetype of the file. The returned string must      |
+//| not be passed to free(3) or any dealloction function.                                                       |
+//+=============================================================================================================+
+const char *BifrostFiletype(int Mode) {
+	switch (Mode & S_IFMT) {
+		case S_IFBLK:
+			return "block device file";
+
+		case S_IFCHR:
+			return "character device file";
+
+		case S_IFDIR:
+			return "directory";
+
+		case S_IFIFO:
+			return "named pipe";
+
+		case S_IFLNK:
+			return "symbolic link";
+
+		case S_IFREG:
+			return "regular file";
+
+		case S_IFSOCK:
+			return "socket file";
+
+		default:
+			return "unknown file";
+	}
+}
+
+//+=============================================================================================================+
 //| Normalizes a filepath, removing current directory components (.) and multiple path seperators, without      |
 //| accessing the filesystem. Note that this function does not perform any resolution or removal of parent      |
 //| directory components (..).                                                                                  |
