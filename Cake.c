@@ -385,6 +385,10 @@ static struct CakeSource CakeTestBin[] = {
 		.Bin = "Flatten",
 	},
 	{
+		.Src = "Test/Source/Ftype.c",
+		.Bin = "Ftype",
+	},
+	{
 		.Src = "Test/Source/HeapAppend.c",
 		.Bin = "HeapAppend",
 	},
