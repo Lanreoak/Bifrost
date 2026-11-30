@@ -265,7 +265,7 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const 
 	}
 
 	{
-		Error = BifrostProcWait(Pid);
+		Error = BifrostClose(BifrostProcWait(Pid), 3, Stdinp.File, Stderr.File, Stdout.File);
 
 		if (Error < 0) {
 			Heap->Len = 0;
@@ -280,8 +280,6 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const 
 			);
 			_exit(1);
 		}
-
-		(void)BifrostClose(0, 3, Stdinp.File, Stderr.File, Stdout.File);
 
 		if (Error != ExpRet) {
 			Heap->Len = 0;
