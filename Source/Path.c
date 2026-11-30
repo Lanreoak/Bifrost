@@ -26,14 +26,8 @@
 #include <stdint.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <sys/syscall.h>
 
 #include "Bifrost.h"
-
-//+=============================================================================================================+
-//| getdents64(2).                                                                                              |
-//+=============================================================================================================+
-#define GETDENTS64__(DirFd__, DirPtr__, DirLen__) (syscall(SYS_getdents64, DirFd__, DirPtr__, DirLen__))
 
 //+=============================================================================================================+
 //| Recursively deletes the contents of the specified directory.                                                |
@@ -62,7 +56,7 @@ static int BifrostRemoveChildren__(void *DirPtr, size_t DirLen, int *DirFd) {
 	struct dirent64 *Dirent = NULL;
 
 	while (1) {
-		Error = GETDENTS64__(*DirFd, DirPtr, DirLen);
+		Error = getdents64(*DirFd, DirPtr, DirLen);
 
 		if (Error < 0) {
 			return -errno;
@@ -821,10 +815,10 @@ int BifrostRemove(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 	}
 
 	int Error = 0;
-	size_t New = (strlen(Path) * 2) + 1 + BifrostAlignLen(BIFROST_BUFSIZE * 4, sizeof(struct dirent64), __alignof__(struct dirent64));
+	size_t New = ((strlen(Path) + 1) * 2) + BifrostAlignLen(256, sizeof(struct dirent64), __alignof(struct dirent64));
 
 	if (New > Heap->Cap) {
-		Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, New, BIFROST_MEM_RALLOC);
+		Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + New, BIFROST_MEM_RALLOC);
 
 		if (Error < 0) {
 			return Error;
@@ -849,7 +843,7 @@ int BifrostRemove(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 		return BifrostClose(Error, 1, OldFd);
 	}
 
-	if (Heap->Ptr[Heap->Len - 1] != BIFROST_PATHSEP[0]) {
+	if (Heap->Len > 1 && Heap->Ptr[Heap->Len - 1] != BIFROST_PATHSEP[0]) {
 		Error = 0;
 
 		if (unlinkat(OldFd, Heap->Ptr, 0) < 0) {
@@ -877,7 +871,7 @@ int BifrostRemove(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 		return BifrostClose(-errno, 1, OldFd);
 	}
 
-	Error = BifrostRemoveChildren__(BifrostAlignPtr(&Heap->Ptr[Heap->Len + 1], __alignof__(struct dirent64)), BIFROST_BUFSIZE * 4, &NewFd);
+	Error = BifrostRemoveChildren__(BifrostAlignPtr(&Heap->Ptr[Heap->Len + 1], __alignof__(struct dirent64)), 256 * sizeof(struct dirent64), &NewFd);
 
 	if (Error == 0) {
 		if (unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) {
