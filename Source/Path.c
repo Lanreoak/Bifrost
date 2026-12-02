@@ -841,7 +841,7 @@ int BifrostRemove(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 		return BifrostClose(Error, 1, OldFd);
 	}
 
-	if (Heap->Len > 1 && Heap->Ptr[Heap->Len - 1] != BIFROST_PATHSEP[0]) {
+	if (Heap->Ptr[Heap->Len - 1] != BIFROST_PATHSEP[0]) {
 		Error = 0;
 
 		if (unlinkat(OldFd, Heap->Ptr, 0) < 0) {
