@@ -88,14 +88,14 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 		return -1;
 	}
 
-	Error = BifrostRemove(&Heap[0], Arg.Path, Arg.Flag);
+	Error = BifrostDelete(&Heap[0], Arg.Path, Arg.Flag);
 
 	if (Error != Arg.Error) {
 		(void)BifrostHeapWrite(
 			&Heap[0],
 			STDERR_FILENO,
 			0,
-			"[-] TEST FAILED: Failed to remove `%s'\n"
+			"[-] TEST FAILED: Failed to delete `%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Expected Result.                                                                                      |\n"
 			"\t+=======================================================================================================+\n"
@@ -118,7 +118,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		STDERR_FILENO,
 		0,
 		"+===============================================================================================================+\n"
-		"| Running BifrostRemove() tests.                                                                                |\n"
+		"| Running BifrostDelete() tests.                                                                                |\n"
 		"+===============================================================================================================+\n"
 	);
 
@@ -144,7 +144,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		{
 			.Path = "Does",
 			.IsFile = 0,
-			.Flag = BIFROST_PATH_REMOVEALL,
+			.Flag = BIFROST_PATH_DELETEALL,
 			.Error = 0,
 		},
 		{
@@ -168,7 +168,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		{
 			.Path = "Does",
 			.IsFile = 0,
-			.Flag = BIFROST_PATH_REMOVEALL,
+			.Flag = BIFROST_PATH_DELETEALL,
 			.Error = 0,
 		},
 		{

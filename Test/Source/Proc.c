@@ -305,7 +305,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 				&Heap[0],
 				STDERR_FILENO,
 				0,
-				"[-] TEST FAILED: Failed to remove test file\n"
+				"[-] TEST FAILED: Failed to delete test file\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Result.                                                                                               |\n"
 				"\t+=======================================================================================================+\n"

@@ -45,7 +45,7 @@
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
 //| corresponds to the detected error.                                                                          |
 //+=============================================================================================================+
-static int BifrostRemoveChildren__(void *DirPtr, size_t DirLen, int *DirFd) {
+static int BifrostDelete__(void *DirPtr, size_t DirLen, int *DirFd) {
 	long long int Error = 0;
 
 	size_t Cursor = 0;
@@ -84,7 +84,7 @@ static int BifrostRemoveChildren__(void *DirPtr, size_t DirLen, int *DirFd) {
 				*DirFd = BifrostClose((int)Error, 1, *DirFd);
 			}
 
-			Error = BifrostRemoveChildren__(DirPtr, DirLen, DirFd);
+			Error = BifrostDelete__(DirPtr, DirLen, DirFd);
 
 			if (Error < 0) {
 				return (int)Error;
@@ -307,6 +307,100 @@ int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mo
 
 ExitFunction:
 	return BifrostClose(-EEXIST, 2, OldFd, NewFd);
+}
+
+//+=============================================================================================================+
+//| Deletes the specified file / directory.                                                                     |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to use in this function. Heap must be passed in as a non-NULL pointer and Heap->Cap must be    |
+//|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
+//|   caller.                                                                                                   |
+//|                                                                                                             |
+//| - Path:                                                                                                     |
+//|   The filepath of the file / directory to delete. Path must be passed in as a non-NULL pointer to a         |
+//|   non-empty, NUL terminated string.                                                                         |
+//|                                                                                                             |
+//| - Flag:                                                                                                     |
+//|   BIFROST_PATH_DELETEALL                                                                                    |
+//|   Delete the specified directory and all its contents (files, sub-directories...).                          |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+int BifrostDelete(struct BifrostHeap *Heap, const char *Path, unsigned int Flag) {
+	if (Path == NULL || Path[0] == '\0') {
+		return -EINVAL;
+	}
+
+	int Error = 0;
+	size_t New = ((strlen(Path) + 1) * 2) + BifrostAlignLen(256, sizeof(struct dirent64), __alignof(struct dirent64));
+
+	if (New > Heap->Cap) {
+		Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + New, BIFROST_MEM_RALLOC);
+
+		if (Error < 0) {
+			return Error;
+		}
+	}
+
+	Error = BifrostDirname(Heap, Path);
+
+	if (Error < 0) {
+		return Error;
+	}
+
+	int OldFd = BifrostOpen(&(struct BifrostHeap) { .Ptr = &Heap->Ptr[Heap->Len + 1], .Len = 0, .Cap = Heap->Cap - (Heap->Len + 1) }, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
+
+	if (OldFd < 0) {
+		return OldFd;
+	}
+
+	Error = BifrostBasename(Heap, Path);
+
+	if (Error < 0) {
+		return BifrostClose(Error, 1, OldFd);
+	}
+
+	if (Heap->Ptr[Heap->Len - 1] != BIFROST_PATHSEP[0]) {
+		Error = 0;
+
+		if (unlinkat(OldFd, Heap->Ptr, 0) < 0) {
+			Error = -errno;
+		}
+
+		if (Error == 0 || Error != -EISDIR) {
+			return BifrostClose(Error, 1, OldFd);
+		}
+	}
+
+	if ((Flag & BIFROST_PATH_DELETEALL) != BIFROST_PATH_DELETEALL) {
+		Error = 0;
+
+		if (unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) {
+			Error = -errno;
+		}
+
+		return BifrostClose(Error, 1, OldFd);
+	}
+
+	int NewFd = openat(OldFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK | O_NOFOLLOW);
+
+	if (NewFd < 0) {
+		return BifrostClose(-errno, 1, OldFd);
+	}
+
+	Error = BifrostDelete__(BifrostAlignPtr(&Heap->Ptr[Heap->Len + 1], __alignof__(struct dirent64)), 256 * sizeof(struct dirent64), &NewFd);
+
+	if (Error == 0) {
+		if (unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) {
+			Error = -errno;
+		}
+	}
+
+	return BifrostClose(Error, 2, OldFd, NewFd);
 }
 
 //+=============================================================================================================+
@@ -781,100 +875,6 @@ ExitFunction:
 
 	if (Error < 0) {
 		Error = -errno;
-	}
-
-	return BifrostClose(Error, 2, OldFd, NewFd);
-}
-
-//+=============================================================================================================+
-//| Deletes the specified file / directory.                                                                     |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| - Heap:                                                                                                     |
-//|   The memory to use in this function. Heap must be passed in as a non-NULL pointer and Heap->Cap must be    |
-//|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
-//|   caller.                                                                                                   |
-//|                                                                                                             |
-//| - Path:                                                                                                     |
-//|   The filepath of the file / directory to delete. Path must be passed in as a non-NULL pointer to a         |
-//|   non-empty, NUL terminated string.                                                                         |
-//|                                                                                                             |
-//| - Flag:                                                                                                     |
-//|   BIFROST_PATH_REMOVEALL                                                                                    |
-//|   Delete the specified directory and all its contents (files, sub-directories...).                          |
-//+=============================================================================================================+
-//| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error, i.e., -errno.                                                            |
-//+=============================================================================================================+
-int BifrostRemove(struct BifrostHeap *Heap, const char *Path, unsigned int Flag) {
-	if (Path == NULL || Path[0] == '\0') {
-		return -EINVAL;
-	}
-
-	int Error = 0;
-	size_t New = ((strlen(Path) + 1) * 2) + BifrostAlignLen(256, sizeof(struct dirent64), __alignof(struct dirent64));
-
-	if (New > Heap->Cap) {
-		Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + New, BIFROST_MEM_RALLOC);
-
-		if (Error < 0) {
-			return Error;
-		}
-	}
-
-	Error = BifrostDirname(Heap, Path);
-
-	if (Error < 0) {
-		return Error;
-	}
-
-	int OldFd = BifrostOpen(&(struct BifrostHeap) { .Ptr = &Heap->Ptr[Heap->Len + 1], .Len = 0, .Cap = Heap->Cap - (Heap->Len + 1) }, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
-
-	if (OldFd < 0) {
-		return OldFd;
-	}
-
-	Error = BifrostBasename(Heap, Path);
-
-	if (Error < 0) {
-		return BifrostClose(Error, 1, OldFd);
-	}
-
-	if (Heap->Ptr[Heap->Len - 1] != BIFROST_PATHSEP[0]) {
-		Error = 0;
-
-		if (unlinkat(OldFd, Heap->Ptr, 0) < 0) {
-			Error = -errno;
-		}
-
-		if (Error == 0 || Error != -EISDIR) {
-			return BifrostClose(Error, 1, OldFd);
-		}
-	}
-
-	if ((Flag & BIFROST_PATH_REMOVEALL) != BIFROST_PATH_REMOVEALL) {
-		Error = 0;
-
-		if (unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) {
-			Error = -errno;
-		}
-
-		return BifrostClose(Error, 1, OldFd);
-	}
-
-	int NewFd = openat(OldFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK | O_NOFOLLOW);
-
-	if (NewFd < 0) {
-		return BifrostClose(-errno, 1, OldFd);
-	}
-
-	Error = BifrostRemoveChildren__(BifrostAlignPtr(&Heap->Ptr[Heap->Len + 1], __alignof__(struct dirent64)), 256 * sizeof(struct dirent64), &NewFd);
-
-	if (Error == 0) {
-		if (unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) {
-			Error = -errno;
-		}
 	}
 
 	return BifrostClose(Error, 2, OldFd, NewFd);

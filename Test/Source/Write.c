@@ -309,7 +309,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		(void)Test__(Heap, File, Args[Index]);
 	}
 
-	int Error = BifrostClose(BifrostRemove(&Heap[0], TEST_FILE, 0), 1, File);
+	int Error = BifrostClose(BifrostDelete(&Heap[0], TEST_FILE, 0), 1, File);
 
 	if (Error < 0) {
 		(void)BifrostHeapWrite(
@@ -318,7 +318,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 			0,
 			"[-] TEST FAILED: `%s'\n"
 			"\t+=======================================================================================================+\n"
-			"\t| Failed to remove test file.                                                                           |\n"
+			"\t| Failed to delete test file.                                                                           |\n"
 			"\t+=======================================================================================================+\n"
 			"\tError code: `%03d', Description: `%s'\n", TEST_FILE, -Error, strerror(-Error)
 		);

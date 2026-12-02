@@ -343,14 +343,14 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		(void)Test__(Heap, Args[Index]);
 	}
 
-	const char *ToRemove[] = { "    ", "Does", "Testing", "AnotherTest/" };
+	const char *ToDelete[] = { "    ", "Does", "Testing", "AnotherTest/" };
 	int Error = 0;
 
-	for (size_t Index = 0; Index < sizeof(ToRemove) / sizeof(ToRemove[0]); Index += 1) {
-		Error = BifrostRemove(Heap, ToRemove[Index], BIFROST_PATH_REMOVEALL);
+	for (size_t Index = 0; Index < sizeof(ToDelete) / sizeof(ToDelete[0]); Index += 1) {
+		Error = BifrostDelete(Heap, ToDelete[Index], BIFROST_PATH_DELETEALL);
 
 		if (Error < 0) {
-			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "\nFailed to remove test directory `%s': %s\n", ToRemove[Index], strerror(-Error));
+			(void)BifrostHeapWrite(Heap, STDERR_FILENO, 0, "\nFailed to delete test directory `%s': %s\n", ToDelete[Index], strerror(-Error));
 			_exit(1);
 		}
 	}

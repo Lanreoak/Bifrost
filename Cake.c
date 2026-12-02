@@ -375,6 +375,10 @@ static struct CakeSource CakeTestBin[] = {
 		.Bin = "Create",
 	},
 	{
+		.Src = "Test/Source/Delete.c",
+		.Bin = "Delete",
+	},
+	{
 		.Src = "Test/Source/Dirname.c",
 		.Bin = "Dirname",
 	},
@@ -421,10 +425,6 @@ static struct CakeSource CakeTestBin[] = {
 	{
 		.Src = "Test/Source/Readline.c",
 		.Bin = "Readline",
-	},
-	{
-		.Src = "Test/Source/Remove.c",
-		.Bin = "Remove",
 	},
 	{
 		.Src = "Test/Source/String.c",
@@ -956,10 +956,10 @@ ResumeFunction:
 		return CAKE_EXIT_FAILURE;
 	}
 
-	struct CakeTarget Target = Targets[UserOpt.Target.Val]; Error = BifrostRemove(&Stack[0], Target.Path, BIFROST_PATH_REMOVEALL);
+	struct CakeTarget Target = Targets[UserOpt.Target.Val]; Error = BifrostDelete(&Stack[0], Target.Path, BIFROST_PATH_DELETEALL);
 
 	if (Error < 0 && Error != -ENOENT) {
-		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to remove build directory '%s': %s.\n", CAKE, Target.Path, strerror(-Error));
+		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to delete build directory '%s': %s.\n", CAKE, Target.Path, strerror(-Error));
 		return CAKE_EXIT_FAILURE;
 	}
 

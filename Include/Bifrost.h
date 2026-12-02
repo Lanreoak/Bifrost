@@ -98,7 +98,7 @@
 	//+=====================================================================================================+
 	//| Delete the specified directory and all its contents.                                                |
 	//+=====================================================================================================+
-	#define BIFROST_PATH_REMOVEALL (1U << 1)
+	#define BIFROST_PATH_DELETEALL (1U << 1)
 #endif
 
 //+=============================================================================================================+
@@ -489,6 +489,33 @@ int BifrostClose(int Error, int Count, ... /* int */);
 int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mode, unsigned int Flag);
 
 //+=============================================================================================================+
+//| Deletes the specified file / directory.                                                                     |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to use in this function. Heap must be passed in as a non-NULL pointer and Heap->Cap must be    |
+//|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
+//|   caller.                                                                                                   |
+//|                                                                                                             |
+//| - Path:                                                                                                     |
+//|   The filepath of the file / directory to delete. Path must be passed in as a non-NULL pointer to a         |
+//|   non-empty, NUL terminated string.                                                                         |
+//|                                                                                                             |
+//| - Flag:                                                                                                     |
+//|   BIFROST_PATH_DELETEALL                                                                                    |
+//|   Delete the specified directory and all its contents (files, sub-directories...).                          |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/Path.c.                                                                                  |
+//+=============================================================================================================+
+int BifrostDelete(struct BifrostHeap *Heap, const char *Path, unsigned int Flag);
+
+//+=============================================================================================================+
 //| Flattens and returns the dirname of the provided filepath without accessing the filesystem.                 |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
@@ -674,33 +701,6 @@ int BifrostOpen(struct BifrostHeap *Heap, const char *Path, int OpenFlag, int Op
 //| Refer to ../Source/Path.c.                                                                                  |
 //+=============================================================================================================+
 int BifrostOpenat(struct BifrostHeap *Heap, int DirFd, const char *Path, int OpenFlag, int OpenMode);
-
-//+=============================================================================================================+
-//| Deletes the specified file / directory.                                                                     |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| - Heap:                                                                                                     |
-//|   The memory to use in this function. Heap must be passed in as a non-NULL pointer and Heap->Cap must be    |
-//|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
-//|   caller.                                                                                                   |
-//|                                                                                                             |
-//| - Path:                                                                                                     |
-//|   The filepath of the file / directory to delete. Path must be passed in as a non-NULL pointer to a         |
-//|   non-empty, NUL terminated string.                                                                         |
-//|                                                                                                             |
-//| - Flag:                                                                                                     |
-//|   BIFROST_PATH_REMOVEALL                                                                                    |
-//|   Delete the specified directory and all its contents (files, sub-directories...).                          |
-//+=============================================================================================================+
-//| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error, i.e., -errno.                                                            |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Path.c.                                                                                  |
-//+=============================================================================================================+
-int BifrostRemove(struct BifrostHeap *Heap, const char *Path, unsigned int Flag);
 
 //+=============================================================================================================+
 //| Executes the specified program as a child process.                                                          |
