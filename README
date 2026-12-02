@@ -9,10 +9,7 @@ recycling allocated memory, performing filesystem operations and spawning
 child processes.
 
 Refer to `Include/Bifrost.h' for the documention of all available functions,
-types, constants... You can also check out the `Trondheim' repository, for
-an example of a real world program built using this library.
-
-	Trondheim: `https://codeberg.org/Lanre/Trondheim'
+types and constants.
 
 +=========+
 | LICENSE |
