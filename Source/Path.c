@@ -24,8 +24,18 @@
 #include <stdint.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 
 #include "Bifrost.h"
+
+//+=============================================================================================================+
+//| getdents64(2).                                                                                              |
+//+=============================================================================================================+
+#if defined (SYS_getdents64)
+	#define GETDENTS64__(DirFd__, DirPtr__, DirLen__) (syscall(SYS_getdents64, DirFd__, DirPtr__, DirLen__))
+#else
+	#error "Unsupported operating system"
+#endif
 
 //+=============================================================================================================+
 //| Recursively deletes the contents of the specified directory.                                                |
@@ -54,7 +64,7 @@ static int BifrostDelete__(void *DirPtr, size_t DirLen, int *DirFd) {
 	struct dirent64 *Dirent = NULL;
 
 	while (1) {
-		Error = getdents64(*DirFd, DirPtr, DirLen);
+		Error = GETDENTS64__(*DirFd, DirPtr, DirLen);
 
 		if (Error < 0) {
 			return -errno;
