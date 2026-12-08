@@ -29,45 +29,37 @@
 #include "Bifrost.h"
 
 //+=============================================================================================================+
-//| getdents64(2).                                                                                              |
-//+=============================================================================================================+
-#if defined (SYS_getdents64)
-	#define GETDENTS64__(DirFd__, DirPtr__, DirLen__) (syscall(SYS_getdents64, DirFd__, DirPtr__, DirLen__))
-#else
-	#error "Unsupported operating system"
-#endif
-
-//+=============================================================================================================+
 //| Recursively deletes the contents of the specified directory.                                                |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
-//| - Heap:                                                                                                     |
-//|   The memory to use in this function. Heap must be passed in as a non-NULL pointer and Heap->Cap must be    |
-//|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
-//|   caller.                                                                                                   |
-//|                                                                                                             |
 //| - DirFd:                                                                                                    |
 //|   The file descriptor of the directory to delete.                                                           |
+//|                                                                                                             |
+//| - DirPtr:                                                                                                   |
+//|   The memory to store the directory entries into. DirPtr must be passed in as a non-NULL pointer.           |
+//|                                                                                                             |
+//| - DirLen:                                                                                                   |
+//|   The total amount of memory (in bytes) allocated to DirPtr.                                                |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
 //| corresponds to the detected error.                                                                          |
 //+=============================================================================================================+
-static int BifrostDelete__(void *DirPtr, size_t DirLen, int *DirFd) {
+static int BifrostDelete__(int *DirFd, void *DirPtr, size_t DirLen) {
 	long long int Error = 0;
 
 	size_t Cursor = 0;
 	size_t Len = 0;
 
-	struct dirent64 *Dirent = NULL;
+	struct BifrostDirent *Dirent = NULL;
 
 	while (1) {
-		Error = GETDENTS64__(*DirFd, DirPtr, DirLen);
+		Error = BifrostGetdents(*DirFd, DirPtr, DirLen);
 
 		if (Error < 0) {
-			return -errno;
+			return (int)Error;
 		}
 
 		if (Error == 0) {
@@ -77,7 +69,11 @@ static int BifrostDelete__(void *DirPtr, size_t DirLen, int *DirFd) {
 		for (Cursor = 0, Len = (size_t)Error; Cursor < Len; Cursor += Dirent->d_reclen) {
 			Dirent = (void *)&((char *)DirPtr)[Cursor];
 
-			if (strcmp(Dirent->d_name, ".") == 0 || strcmp(Dirent->d_name, "..") == 0 || unlinkat(*DirFd, Dirent->d_name, (Dirent->d_type != DT_DIR) ? 0 : AT_REMOVEDIR) == 0) {
+			if (Dirent->d_name[0] == '\0' || strcmp(Dirent->d_name, ".") == 0 || strcmp(Dirent->d_name, "..") == 0) {
+				continue;
+			}
+
+			if (unlinkat(*DirFd, Dirent->d_name, (Dirent->d_type != DT_DIR) ? 0 : AT_REMOVEDIR) == 0) {
 				continue;
 			}
 
@@ -94,7 +90,7 @@ static int BifrostDelete__(void *DirPtr, size_t DirLen, int *DirFd) {
 				*DirFd = BifrostClose((int)Error, 1, *DirFd);
 			}
 
-			Error = BifrostDelete__(DirPtr, DirLen, DirFd);
+			Error = BifrostDelete__(DirFd, DirPtr, DirLen);
 
 			if (Error < 0) {
 				return (int)Error;
@@ -345,8 +341,8 @@ int BifrostDelete(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 		return -EINVAL;
 	}
 
+	size_t New = ((strlen(Path) + 1) * 2) + BIFROST_BUFSIZE + __alignof__(struct BifrostDirent);
 	int Error = 0;
-	size_t New = ((strlen(Path) + 1) * 2) + BifrostAlignLen(256, sizeof(struct dirent64), __alignof(struct dirent64));
 
 	if (New > Heap->Cap) {
 		Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + New, BIFROST_MEM_RALLOC);
@@ -402,7 +398,7 @@ int BifrostDelete(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 		return BifrostClose(-errno, 1, OldFd);
 	}
 
-	Error = BifrostDelete__(BifrostAlignPtr(&Heap->Ptr[Heap->Len + 1], __alignof__(struct dirent64)), 256 * sizeof(struct dirent64), &NewFd);
+	Error = BifrostDelete__(&NewFd, BifrostAlignPtr(&Heap->Ptr[Heap->Len + 1], __alignof__(struct BifrostDirent)), Heap->Cap - Heap->Len - 1 - __alignof__(struct BifrostDirent));
 
 	if (Error == 0) {
 		if (unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) {
@@ -626,6 +622,43 @@ const char *BifrostFtype(int Mode) {
 		default:
 			return "unknown file";
 	}
+}
+
+//+=============================================================================================================+
+//| Reads and returns directory entries from the specified file descriptor.                                     |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - DirFd:                                                                                                    |
+//|   The file descriptor of the directory to read from. DirFd must refer to a valid open file descriptor.      |
+//|                                                                                                             |
+//| - DirPtr:                                                                                                   |
+//|   The memory to store the directory entries into. DirPtr must be passed in as a non-NULL pointer.           |
+//|                                                                                                             |
+//| - DirLen:                                                                                                   |
+//|   The total amount of memory (in bytes) allocated to DirPtr.                                                |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return the amount (in bytes) of directory entries read on success, and on errors, this   |
+//| function will return a negative number that corresponds to the detected error, i.e., -errno.                |
+//+=============================================================================================================+
+long long int BifrostGetdents(int DirFd, struct BifrostDirent *DirPtr, size_t DirLen) {
+	if (DirFd < 0 || DirLen == 0 || DirLen >= PTRDIFF_MAX || DirPtr == NULL) {
+		return -EINVAL;
+	}
+
+#if !defined (SYS_getdents64)
+	return -ENOSYS;
+#else
+	long long int Error = syscall(SYS_getdents64, DirFd, DirPtr, DirLen);
+
+	if (Error < 0) {
+		return -errno;
+	}
+
+	return Error;
+#endif
 }
 
 //+=============================================================================================================+
