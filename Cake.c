@@ -34,7 +34,7 @@
 	#error "Unsupported libApollo version detected."
 #endif
 
-#if (BIFROST_VERSION != 20261205L)
+#if (BIFROST_VERSION != 20261208L)
 	#error "Unsupported libBifrost version detected."
 #endif
 
@@ -42,7 +42,7 @@
 //| Program information.                                                                                        |
 //+=============================================================================================================+
 #define CAKE "Cake"
-#define CAKE_VERSION "2026.12.02"
+#define CAKE_VERSION "2026.12.08"
 
 //+=============================================================================================================+
 //| Generic compiler flags.                                                                                     |
@@ -53,7 +53,6 @@
 	"-Wconversion",												\
 	"-Wextra",												\
 	"-Winline",												\
-	"-Wpadded",												\
 	"-Wpedantic",												\
 	"-Wshadow",												\
 	"-Wsign-conversion",											\
