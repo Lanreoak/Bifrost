@@ -32,8 +32,8 @@ struct TestArg {
 	const char *OutPath;
 	int OpenFlag;
 	int OpenMode;
-	unsigned int Flag;
 	int Error;
+	unsigned int Padding__;
 };
 
 struct BifrostHeap TestHeap[] = {
