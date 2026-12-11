@@ -638,7 +638,7 @@ int BifrostFlatten(struct BifrostHeap *Heap, const char *Path, size_t *Prefix);
 //+=============================================================================================================+
 //| Refer to ../Source/Path.c.                                                                                  |
 //+=============================================================================================================+
-const char *BifrostFtype(int Mode);
+const char *BifrostFtype(unsigned int Mode);
 
 //+=============================================================================================================+
 //| Reads and returns directory entries from the specified file descriptor.                                     |

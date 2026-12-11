@@ -63,7 +63,7 @@ static int TestFtype__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct Tes
 		return -1;
 	}
 
-	const char *Type = BifrostFtype((int)Stat.st_mode);
+	const char *Type = BifrostFtype(Stat.st_mode);
 
 	if (strcmp(Arg.Type, Type) != 0) {
 		(void)BifrostHeapWrite(

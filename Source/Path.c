@@ -596,7 +596,7 @@ ExitFunction:
 //| This function will return a const string containing the filetype of the file. The returned string must      |
 //| not be passed to free(3) or any dealloction function.                                                       |
 //+=============================================================================================================+
-const char *BifrostFtype(int Mode) {
+const char *BifrostFtype(unsigned int Mode) {
 	switch (Mode & S_IFMT) {
 		case S_IFBLK:
 			return "block device file";
