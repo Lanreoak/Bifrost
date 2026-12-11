@@ -426,6 +426,10 @@ static struct CakeSource CakeTestBin[] = {
 		.Bin = "Readline",
 	},
 	{
+		.Src = "Test/Source/Readlinkat.c",
+		.Bin = "Readlinkat",
+	},
+	{
 		.Src = "Test/Source/String.c",
 		.Bin = "String",
 	},

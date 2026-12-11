@@ -476,35 +476,7 @@ int BifrostDirname(struct BifrostHeap *Heap, const char *Path) {
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 int BifrostExecPath(struct BifrostHeap *Heap) {
-	if (Heap == NULL || (Heap->Cap != 0 && Heap->Ptr == NULL) || Heap->Cap >= PTRDIFF_MAX) {
-		return -EINVAL;
-	}
-
-	Heap->Len = 0;
-	long long int Error = 0;
-
-	while (1) {
-		if (Heap->Len + 1 > Heap->Cap) {
-			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + Heap->Len, BIFROST_MEM_RALLOC);
-
-			if (Error < 0) {
-				return (int)Error;
-			}
-		}
-
-		Error = readlink("/proc/self/exe", Heap->Ptr, Heap->Cap);
-
-		if (Error < 0) {
-			return -errno;
-		}
-
-		Heap->Len = (size_t)Error;
-
-		if (Heap->Len < Heap->Cap) {
-			Heap->Ptr[Heap->Len] = '\0';
-			return 0;
-		}
-	}
+	return BifrostReadlink(Heap, "/proc/self/exe");
 }
 
 //+=============================================================================================================+
@@ -652,12 +624,7 @@ long long int BifrostGetdents(int DirFd, struct BifrostDirent *DirPtr, size_t Di
 	return -ENOSYS;
 #else
 	long long int Error = syscall(SYS_getdents64, DirFd, DirPtr, DirLen);
-
-	if (Error < 0) {
-		return -errno;
-	}
-
-	return Error;
+	return (Error < 0) ? -errno : Error;
 #endif
 }
 
@@ -680,43 +647,13 @@ long long int BifrostGetdents(int DirFd, struct BifrostDirent *DirPtr, size_t Di
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 int BifrostGetPath(struct BifrostHeap *Heap, int File) {
-	if (Heap == NULL || (Heap->Cap != 0 && Heap->Ptr == NULL) || Heap->Cap >= PTRDIFF_MAX || File < 0) {
-		return -EINVAL;
+	char Path[BIFROST_BUFSIZE] = { 0 };
+
+	if (snprintf(Path, BIFROST_BUFSIZE, "/proc/self/fd/%d", File) < 0) {
+		return -errno;
 	}
 
-	Heap->Len = 0;
-	long long int Error = BifrostHeapAppend(Heap, "/proc/self/fd/%d", File);
-
-	if (Error < 0) {
-		return (int)Error;
-	}
-
-	size_t OldLen = Heap->Len + 1;
-	Heap->Len = 0;
-
-	while (1) {
-		if (Heap->Len + 1 > Heap->Cap - OldLen) {
-			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + Heap->Len + OldLen, BIFROST_MEM_RALLOC);
-
-			if (Error < 0) {
-				return (int)Error;
-			}
-		}
-
-		Error = readlink(Heap->Ptr, &Heap->Ptr[OldLen], Heap->Cap - OldLen);
-
-		if (Error < 0) {
-			return -errno;
-		}
-
-		Heap->Len = (size_t)Error;
-
-		if (Heap->Len < Heap->Cap - OldLen) {
-			(void)memmove(Heap->Ptr, &Heap->Ptr[OldLen], Heap->Len);
-			Heap->Ptr[Heap->Len] = '\0';
-			return 0;
-		}
-	}
+	return BifrostReadlink(Heap, Path);
 }
 
 //+=============================================================================================================+
@@ -921,4 +858,110 @@ ExitFunction:
 	}
 
 	return BifrostClose(Error, 2, OldFd, NewFd);
+}
+
+//+=============================================================================================================+
+//| Reads and returns the target filepath of the specified symbolic link.                                       |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to store the filepath into. Heap must be passed in as a non-NULL pointer and Heap->Cap must    |
+//|   be 0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by     |
+//|   the caller. Heap is NUL terminated on success.                                                            |
+//|                                                                                                             |
+//| - Path:                                                                                                     |
+//|   The filepath of the file to read. Path must be passed in as a non-NULL pointer to a non-empty, NUL        |
+//|   terminated string.                                                                                        |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+int BifrostReadlink(struct BifrostHeap *Heap, const char *Path) {
+	if (Heap == NULL || (Heap->Cap != 0 && Heap->Ptr == NULL) || Heap->Cap >= PTRDIFF_MAX || Path == NULL || Path[0] == '\0') {
+		return -EINVAL;
+	}
+
+	Heap->Len = 0;
+	long long int Error = 0;
+
+	while (1) {
+		if (Heap->Len + 1 > Heap->Cap) {
+			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + Heap->Len, BIFROST_MEM_RALLOC);
+
+			if (Error < 0) {
+				return (int)Error;
+			}
+		}
+
+		Error = readlink(Path, Heap->Ptr, Heap->Cap);
+
+		if (Error < 0) {
+			return -errno;
+		}
+
+		Heap->Len = (size_t)Error;
+
+		if (Heap->Len < Heap->Cap) {
+			Heap->Ptr[Heap->Len] = '\0';
+			return 0;
+		}
+	}
+}
+
+//+=============================================================================================================+
+//| Reads and returns the target filepath of the specified symbolic link relative to DirFd.                     |
+//+=============================================================================================================+
+//| PARAMETERS                                                                                                  |
+//+=============================================================================================================+
+//| - Heap:                                                                                                     |
+//|   The memory to store the filepath into. Heap must be passed in as a non-NULL pointer and Heap->Cap must    |
+//|   be 0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by     |
+//|   the caller. Heap is NUL terminated on success.                                                            |
+//|                                                                                                             |
+//| - DirFd:                                                                                                    |
+//|   The file descriptor of the directory to search for the specified file. DirFd must refer to a valid        |
+//|   file descriptor opened with the relevant open(2) flags.                                                   |
+//|                                                                                                             |
+//| - Path:                                                                                                     |
+//|   The filepath of the file to read. Path must be passed in as a non-NULL pointer to a non-empty, NUL        |
+//|   terminated string containing a relative filepath.                                                         |
+//+=============================================================================================================+
+//| RETURN VALUE                                                                                                |
+//+=============================================================================================================+
+//| This function will return 0 on success, and on errors, this function will return a negative number that     |
+//| corresponds to the detected error, i.e., -errno.                                                            |
+//+=============================================================================================================+
+int BifrostReadlinkat(struct BifrostHeap *Heap, int DirFd, const char *Path) {
+	if (Heap == NULL || (Heap->Cap != 0 && Heap->Ptr == NULL) || Heap->Cap >= PTRDIFF_MAX || DirFd == AT_FDCWD || DirFd < 0 || Path == NULL || Path[0] == '\0' || Path[0] == BIFROST_PATHSEP[0]) {
+		return -EINVAL;
+	}
+
+	Heap->Len = 0;
+	long long int Error = 0;
+
+	while (1) {
+		if (Heap->Len + 1 > Heap->Cap) {
+			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + Heap->Len, BIFROST_MEM_RALLOC);
+
+			if (Error < 0) {
+				return (int)Error;
+			}
+		}
+
+		Error = readlinkat(DirFd, Path, Heap->Ptr, Heap->Cap);
+
+		if (Error < 0) {
+			return -errno;
+		}
+
+		Heap->Len = (size_t)Error;
+
+		if (Heap->Len < Heap->Cap) {
+			Heap->Ptr[Heap->Len] = '\0';
+			return 0;
+		}
+	}
 }
