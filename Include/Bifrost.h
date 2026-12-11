@@ -659,6 +659,10 @@ const char *BifrostFtype(unsigned int Mode);
 //| This function will return the amount (in bytes) of directory entries read on success, and on errors, this   |
 //| function will return a negative number that corresponds to the detected error, i.e., -errno.                |
 //+=============================================================================================================+
+//| IMPLEMENTATION                                                                                              |
+//+=============================================================================================================+
+//| Refer to ../Source/Path.c.                                                                                  |
+//+=============================================================================================================+
 long long int BifrostGetdents(int DirFd, struct BifrostDirent *DirPtr, size_t DirLen);
 
 //+=============================================================================================================+
