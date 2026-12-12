@@ -47,29 +47,29 @@ struct BifrostHeap TestHeap[] = {
 };
 
 static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg Arg) {
-	int DirFd = BifrostOpen(&Heap[0], Arg.DirPath, O_RDONLY | O_DIRECTORY, 0);
+	int DirFd = AT_FDCWD;
 
-	if (DirFd < 0) {
-		(void)BifrostHeapWrite(
-			&Heap[0],
-			STDERR_FILENO,
-			0,
-			"[-] TEST FAILED: Failed to open `%s'\n"
-			"\t+=======================================================================================================+\n"
-			"\t| Result.                                                                                               |\n"
-			"\t+=======================================================================================================+\n"
-			"\tErrNum: `%03d', Description: `%s'\n", Arg.DirPath, -DirFd, strerror(-DirFd)
-		);
-		return -1;
+	if (Arg.DirPath != NULL) {
+		DirFd = BifrostOpen(&Heap[0], Arg.DirPath, O_RDONLY | O_DIRECTORY, 0);
+
+		if (DirFd < 0) {
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
+				"[-] TEST FAILED: Failed to open `%s'\n"
+				"\t+=======================================================================================================+\n"
+				"\t| Result.                                                                                               |\n"
+				"\t+=======================================================================================================+\n"
+				"\tErrNum: `%03d', Description: `%s'\n", Arg.DirPath, -DirFd, strerror(-DirFd)
+			);
+			return -1;
+		}
 	}
 
 	int Error = BifrostClose(BifrostReadlinkat(&Heap[1], DirFd, Arg.InpPath), 1, DirFd);
 
-	if (Error < 0) {
-		if (Error == Arg.Error) {
-			goto ExitFunction;
-		}
-
+	if (Error != Arg.Error) {
 		(void)BifrostHeapWrite(
 			&Heap[0],
 			STDERR_FILENO,
@@ -81,6 +81,10 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 			"\tErrNum: `%03d', Description: `%s'\n", Arg.InpPath, -Error, strerror(-Error)
 		);
 		return -1;
+	}
+
+	if (Error < 0) {
+		goto ExitFunction;
 	}
 
 	if (strcmp(Heap[1].Ptr, Arg.OutPath) != 0) {
@@ -118,6 +122,30 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 
 	struct TestArg Args[] = {
 		{
+			.DirPath = NULL,
+			.InpPath = "",
+			.OutPath = NULL,
+			.Error = -EINVAL,
+		},
+		{
+			.DirPath = NULL,
+			.InpPath = NULL,
+			.OutPath = NULL,
+			.Error = -EINVAL,
+		},
+		{
+			.DirPath = NULL,
+			.InpPath = "    ",
+			.OutPath = NULL,
+			.Error = -ENOENT,
+		},
+		{
+			.DirPath = NULL,
+			.InpPath = "/bin",
+			.OutPath = "usr/bin",
+			.Error = 0,
+		},
+		{
 			.DirPath = "/",
 			.InpPath = "bin",
 			.OutPath = "usr/bin",
@@ -145,11 +173,17 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 			.DirPath = "//",
 			.InpPath = "/bin",
 			.OutPath = "usr/bin",
-			.Error = -EINVAL,
+			.Error = 0,
 		},
 		{
 			.DirPath = "//",
 			.InpPath = "bin",
+			.OutPath = "usr/bin",
+			.Error = 0,
+		},
+		{
+			.DirPath = NULL,
+			.InpPath = "//bin",
 			.OutPath = "usr/bin",
 			.Error = 0,
 		},
