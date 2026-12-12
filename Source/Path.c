@@ -476,7 +476,7 @@ int BifrostDirname(struct BifrostHeap *Heap, const char *Path) {
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 int BifrostExecPath(struct BifrostHeap *Heap) {
-	return BifrostReadlink(Heap, "/proc/self/exe");
+	return BifrostReadlinkat(Heap, AT_FDCWD, "/proc/self/exe");
 }
 
 //+=============================================================================================================+
@@ -653,7 +653,7 @@ int BifrostGetPath(struct BifrostHeap *Heap, int File) {
 		return -errno;
 	}
 
-	return BifrostReadlink(Heap, Path);
+	return BifrostReadlinkat(Heap, AT_FDCWD, Path);
 }
 
 //+=============================================================================================================+
@@ -839,57 +839,6 @@ ExitFunction:
 }
 
 //+=============================================================================================================+
-//| Reads and returns the target filepath of the specified symbolic link.                                       |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| - Heap:                                                                                                     |
-//|   The memory to store the filepath into. Heap must be passed in as a non-NULL pointer and Heap->Cap must    |
-//|   be 0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by     |
-//|   the caller. Heap is NUL terminated on success.                                                            |
-//|                                                                                                             |
-//| - Path:                                                                                                     |
-//|   The filepath of the file to read. Path must be passed in as a non-NULL pointer to a non-empty, NUL        |
-//|   terminated string.                                                                                        |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error, i.e., -errno.                                                            |
-//+=============================================================================================================+
-int BifrostReadlink(struct BifrostHeap *Heap, const char *Path) {
-	if (Heap == NULL || (Heap->Cap != 0 && Heap->Ptr == NULL) || Heap->Cap >= PTRDIFF_MAX || Path == NULL || Path[0] == '\0') {
-		return -EINVAL;
-	}
-
-	Heap->Len = 0;
-	long long int Error = 0;
-
-	while (1) {
-		if (Heap->Len + 1 > Heap->Cap) {
-			Error = BifrostAlloc(&Heap->Ptr, &Heap->Cap, 1, BIFROST_BUFSIZE + Heap->Len, BIFROST_MEM_RALLOC);
-
-			if (Error < 0) {
-				return (int)Error;
-			}
-		}
-
-		Error = readlink(Path, Heap->Ptr, Heap->Cap);
-
-		if (Error < 0) {
-			return -errno;
-		}
-
-		Heap->Len = (size_t)Error;
-
-		if (Heap->Len < Heap->Cap) {
-			Heap->Ptr[Heap->Len] = '\0';
-			return 0;
-		}
-	}
-}
-
-//+=============================================================================================================+
 //| Reads and returns the target filepath of the specified symbolic link relative to DirFd.                     |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
@@ -900,12 +849,12 @@ int BifrostReadlink(struct BifrostHeap *Heap, const char *Path) {
 //|   the caller. Heap is NUL terminated on success.                                                            |
 //|                                                                                                             |
 //| - DirFd:                                                                                                    |
-//|   The file descriptor of the directory to search for the specified file. DirFd must refer to a valid        |
-//|   file descriptor opened with the relevant open(2) flags.                                                   |
+//|   The file descriptor of the directory to search for the specified file. DirFd must contain a valid open    |
+//|   file descriptor or AT_FDCWD.                                                                              |
 //|                                                                                                             |
 //| - Path:                                                                                                     |
 //|   The filepath of the file to read. Path must be passed in as a non-NULL pointer to a non-empty, NUL        |
-//|   terminated string containing a relative filepath.                                                         |
+//|   terminated string.                                                                                        |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -913,7 +862,7 @@ int BifrostReadlink(struct BifrostHeap *Heap, const char *Path) {
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 int BifrostReadlinkat(struct BifrostHeap *Heap, int DirFd, const char *Path) {
-	if (Heap == NULL || (Heap->Cap != 0 && Heap->Ptr == NULL) || Heap->Cap >= PTRDIFF_MAX || DirFd == AT_FDCWD || DirFd < 0 || Path == NULL || Path[0] == '\0' || Path[0] == BIFROST_PATHSEP[0]) {
+	if (Heap == NULL || (Heap->Cap != 0 && Heap->Ptr == NULL) || Heap->Cap >= PTRDIFF_MAX || (DirFd != AT_FDCWD && DirFd < 0) || Path == NULL || Path[0] == '\0') {
 		return -EINVAL;
 	}
 
