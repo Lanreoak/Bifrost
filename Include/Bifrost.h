@@ -472,7 +472,7 @@ int BifrostBasename(struct BifrostHeap *Heap, const char *Path);
 //|   passed to this function.                                                                                  |
 //|                                                                                                             |
 //| - VarArg:                                                                                                   |
-//|   The file descriptors to close. VarArg must contain valid open file descriptors, -1 or AT_FDCWD.           |
+//|   The file descriptors to close. VarArg must contain open file descriptors, -1 or AT_FDCWD.                 |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
