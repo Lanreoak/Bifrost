@@ -164,6 +164,13 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		{
 			.InpPath = "/bin",
 			.OutPath = "/usr/bin",
+			.OpenFlag = O_RDONLY | O_NONBLOCK,
+			.OpenMode = 0,
+			.Error = 0,
+		},
+		{
+			.InpPath = "/bin",
+			.OutPath = "/usr/bin",
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
 			.Error = 0,
@@ -250,7 +257,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 			.OutPath = "/home/lanre/Programming/Bifrost",
 			.OpenFlag = O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Error = -EISDIR,
+			.Error = 0,
 		},
 		{
 			.InpPath = "./../",

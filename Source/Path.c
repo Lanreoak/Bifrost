@@ -689,77 +689,55 @@ int BifrostOpen(struct BifrostHeap *Heap, const char *Path, int OpenFlag, int Op
 		return Error;
 	}
 
-	size_t Prefix = (Path[0] != BIFROST_PATHSEP[0]) ? 0 : ((Path[0] == Path[1] && Path[0] != Path[2]) ? 2 : 1);
-
-	int OldFd = AT_FDCWD;
 	int NewFd = AT_FDCWD;
 
-	if (Prefix != 0) {
-		char Tmp = Heap->Ptr[Prefix];
-		Heap->Ptr[Prefix] = '\0';
+	if (Heap->Len == 1 && Heap->Ptr[0] == '.') {
+		goto ExitFunction;
+	}
 
-		NewFd = openat(NewFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
-		Heap->Ptr[Prefix] = Tmp;
+	struct BifrostToken Token = { 0 };
+
+	for (size_t Cursor = 0, Len = 0; Cursor < Heap->Len; Cursor += Len) {
+		Len = ((Heap->Len - Cursor) > PATH_MAX) ? PATH_MAX : Heap->Len - Cursor;
+
+		if (Len == PATH_MAX) {
+			Token.Ind = 0;
+			(void)BifrostRsplit(&Token, &Heap->Ptr[Cursor], Len, BIFROST_PATHSEP);
+
+			if (Token.Ind < Len) {
+				Len -= Token.Len;
+			}
+
+			Token.Ptr[Token.Len - Token.Ind] = '\0';
+		}
+
+		NewFd = BifrostClose(openat(NewFd, &Heap->Ptr[Cursor], O_RDONLY | O_DIRECTORY | O_NONBLOCK), 1, NewFd);
 
 		if (NewFd < 0) {
 			return -errno;
 		}
 	}
 
-	if (Heap->Len == Prefix || (Heap->Len == 1 && Heap->Ptr[0] == '.')) {
-		goto ExitFunction;
-	}
-
-	for (struct BifrostToken Token = { 0 }; BifrostSplit(&Token, &Heap->Ptr[Prefix], Heap->Len - Prefix, BIFROST_PATHSEP) == 0; /* ( * .*) */) {
-		if (Token.Len == 2 && Token.Ptr[0] == '.' && Token.Ptr[1] == '.') {
-			if (OldFd != AT_FDCWD) {
-				NewFd = BifrostClose(OldFd, 1, NewFd);
-				OldFd = AT_FDCWD;
-				continue;
-			}
-
-			Error = openat(NewFd, "..", O_RDONLY | O_DIRECTORY | O_NONBLOCK);
-
-			if (Error < 0) {
-				return BifrostClose(-errno, 1, NewFd);
-			}
-			else {
-				NewFd = BifrostClose(Error, 1, NewFd);
-				continue;
-			}
-		}
-
-		Token.Ptr[Token.Len] = '\0';
-		Error = openat(NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
-
-		if (Error < 0) {
-			return BifrostClose(-errno, 2, OldFd, NewFd);
-		}
-
-		OldFd = BifrostClose(NewFd, 1, OldFd);
-		NewFd = Error;
-	}
-
 ExitFunction:
 	Error = BifrostBasename(Heap, Path);
 
-	if (Error < 0) {
-		return BifrostClose(Error, 2, OldFd, NewFd);
-	}
+	if (Error == 0) {
+		size_t Prefix = (Path[0] != BIFROST_PATHSEP[0]) ? 0 : ((Path[0] == Path[1] && Path[0] != Path[2]) ? 2 : 1);
 
-	if (Heap->Len == Prefix && Heap->Ptr[0] == BIFROST_PATHSEP[0]) {
-		Error = NewFd;
-		NewFd = AT_FDCWD;
-	}
-	else {
-		Error = openat(NewFd, Heap->Ptr, OpenFlag, OpenMode);
+		if (Heap->Len == Prefix && Heap->Ptr[0] == BIFROST_PATHSEP[0]) {
+			Error = NewFd;
+			NewFd = AT_FDCWD;
+		}
+		else {
+			Error = openat(NewFd, Heap->Ptr, OpenFlag, OpenMode);
 
-		if (Error < 0) {
-			Error = -errno;
+			if (Error < 0) {
+				Error = -errno;
+			}
 		}
 	}
 
-	return BifrostClose(Error, 2, OldFd, NewFd);
+	return BifrostClose(Error, 1, NewFd);
 }
 
 //+=============================================================================================================+
