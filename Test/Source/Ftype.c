@@ -42,7 +42,7 @@ struct BifrostHeap TestHeap[] = {
 };
 
 static int TestFtype__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg Arg) {
-	int Error = BifrostOpen(&Heap[0], Arg.Path, Arg.Flag, 0);
+	int Error = BifrostOpenat(&Heap[0], AT_FDCWD, Arg.Path, Arg.Flag, 0);
 	struct stat Stat = { 0 };
 
 	if (Error >= 0) {

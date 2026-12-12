@@ -50,7 +50,7 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 	int DirFd = AT_FDCWD;
 
 	if (Arg.DirPath != NULL) {
-		DirFd = BifrostOpen(&Heap[0], Arg.DirPath, O_RDONLY | O_DIRECTORY, 0);
+		DirFd = BifrostOpenat(&Heap[0], AT_FDCWD, Arg.DirPath, O_RDONLY | O_DIRECTORY, 0);
 
 		if (DirFd < 0) {
 			(void)BifrostHeapWrite(

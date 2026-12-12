@@ -690,38 +690,6 @@ long long int BifrostGetdents(int DirFd, struct BifrostDirent *DirPtr, size_t Di
 int BifrostGetPath(struct BifrostHeap *Heap, int File);
 
 //+=============================================================================================================+
-//| Opens and returns the file descriptor of the specified file / directory.                                    |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| - Heap:                                                                                                     |
-//|   The memory to use in this function. Heap must be passed in as a non-NULL pointer and Heap->Cap must be    |
-//|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
-//|   caller.                                                                                                   |
-//|                                                                                                             |
-//| - Path:                                                                                                     |
-//|   The filepath of the file / directory to open. Path must be passed in as a non-NULL pointer to a non-      |
-//|   empty, NUL terminated string.                                                                             |
-//|                                                                                                             |
-//| - OpenFlag:                                                                                                 |
-//|   The flags to pass to openat(2). OpenFlag is only applied to the last dirname component of Path.           |
-//|                                                                                                             |
-//| - OpenMode:                                                                                                 |
-//|   The file permission bits to pass to openat(2). OpenMode is only applied to the last dirname component     |
-//|   of Path.                                                                                                  |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return the open file descriptor on success, and on errors, this function will return a   |
-//| negative number that corresponds to the detected error, i.e., -errno.                                       |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Path.c.                                                                                  |
-//+=============================================================================================================+
-int BifrostOpen(struct BifrostHeap *Heap, const char *Path, int OpenFlag, int OpenMode);
-
-//+=============================================================================================================+
 //| Opens and returns the file descriptor of the specified file / directory relative to DirFd.                  |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
@@ -732,19 +700,18 @@ int BifrostOpen(struct BifrostHeap *Heap, const char *Path, int OpenFlag, int Op
 //|   caller.                                                                                                   |
 //|                                                                                                             |
 //| - DirFd:                                                                                                    |
-//|   The file descriptor of the directory to search for the specified file / directory. DirFd must refer to    |
-//|   a valid file descriptor opened with the relevant open(2) flags.                                           |
+//|   The file descriptor of the directory to search for the specified file / directory. DirFd must contain     |
+//|   a valid open file descriptor or AT_FDCWD.                                                                 |
 //|                                                                                                             |
 //| - Path:                                                                                                     |
 //|   The filepath of the file / directory to open. Path must be passed in as a non-NULL pointer to a non-      |
-//|   empty, NUL terminated string containing a relative filepath.                                              |
+//|   empty, NUL terminated string.                                                                             |
 //|                                                                                                             |
 //| - OpenFlag:                                                                                                 |
-//|   The flags to pass to openat(2). OpenFlag is only applied to the last dirname component of Path.           |
+//|   The flags to pass to openat(2). OpenFlag is only applied to the basename of Path.                         |
 //|                                                                                                             |
 //| - OpenMode:                                                                                                 |
-//|   The file permission bits to pass to openat(2). OpenMode is only applied to the last dirname component     |
-//|   of Path.                                                                                                  |
+//|   The file permission bits to pass to openat(2). OpenMode is only applied to the basename of Path.          |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+

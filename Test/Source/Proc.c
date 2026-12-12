@@ -117,7 +117,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 	//| ls /bin/ls /root.                                                                                   |
 	//+=====================================================================================================+
 	{
-		int DirFd = BifrostOpen(&Heap[0], "Test/Utils", O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
+		int DirFd = BifrostOpenat(&Heap[0], AT_FDCWD, "Test/Utils", O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
 
 		if (DirFd < 0) {
 			(void)BifrostHeapWrite(

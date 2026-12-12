@@ -402,10 +402,6 @@ static struct CakeSource CakeTestBin[] = {
 		.Bin = "Memory",
 	},
 	{
-		.Src = "Test/Source/Open.c",
-		.Bin = "Open",
-	},
-	{
 		.Src = "Test/Source/Openat.c",
 		.Bin = "Openat",
 	},
@@ -973,7 +969,7 @@ ResumeFunction:
 		return CAKE_EXIT_FAILURE;
 	}
 
-	int DirFd = BifrostOpen(&Stack[0], Target.Path, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
+	int DirFd = BifrostOpenat(&Stack[0], AT_FDCWD, Target.Path, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
 
 	if (DirFd < 0) {
 		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to open build directory '%s': %s.\n", CAKE, Target.Path, strerror(-DirFd));

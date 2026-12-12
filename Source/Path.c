@@ -358,7 +358,7 @@ int BifrostDelete(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 		return Error;
 	}
 
-	int OldFd = BifrostOpen(&(struct BifrostHeap) { .Ptr = &Heap->Ptr[Heap->Len + 1], .Len = 0, .Cap = Heap->Cap - (Heap->Len + 1) }, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
+	int OldFd = BifrostOpenat(&(struct BifrostHeap) { .Ptr = &Heap->Ptr[Heap->Len + 1], .Len = 0, .Cap = Heap->Cap - (Heap->Len + 1) }, AT_FDCWD, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
 
 	if (OldFd < 0) {
 		return OldFd;
@@ -657,90 +657,6 @@ int BifrostGetPath(struct BifrostHeap *Heap, int File) {
 }
 
 //+=============================================================================================================+
-//| Opens and returns the file descriptor of the specified file / directory.                                    |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| - Heap:                                                                                                     |
-//|   The memory to use in this function. Heap must be passed in as a non-NULL pointer and Heap->Cap must be    |
-//|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
-//|   caller.                                                                                                   |
-//|                                                                                                             |
-//| - Path:                                                                                                     |
-//|   The filepath of the file / directory to open. Path must be passed in as a non-NULL pointer to a non-      |
-//|   empty, NUL terminated string.                                                                             |
-//|                                                                                                             |
-//| - OpenFlag:                                                                                                 |
-//|   The flags to pass to openat(2). OpenFlag is only applied to the last dirname component of Path.           |
-//|                                                                                                             |
-//| - OpenMode:                                                                                                 |
-//|   The file permission bits to pass to openat(2). OpenMode is only applied to the last dirname component     |
-//|   of Path.                                                                                                  |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return the open file descriptor on success, and on errors, this function will return a   |
-//| negative number that corresponds to the detected error, i.e., -errno.                                       |
-//+=============================================================================================================+
-int BifrostOpen(struct BifrostHeap *Heap, const char *Path, int OpenFlag, int OpenMode) {
-	int Error = BifrostDirname(Heap, Path);
-
-	if (Error < 0) {
-		return Error;
-	}
-
-	int NewFd = AT_FDCWD;
-
-	if (Heap->Len == 1 && Heap->Ptr[0] == '.') {
-		goto ExitFunction;
-	}
-
-	struct BifrostToken Token = { 0 };
-
-	for (size_t Cursor = 0, Len = 0; Cursor < Heap->Len; Cursor += Len) {
-		Len = ((Heap->Len - Cursor) > PATH_MAX) ? PATH_MAX : Heap->Len - Cursor;
-
-		if (Len == PATH_MAX) {
-			Token.Ind = 0;
-			(void)BifrostRsplit(&Token, &Heap->Ptr[Cursor], Len, BIFROST_PATHSEP);
-
-			if (Token.Ind < Len) {
-				Len -= Token.Len;
-			}
-
-			Token.Ptr[Token.Len - Token.Ind] = '\0';
-		}
-
-		NewFd = BifrostClose(openat(NewFd, &Heap->Ptr[Cursor], O_RDONLY | O_DIRECTORY | O_NONBLOCK), 1, NewFd);
-
-		if (NewFd < 0) {
-			return -errno;
-		}
-	}
-
-ExitFunction:
-	Error = BifrostBasename(Heap, Path);
-
-	if (Error == 0) {
-		size_t Prefix = (Path[0] != BIFROST_PATHSEP[0]) ? 0 : ((Path[0] == Path[1] && Path[0] != Path[2]) ? 2 : 1);
-
-		if (Heap->Len == Prefix && Heap->Ptr[0] == BIFROST_PATHSEP[0]) {
-			Error = NewFd;
-			NewFd = AT_FDCWD;
-		}
-		else {
-			Error = openat(NewFd, Heap->Ptr, OpenFlag, OpenMode);
-
-			if (Error < 0) {
-				Error = -errno;
-			}
-		}
-	}
-
-	return BifrostClose(Error, 1, NewFd);
-}
-
-//+=============================================================================================================+
 //| Opens and returns the file descriptor of the specified file / directory relative to DirFd.                  |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
@@ -751,28 +667,23 @@ ExitFunction:
 //|   caller.                                                                                                   |
 //|                                                                                                             |
 //| - DirFd:                                                                                                    |
-//|   The file descriptor of the directory to search for the specified file / directory. DirFd must refer to    |
-//|   a valid file descriptor opened with the relevant open(2) flags.                                           |
+//|   The file descriptor of the directory to search for the specified file / directory. DirFd must contain     |
+//|   a valid open file descriptor or AT_FDCWD.                                                                 |
 //|                                                                                                             |
 //| - Path:                                                                                                     |
-//|   The filepath of the file to open. Path must be passed in as a non-NULL pointer to a non-empty, NUL        |
-//|   terminated string containing a relative filepath.                                                         |
+//|   The filepath of the file / directory to open. Path must be passed in as a non-NULL pointer to a non-      |
+//|   empty, NUL terminated string.                                                                             |
 //|                                                                                                             |
 //| - OpenFlag:                                                                                                 |
-//|   The flags to pass to openat(2). OpenFlag is only applied to the last dirname component of Path.           |
+//|   The flags to pass to openat(2). OpenFlag is only applied to the basename of Path.                         |
 //|                                                                                                             |
 //| - OpenMode:                                                                                                 |
-//|   The file permission bits to pass to openat(2). OpenMode is only applied to the last dirname component     |
-//|   of Path.                                                                                                  |
+//|   The file permission bits to pass to openat(2). OpenMode is only applied to the basename of Path.          |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return the open file descriptor on success, and on errors, this function will return a   |
 //| negative number that corresponds to the detected error, i.e., -errno.                                       |
-//+=============================================================================================================+
-//| IMPLEMENTATION                                                                                              |
-//+=============================================================================================================+
-//| Refer to ../Source/Path.c.                                                                                  |
 //+=============================================================================================================+
 int BifrostOpenat(struct BifrostHeap *Heap, int DirFd, const char *Path, int OpenFlag, int OpenMode) {
 	if (DirFd != AT_FDCWD && DirFd < 0) {
