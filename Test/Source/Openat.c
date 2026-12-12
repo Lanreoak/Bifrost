@@ -50,20 +50,24 @@ struct BifrostHeap TestHeap[] = {
 };
 
 static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg Arg) {
-	int DirFd = BifrostOpen(&Heap[0], Arg.DirPath, O_RDONLY | O_DIRECTORY, 0);
+	int DirFd = AT_FDCWD;
 
-	if (DirFd < 0) {
-		(void)BifrostHeapWrite(
-			&Heap[0],
-			STDERR_FILENO,
-			0,
-			"[-] TEST FAILED: Failed to open `%s'\n"
-			"\t+=======================================================================================================+\n"
-			"\t| Result.                                                                                               |\n"
-			"\t+=======================================================================================================+\n"
-			"\tErrNum: `%03d', Description: `%s'\n", Arg.DirPath, -DirFd, strerror(-DirFd)
-		);
-		return -1;
+	if (Arg.DirPath != NULL) {
+		DirFd = BifrostOpenat(&Heap[0], AT_FDCWD, Arg.DirPath, O_RDONLY | O_DIRECTORY, 0);
+
+		if (DirFd < 0) {
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
+				"[-] TEST FAILED: Failed to open `%s'\n"
+				"\t+=======================================================================================================+\n"
+				"\t| Result.                                                                                               |\n"
+				"\t+=======================================================================================================+\n"
+				"\tErrNum: `%03d', Description: `%s'\n", Arg.DirPath, -DirFd, strerror(-DirFd)
+			);
+			return -1;
+		}
 	}
 
 	int InpFd = BifrostClose(BifrostOpenat(&Heap[0], DirFd, Arg.InpPath, Arg.OpenFlag, Arg.OpenMode), 1, DirFd);
@@ -137,12 +141,36 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 
 	struct TestArg Args[] = {
 		{
-			.DirPath = "/",
-			.InpPath = "bin",
-			.OutPath = "/usr/bin",
+			.DirPath = NULL,
+			.InpPath = "",
+			.OutPath = NULL,
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
-			.Error = 0,
+			.Error = -EINVAL,
+		},
+		{
+			.DirPath = NULL,
+			.InpPath = NULL,
+			.OutPath = NULL,
+			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
+			.OpenMode = 0,
+			.Error = -EINVAL,
+		},
+		{
+			.DirPath = NULL,
+			.InpPath = "    ",
+			.OutPath = NULL,
+			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
+			.OpenMode = 0,
+			.Error = -ENOENT,
+		},
+		{
+			.DirPath = ".",
+			.InpPath = "    ",
+			.OutPath = NULL,
+			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
+			.OpenMode = 0,
+			.Error = -ENOENT,
 		},
 		{
 			.DirPath = ".",
@@ -161,16 +189,16 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 			.Error = -EINVAL,
 		},
 		{
-			.DirPath = ".",
-			.InpPath = "    ",
-			.OutPath = NULL,
-			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
-			.OpenMode = 0,
-			.Error = -ENOENT,
-		},
-		{
 			.DirPath = "/",
 			.InpPath = "bin",
+			.OutPath = "/usr/bin",
+			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
+			.OpenMode = 0,
+			.Error = 0,
+		},
+		{
+			.DirPath = NULL,
+			.InpPath = "/bin",
 			.OutPath = "/usr/bin",
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
@@ -185,6 +213,14 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 			.Error = 0,
 		},
 		{
+			.DirPath = NULL,
+			.InpPath = "/bin////////////////////////////////////////////////////////////////////////////////",
+			.OutPath = "/usr/bin",
+			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
+			.OpenMode = 0,
+			.Error = 0,
+		},
+		{
 			.DirPath = "//",
 			.InpPath = "bin",
 			.OutPath = "/usr/bin",
@@ -193,8 +229,16 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 			.Error = 0,
 		},
 		{
-			.DirPath = "//",
-			.InpPath = "bin/bash",
+			.DirPath = NULL,
+			.InpPath = "//bin",
+			.OutPath = "/usr/bin",
+			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
+			.OpenMode = 0,
+			.Error = 0,
+		},
+		{
+			.DirPath = NULL,
+			.InpPath = "//bin/bash",
 			.OutPath = "/usr/bin/bash",
 			.OpenFlag = O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
@@ -211,6 +255,14 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		{
 			.DirPath = "//",
 			.InpPath = "bin/bash",
+			.OutPath = "/usr/bin/bash",
+			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
+			.OpenMode = 0,
+			.Error = -ENOTDIR,
+		},
+		{
+			.DirPath = NULL,
+			.InpPath = "//bin/bash",
 			.OutPath = "/usr/bin/bash",
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
@@ -220,12 +272,28 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 			.DirPath = "//",
 			.InpPath = "bin/bash/",
 			.OutPath = "/usr/bin/bash",
-			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
+			.OpenFlag = O_RDONLY | O_NONBLOCK,
+			.OpenMode = 0,
+			.Error = -ENOTDIR,
+		},
+		{
+			.DirPath = NULL,
+			.InpPath = "//bin/bash/",
+			.OutPath = "/usr/bin/bash",
+			.OpenFlag = O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
 			.Error = -ENOTDIR,
 		},
 		{
 			.DirPath = ".",
+			.InpPath = ".",
+			.OutPath = "/home/lanre/Programming/Bifrost",
+			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
+			.OpenMode = 0,
+			.Error = 0,
+		},
+		{
+			.DirPath = NULL,
 			.InpPath = ".",
 			.OutPath = "/home/lanre/Programming/Bifrost",
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
@@ -273,8 +341,32 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 			.Error = 0,
 		},
 		{
+			.DirPath = NULL,
+			.InpPath = "..",
+			.OutPath = "/home/lanre/Programming",
+			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
+			.OpenMode = 0,
+			.Error = 0,
+		},
+		{
 			.DirPath = ".",
 			.InpPath = "Test",
+			.OutPath = "/home/lanre/Programming/Bifrost/Test",
+			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
+			.OpenMode = 0,
+			.Error = 0,
+		},
+		{
+			.DirPath = NULL,
+			.InpPath = "Test",
+			.OutPath = "/home/lanre/Programming/Bifrost/Test",
+			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
+			.OpenMode = 0,
+			.Error = 0,
+		},
+		{
+			.DirPath = NULL,
+			.InpPath = "./Test",
 			.OutPath = "/home/lanre/Programming/Bifrost/Test",
 			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
 			.OpenMode = 0,
@@ -284,44 +376,6 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 
 	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
 		(void)Test__(Heap, Args[Index]);
-	}
-
-	{
-		int Error = BifrostOpenat(&Heap[0], AT_FDCWD, ".", O_RDONLY | O_DIRECTORY, 0);
-
-		if (Error != -EINVAL) {
-			(void)BifrostHeapWrite(&Heap[0], STDERR_FILENO, 0, "[-] TEST FAILED: Unexpected result `%d'\n", Error);
-			return;
-		}
-	}
-
-	{
-		int DirFd = BifrostOpen(&Heap[0], "/", O_RDONLY | O_DIRECTORY, 0);
-
-		if (DirFd < 0) {
-			(void)BifrostHeapWrite(
-				&Heap[0],
-				STDERR_FILENO,
-				0,
-				"[-] TEST FAILED: Failed to open '/'\n"
-				"\t+=======================================================================================================+\n"
-				"\t| Result.                                                                                               |\n"
-				"\t+=======================================================================================================+\n"
-				"\tErrNum: `%03d', Description: `%s'\n", -DirFd, strerror(-DirFd)
-			);
-			return;
-		}
-
-		int Error = BifrostClose(
-			BifrostOpenat(&Heap[0], DirFd, "/home", O_RDONLY | O_DIRECTORY, 0),
-			1,
-			DirFd
-		);
-
-		if (Error != -EINVAL) {
-			(void)BifrostHeapWrite(&Heap[0], STDERR_FILENO, 0, "[-] TEST FAILED: Unexpected result `%d'\n", Error);
-			return;
-		}
 	}
 }
 
