@@ -83,7 +83,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 				&Heap[0],
 				STDERR_FILENO,
 				0,
-				"[-] TEST FAILED: Failed to write into stdin file\n"
+				"[-] TEST FAILED: Failed to write into stdinp file\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Result.                                                                                               |\n"
 				"\t+=======================================================================================================+\n"
