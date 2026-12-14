@@ -257,8 +257,7 @@ ExitFunction:
 //|   preemptively allocated.                                                                                   |
 //|                                                                                                             |
 //|   BIFROST_IO_READLINE                                                                                       |
-//|   Read up to Limit bytes or return on the first newline character encountered. The behavior of this flag    |
-//|   on a file descriptor other than the standard input is undefined.                                          |
+//|   Read up to Limit bytes or return if the last read(2) character is a newline.                              |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+

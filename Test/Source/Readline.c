@@ -116,7 +116,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		}
 
 		Heap[1].Len = 0;
-		Error = BifrostRead(&Heap[1], Slice.Len, Stdout.File, 0);
+		Error = BifrostRead(&Heap[1], 0, Stdout.File, BIFROST_IO_READLINE);
 
 		if (Error < 0) {
 			(void)BifrostHeapWrite(

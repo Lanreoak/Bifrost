@@ -66,7 +66,7 @@
 	#define BIFROST_IO_PROTHEAP (1U << 3)
 
 	//+=====================================================================================================+
-	//| Return on the first newline character encountered.                                                  |
+	//| Return if the last read(2) character is a newline.                                                  |
 	//+=====================================================================================================+
 	#define BIFROST_IO_READLINE (1U << 4)
 #endif
@@ -844,8 +844,7 @@ int BifrostProcWait(int Pid);
 //|   preemptively allocated.                                                                                   |
 //|                                                                                                             |
 //|   BIFROST_IO_READLINE                                                                                       |
-//|   Read up to Limit bytes or return on the first newline character encountered. The behavior of this flag    |
-//|   on a file descriptor other than the standard input is undefined.                                          |
+//|   Read up to Limit bytes or return if the last read(2) character is a newline.                              |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
