@@ -216,7 +216,7 @@ int BifrostClose(int Error, int Count, ... /* int */) {
 //|   NUL terminated string.                                                                                    |
 //|                                                                                                             |
 //| - Mode:                                                                                                     |
-//|   The file permission bits to set when creating the directory. Mode is only applied to the last dirname     |
+//|   The file permission bits to set when creating the directory. Mode is only applied to the basename         |
 //|   component of Path.                                                                                        |
 //|                                                                                                             |
 //| - Flag:                                                                                                     |
