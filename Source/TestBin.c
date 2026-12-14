@@ -139,58 +139,39 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const 
 	int Error = 0;
 
 	{
-		size_t InpLen = strlen(InpPtr);
+		Error = BifrostWrite(InpPtr, strlen(InpPtr), Stdinp.File, 0);
 
-		while (1) {
-			Error = BifrostWrite(InpPtr, InpLen, Stdinp.File, 0);
-
-			if (Error == -EAGAIN || Error == -EWOULDBLOCK) {
-				continue;
-			}
-
-			if (Error < 0) {
-				Heap->Len = 0;
-				BifrostArgvString__(Heap, Argv);
-				(void)fprintf(
-					stderr,
-					"[-] TEST FAILED: `%s'\n"
-					"\t+=======================================================================================================+\n"
-					"\t| Failed to write into child process standard input.                                                    |\n"
-					"\t+=======================================================================================================+\n"
-					"\tError code: `%d', Description: `%s'\n", Heap->Ptr, -Error, strerror(-Error)
-				);
-				_exit(1);
-			}
-
-			break;
+		if (Error < 0) {
+			Heap->Len = 0;
+			BifrostArgvString__(Heap, Argv);
+			(void)fprintf(
+				stderr,
+				"[-] TEST FAILED: `%s'\n"
+				"\t+=======================================================================================================+\n"
+				"\t| Failed to write into child process standard input.                                                    |\n"
+				"\t+=======================================================================================================+\n"
+				"\tError code: `%d', Description: `%s'\n", Heap->Ptr, -Error, strerror(-Error)
+			);
+			_exit(1);
 		}
 	}
 
 	{
 		Heap->Len = 0;
+		Error = BifrostRead(Heap, 0, Stderr.File, 0);
 
-		while (1) {
-			Error = BifrostRead(Heap, 0, Stderr.File, 0);
-
-			if (Error == -EAGAIN || Error == -EWOULDBLOCK) {
-				continue;
-			}
-
-			if (Error < 0) {
-				Heap->Len = 0;
-				BifrostArgvString__(Heap, Argv);
-				(void)fprintf(
-					stderr,
-					"[-] TEST FAILED: `%s'\n"
-					"\t+=======================================================================================================+\n"
-					"\t| Failed to read from child process standard error.                                                     |\n"
-					"\t+=======================================================================================================+\n"
-					"\tError code: `%d', Description: `%s'\n", Heap->Ptr, -Error, strerror(-Error)
-				);
-				_exit(1);
-			}
-
-			break;
+		if (Error < 0) {
+			Heap->Len = 0;
+			BifrostArgvString__(Heap, Argv);
+			(void)fprintf(
+				stderr,
+				"[-] TEST FAILED: `%s'\n"
+				"\t+=======================================================================================================+\n"
+				"\t| Failed to read from child process standard error.                                                     |\n"
+				"\t+=======================================================================================================+\n"
+				"\tError code: `%d', Description: `%s'\n", Heap->Ptr, -Error, strerror(-Error)
+			);
+			_exit(1);
 		}
 
 		size_t ErrLen = strlen(ExpErr);
@@ -216,29 +197,20 @@ void BifrostTestBin(struct BifrostHeap *Heap, char *Argv[], char *Envp[], const 
 
 	{
 		Heap->Len = 0;
+		Error = BifrostRead(Heap, 0, Stdout.File, 0);
 
-		while (1) {
-			Error = BifrostRead(Heap, 0, Stdout.File, 0);
-
-			if (Error == -EAGAIN || Error == -EWOULDBLOCK) {
-				continue;
-			}
-
-			if (Error < 0) {
-				Heap->Len = 0;
-				BifrostArgvString__(Heap, Argv);
-				(void)fprintf(
-					stderr,
-					"[-] TEST FAILED: `%s'\n"
-					"\t+=======================================================================================================+\n"
-					"\t| Failed to read from child process standard output.                                                    |\n"
-					"\t+=======================================================================================================+\n"
-					"\tError code: `%d', Description: `%s'\n", Heap->Ptr, -Error, strerror(-Error)
-				);
-				_exit(1);
-			}
-
-			break;
+		if (Error < 0) {
+			Heap->Len = 0;
+			BifrostArgvString__(Heap, Argv);
+			(void)fprintf(
+				stderr,
+				"[-] TEST FAILED: `%s'\n"
+				"\t+=======================================================================================================+\n"
+				"\t| Failed to read from child process standard output.                                                    |\n"
+				"\t+=======================================================================================================+\n"
+				"\tError code: `%d', Description: `%s'\n", Heap->Ptr, -Error, strerror(-Error)
+			);
+			_exit(1);
 		}
 
 		size_t OutLen = strlen(ExpOut);

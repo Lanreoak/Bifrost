@@ -106,7 +106,7 @@
 //+=============================================================================================================+
 #if 1
 	//+=====================================================================================================+
-	//| Create and redirect the specified standard stream to an anonymous non-blocking pipe.                |
+	//| Create and redirect the specified standard stream to an anonymous pipe.                             |
 	//+=====================================================================================================+
 	#define BIFROST_STDIO_ASPIPE (1U << 0)
 

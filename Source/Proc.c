@@ -94,7 +94,7 @@ static int BifrostValidate__(struct BifrostStdio *Stdinp, struct BifrostStdio *S
 }
 
 //+=============================================================================================================+
-//| Creates non-blocking pipes for the standard streams of the child process.                                   |
+//| Creates pipes for the standard streams of the child process.                                                |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
 //+=============================================================================================================+
@@ -125,10 +125,6 @@ static int BifrostCreatePipes__(struct BifrostPipe__ *InpPipe, struct BifrostPip
 
 		InpPipe->RdEnd = Pipe[0];
 		InpPipe->WrEnd = Pipe[1];
-
-		if (fcntl(InpPipe->RdEnd, F_SETFL, O_RDONLY | O_NONBLOCK) < 0 || fcntl(InpPipe->WrEnd, F_SETFL, O_WRONLY | O_NONBLOCK) < 0) {
-			return -errno;
-		}
 	}
 
 	if (ErrPipe->Ptr->Flag == BIFROST_STDIO_ASPIPE) {
@@ -138,10 +134,6 @@ static int BifrostCreatePipes__(struct BifrostPipe__ *InpPipe, struct BifrostPip
 
 		ErrPipe->RdEnd = Pipe[0];
 		ErrPipe->WrEnd = Pipe[1];
-
-		if (fcntl(ErrPipe->RdEnd, F_SETFL, O_RDONLY | O_NONBLOCK) < 0 || fcntl(ErrPipe->WrEnd, F_SETFL, O_WRONLY | O_NONBLOCK) < 0) {
-			return -errno;
-		}
 	}
 
 	if (OutPipe->Ptr->Flag == BIFROST_STDIO_ASPIPE) {
@@ -151,10 +143,6 @@ static int BifrostCreatePipes__(struct BifrostPipe__ *InpPipe, struct BifrostPip
 
 		OutPipe->RdEnd = Pipe[0];
 		OutPipe->WrEnd = Pipe[1];
-
-		if (fcntl(OutPipe->RdEnd, F_SETFL, O_RDONLY | O_NONBLOCK) < 0 || fcntl(OutPipe->WrEnd, F_SETFL, O_WRONLY | O_NONBLOCK) < 0) {
-			return -errno;
-		}
 	}
 
 	return 0;

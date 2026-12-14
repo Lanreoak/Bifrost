@@ -93,18 +93,13 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 	struct BifrostSlice Slice = { 0 };
 	int Pid = Error;
 
-	char *Message[] = { "Earthworm", "like" TAIL, "hiding" TAIL, "in", "the" TAIL, "dirt" TAIL, "exit" };
+	char *Message[] = { "Earthworm" TAIL, "like" TAIL, "hiding" TAIL, "in" TAIL, "the" TAIL, "dirt" TAIL, "exit" TAIL };
 
 	for (size_t Index = 0; Index < sizeof(Message) / sizeof(Message[0]); Index += 1) {
 		Slice.Ptr = Message[Index];
 		Slice.Len = strlen(Slice.Ptr);
 
-	TryWriteAgain:
 		Error = BifrostWrite(Slice.Ptr, Slice.Len, Stdinp.File, 0);
-
-		if (Error == -EAGAIN || Error == -EWOULDBLOCK) {
-			goto TryWriteAgain;
-		}
 
 		if (Error < 0) {
 			(void)BifrostHeapWrite(
@@ -121,28 +116,20 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		}
 
 		Heap[1].Len = 0;
-
-	TryReadAgain:
-		Error = BifrostRead(&Heap[1], 0, Stdout.File, 0);
+		Error = BifrostRead(&Heap[1], Slice.Len, Stdout.File, 0);
 
 		if (Error < 0) {
-			if (Error != -EAGAIN && Error != -EWOULDBLOCK) {
-				(void)BifrostHeapWrite(
-					&Heap[0],
-					STDERR_FILENO,
-					0,
-					"[-] TEST FAILED: `%s'\n"
-					"\t+=======================================================================================================+\n"
-					"\t| Failed to read from child process standard output.                                                    |\n"
-					"\t+=======================================================================================================+\n"
-					"\tError code: `%d', Description: `%s'\n", Program, -Error, strerror(-Error)
-				);
-				_exit(1);
-			}
-
-			if (Heap[1].Len == 0) {
-				goto TryReadAgain;
-			}
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
+				"[-] TEST FAILED: `%s'\n"
+				"\t+=======================================================================================================+\n"
+				"\t| Failed to read from child process standard output.                                                    |\n"
+				"\t+=======================================================================================================+\n"
+				"\tError code: `%d', Description: `%s'\n", Program, -Error, strerror(-Error)
+			);
+			_exit(1);
 		}
 
 		if (Heap[1].Len != Slice.Len || memcmp(Slice.Ptr, Heap[1].Ptr, Slice.Len) != 0) {

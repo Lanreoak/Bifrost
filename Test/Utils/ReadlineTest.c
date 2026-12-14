@@ -20,31 +20,20 @@
 
 int main(void) {
 	struct BifrostHeap Heap = { 0 };
+	int Error = 0;
+
 	(void)BifrostHeapWrite(&Heap, STDERR_FILENO, 0, "What message do you want to display? ");
 
-	for (int Error = 0; /* (* ~ *) */; /* ( * .*) */) {
+	while (1) {
 		Heap.Len = 0;
-
-	TryReadAgain:
 		Error = BifrostRead(&Heap, 0, STDIN_FILENO, BIFROST_IO_READLINE);
 
 		if (Error < 0) {
-			if (Error != -EAGAIN && Error != -EWOULDBLOCK) {
-				(void)BifrostHeapWrite(&Heap, STDERR_FILENO, 0, "Failed to read from the standard input: %s\n", strerror(-Error));
-				break;
-			}
-
-			if (Heap.Len == 0) {
-				goto TryReadAgain;
-			}
+			(void)BifrostHeapWrite(&Heap, STDERR_FILENO, 0, "Failed to read from the standard input: %s\n", strerror(-Error));
+			break;
 		}
 
-	TryWriteAgain:
 		Error = BifrostWrite(Heap.Ptr, Heap.Len, STDOUT_FILENO, 0);
-
-		if (Error == -EAGAIN || Error == -EWOULDBLOCK) {
-			goto TryWriteAgain;
-		}
 
 		if (Error < 0) {
 			(void)BifrostHeapWrite(&Heap, STDERR_FILENO, 0, "Failed to write to standard output: %s\n", strerror(-Error));
@@ -56,5 +45,6 @@ int main(void) {
 		}
 	}
 
-	return BifrostFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED), 0;
+	BifrostFree(Heap.Ptr, Heap.Cap, 1, BIFROST_MEM_ZEROED);
+	return 0;
 }

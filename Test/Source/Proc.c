@@ -60,9 +60,9 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		struct BifrostStdio Stderr = { .Flag = BIFROST_STDIO_ASPIPE };
 		struct BifrostStdio Stdout = { .Flag = BIFROST_STDIO_ASPIPE };
 
-		int Error = BifrostProcInit(Argv, NULL, NULL, &Stdinp, &Stderr, &Stdout);
+		int Pid = BifrostProcInit(Argv, NULL, NULL, &Stdinp, &Stderr, &Stdout);
 
-		if (Error < 0) {
+		if (Pid < 0) {
 			(void)BifrostHeapWrite(
 				&Heap[0],
 				STDERR_FILENO,
@@ -71,12 +71,67 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 				"\t+=======================================================================================================+\n"
 				"\t| Child process failed to spawn.                                                                        |\n"
 				"\t+=======================================================================================================+\n"
-				"\tError code: `%d', Description: `%s'\n", Argv[0], -Error, strerror(-Error)
+				"\tError code: `%d', Description: `%s'\n", Argv[0], -Pid, strerror(-Pid)
 			);
 			_exit(1);
 		}
 
-		Error = BifrostClose(BifrostProcWait(Error), 3, Stdinp.File, Stderr.File, Stdout.File);
+		int Error = BifrostWrite("n\n", 2, Stdinp.File, 0);
+
+		if (Error < 0) {
+			(void)BifrostHeapWrite(
+				&Heap[0],
+				STDERR_FILENO,
+				0,
+				"[-] TEST FAILED: Failed to write into stdin file\n"
+				"\t+=======================================================================================================+\n"
+				"\t| Result.                                                                                               |\n"
+				"\t+=======================================================================================================+\n"
+				"\tError code: `%d', Description: `%s'\n", -Error, strerror(-Error)
+			);
+			_exit(1);
+		}
+
+		{
+			Heap[1].Len = 0;
+			Error = BifrostRead(&Heap[1], 0, Stderr.File, BIFROST_IO_SIZEHINT);
+
+			if (Error < 0) {
+				(void)BifrostHeapWrite(
+					&Heap[0],
+					STDERR_FILENO,
+					0,
+					"[-] TEST FAILED: Failed to read from stderr file\n"
+					"\t+=======================================================================================================+\n"
+					"\t| Result.                                                                                               |\n"
+					"\t+=======================================================================================================+\n"
+					"\tError code: `%d', Description: `%s'\n", -Error, strerror(-Error)
+				);
+				_exit(1);
+			}
+
+			const char *ErrStr = "/bin/rm: remove write-protected regular file '/bin/rm'? ";
+
+			if (strcmp(Heap[1].Ptr, ErrStr) != 0) {
+				(void)BifrostHeapWrite(
+					&Heap[0],
+					STDERR_FILENO,
+					0,
+					"[-] TEST FAILED: `Stderr file content mismatch'\n"
+					"\t+=======================================================================================================+\n"
+					"\t| Expected result.                                                                                      |\n"
+					"\t+=======================================================================================================+\n"
+					"\t%s\n"
+					"\t+=======================================================================================================+\n"
+					"\t| Actual result.                                                                                        |\n"
+					"\t+=======================================================================================================+\n"
+					"\t%s\n", ErrStr, Heap[1].Ptr
+				);
+				_exit(1);
+			}
+		}
+
+		Error = BifrostClose(BifrostProcWait(Pid), 3, Stdinp.File, Stderr.File, Stdout.File);
 
 		if (Error < 0) {
 			(void)BifrostHeapWrite(
@@ -92,7 +147,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 			_exit(1);
 		}
 
-		if (Error != 1) {
+		if (Error != 0) {
 			(void)BifrostHeapWrite(
 				&Heap[0],
 				STDERR_FILENO,
@@ -101,11 +156,11 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 				"\t+=======================================================================================================+\n"
 				"\t| Expected exit code.                                                                                   |\n"
 				"\t+=======================================================================================================+\n"
-				"\t%d\n"
+				"\t0\n"
 				"\t+=======================================================================================================+\n"
 				"\t| Actual exit code.                                                                                     |\n"
 				"\t+=======================================================================================================+\n"
-				"\t%d\n", Argv[0], 1, Error
+				"\t%d\n", Argv[0], Error
 			);
 			_exit(1);
 		}
@@ -170,7 +225,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 
 		char *Argv[] = { "/bin/ls", "/bin/ls", "/root", NULL };
 
-		struct BifrostStdio Stdinp = { .File = 0,     .Flag = BIFROST_STDIO_PARENT };
+		struct BifrostStdio Stdinp = { .File = -1,    .Flag = BIFROST_STDIO_PARENT };
 		struct BifrostStdio Stderr = { .File = ErrFd, .Flag = BIFROST_STDIO_USERFD };
 		struct BifrostStdio Stdout = { .File = OutFd, .Flag = BIFROST_STDIO_USERFD };
 
@@ -298,7 +353,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 			}
 		}
 
-		(void)BifrostClose(0, 2, Stderr.File, Stdout.File);
+		(void)BifrostClose(0, 2, ErrFd, OutFd);
 
 		if (unlinkat(DirFd, ErrPath, 0) < 0 || unlinkat(DirFd, OutPath, 0) < 0) {
 			(void)BifrostHeapWrite(
@@ -314,11 +369,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 			_exit(1);
 		}
 
-		(void)BifrostClose(
-			BifrostHeapWrite(&Heap[0], STDERR_FILENO, 0, "[+] TEST PASSED: `%s'\n", Argv[0]),
-			1,
-			DirFd
-		);
+		(void)BifrostClose(BifrostHeapWrite(&Heap[0], STDERR_FILENO, 0, "[+] TEST PASSED: `%s'\n", Argv[0]), 1, DirFd);
 	}
 
 	//+=====================================================================================================+
