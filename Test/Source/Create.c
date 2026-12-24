@@ -68,7 +68,7 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 		goto ExitFunction;
 	}
 
-	int DirFd = BifrostOpenat(Heap, AT_FDCWD, Arg.Path, O_DIRECTORY | O_RDONLY | O_NONBLOCK, 0);
+	int DirFd = BifrostOpen(Heap, AT_FDCWD, Arg.Path, O_DIRECTORY | O_RDONLY | O_NONBLOCK, 0);
 
 	if (DirFd < 0) {
 		(void)BifrostHeapWrite(

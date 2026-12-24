@@ -70,7 +70,7 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 		Error = BifrostCreateDir(&Heap[0], Heap[1].Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, BIFROST_PATH_CREATEALL);
 
 		if (Error == 0 || Error == -EEXIST) {
-			Error = BifrostOpenat(&Heap[0], AT_FDCWD, Arg.Path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
+			Error = BifrostOpen(&Heap[0], AT_FDCWD, Arg.Path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
 			(void)BifrostClose(0, 1, Error);
 		}
 	}

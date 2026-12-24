@@ -358,7 +358,7 @@ int BifrostDelete(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 		return Error;
 	}
 
-	int OldFd = BifrostOpenat(&(struct BifrostHeap) { .Ptr = &Heap->Ptr[Heap->Len + 1], .Len = 0, .Cap = Heap->Cap - (Heap->Len + 1) }, AT_FDCWD, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
+	int OldFd = BifrostOpen(&(struct BifrostHeap) { .Ptr = &Heap->Ptr[Heap->Len + 1], .Len = 0, .Cap = Heap->Cap - (Heap->Len + 1) }, AT_FDCWD, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
 
 	if (OldFd < 0) {
 		return OldFd;
@@ -685,7 +685,7 @@ int BifrostGetPath(struct BifrostHeap *Heap, int File) {
 //| This function will return the open file descriptor on success, and on errors, this function will return a   |
 //| negative number that corresponds to the detected error, i.e., -errno.                                       |
 //+=============================================================================================================+
-int BifrostOpenat(struct BifrostHeap *Heap, int DirFd, const char *Path, int OpenFlag, int OpenMode) {
+int BifrostOpen(struct BifrostHeap *Heap, int DirFd, const char *Path, int OpenFlag, int OpenMode) {
 	if (DirFd != AT_FDCWD && DirFd < 0) {
 		return -EINVAL;
 	}

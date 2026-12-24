@@ -722,7 +722,7 @@ int BifrostGetPath(struct BifrostHeap *Heap, int File);
 //+=============================================================================================================+
 //| Refer to ../Source/Path.c.                                                                                  |
 //+=============================================================================================================+
-int BifrostOpenat(struct BifrostHeap *Heap, int DirFd, const char *Path, int OpenFlag, int OpenMode);
+int BifrostOpen(struct BifrostHeap *Heap, int DirFd, const char *Path, int OpenFlag, int OpenMode);
 
 //+=============================================================================================================+
 //| Reads and returns the target filepath of the specified symbolic link relative to DirFd.                     |

@@ -53,7 +53,7 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 	int DirFd = AT_FDCWD;
 
 	if (Arg.DirPath != NULL) {
-		DirFd = BifrostOpenat(&Heap[0], AT_FDCWD, Arg.DirPath, O_RDONLY | O_DIRECTORY, 0);
+		DirFd = BifrostOpen(&Heap[0], AT_FDCWD, Arg.DirPath, O_RDONLY | O_DIRECTORY, 0);
 
 		if (DirFd < 0) {
 			(void)BifrostHeapWrite(
@@ -70,7 +70,7 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 		}
 	}
 
-	int InpFd = BifrostClose(BifrostOpenat(&Heap[0], DirFd, Arg.InpPath, Arg.OpenFlag, Arg.OpenMode), 1, DirFd);
+	int InpFd = BifrostClose(BifrostOpen(&Heap[0], DirFd, Arg.InpPath, Arg.OpenFlag, Arg.OpenMode), 1, DirFd);
 
 	if (InpFd < 0) {
 		if (InpFd == Arg.Error) {
@@ -135,7 +135,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		STDERR_FILENO,
 		0,
 		"+===============================================================================================================+\n"
-		"| Running BifrostOpenat() tests.                                                                                |\n"
+		"| Running BifrostOpen() tests.                                                                                  |\n"
 		"+===============================================================================================================+\n"
 	);
 

@@ -172,7 +172,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 	//| ls /bin/ls /root.                                                                                   |
 	//+=====================================================================================================+
 	{
-		int DirFd = BifrostOpenat(&Heap[0], AT_FDCWD, "Test/Utils", O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
+		int DirFd = BifrostOpen(&Heap[0], AT_FDCWD, "Test/Utils", O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
 
 		if (DirFd < 0) {
 			(void)BifrostHeapWrite(
@@ -191,7 +191,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		const char *ErrPath = "Proc.stderr";
 		const char *OutPath = "Proc.stdout";
 
-		int ErrFd = BifrostOpenat(&Heap[0], DirFd, ErrPath, O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+		int ErrFd = BifrostOpen(&Heap[0], DirFd, ErrPath, O_RDWR | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 
 		if (ErrFd < 0) {
 			(void)BifrostHeapWrite(
@@ -207,7 +207,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 			_exit(1);
 		}
 
-		int OutFd = BifrostOpenat(&Heap[0], DirFd, OutPath, O_RDWR | O_CREAT | O_TRUNC | O_NONBLOCK, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+		int OutFd = BifrostOpen(&Heap[0], DirFd, OutPath, O_RDWR | O_CREAT | O_TRUNC | O_NONBLOCK, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 
 		if (OutFd < 0) {
 			(void)BifrostHeapWrite(
