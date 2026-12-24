@@ -149,40 +149,6 @@ static int BifrostCreatePipes__(struct BifrostPipe__ *InpPipe, struct BifrostPip
 }
 
 //+=============================================================================================================+
-//| Closes all the pipes opened by BifrostProcInit() and returns Error.                                         |
-//+=============================================================================================================+
-//| PARAMETERS                                                                                                  |
-//+=============================================================================================================+
-//| - InpPipe:                                                                                                  |
-//|   The structure containing file descriptors to the standard input of the child process.                     |
-//|                                                                                                             |
-//| - ErrPipe:                                                                                                  |
-//|   The structure containing file descriptors to the standard error of the child process.                     |
-//|                                                                                                             |
-//| - OutPipe:                                                                                                  |
-//|   The structure containing file descriptors to the standard output of the child process.                    |
-//+=============================================================================================================+
-//| RETURN VALUE                                                                                                |
-//+=============================================================================================================+
-//| This function will return whatever value was provided for Error.                                            |
-//+=============================================================================================================+
-static int BifrostClosePipes__(struct BifrostPipe__ InpPipe, struct BifrostPipe__ ErrPipe, struct BifrostPipe__ OutPipe, int Error) {
-	if (InpPipe.Ptr->Flag == BIFROST_STDIO_ASPIPE) {
-		(void)BifrostClose(Error, 2, InpPipe.RdEnd, InpPipe.WrEnd);
-	}
-
-	if (ErrPipe.Ptr->Flag == BIFROST_STDIO_ASPIPE) {
-		(void)BifrostClose(Error, 2, ErrPipe.RdEnd, ErrPipe.WrEnd);
-	}
-
-	if (OutPipe.Ptr->Flag == BIFROST_STDIO_ASPIPE) {
-		(void)BifrostClose(Error, 2, OutPipe.RdEnd, OutPipe.WrEnd);
-	}
-
-	return Error;
-}
-
-//+=============================================================================================================+
 //| Redirects the file descriptors for the standard IO streams of the child process.                            |
 //+=============================================================================================================+
 //| PARAMETERS                                                                                                  |
@@ -318,25 +284,27 @@ int BifrostProcInit(char *Argv[], char *Envp[], const char *Cwd, struct BifrostS
 	int Error = BifrostCreatePipes__(&InpPipe, &ErrPipe, &OutPipe);
 
 	if (Error < 0) {
-		return BifrostClosePipes__(InpPipe, ErrPipe, OutPipe, Error);
+		return BifrostClose(Error, 6, InpPipe.RdEnd, InpPipe.WrEnd, ErrPipe.RdEnd, ErrPipe.WrEnd, OutPipe.RdEnd, OutPipe.WrEnd);
 	}
 
 	Error = fork();
 
 	switch (Error) {
 		case -1:
-			return BifrostClosePipes__(InpPipe, ErrPipe, OutPipe, -errno);
+			return BifrostClose(-errno, 6, InpPipe.RdEnd, InpPipe.WrEnd, ErrPipe.RdEnd, ErrPipe.WrEnd, OutPipe.RdEnd, OutPipe.WrEnd);
 
 		case 0:
 			Error = BifrostDuplicatePipes__(&InpPipe, &ErrPipe, &OutPipe);
 
-			if (Cwd != NULL) {
-				Error = (chdir(Cwd) < 0) ? -errno : 0;
-			}
-
 			if (Error == 0) {
-				extern char **environ;
-				Error = (execve(Argv[0], Argv, (Envp == NULL) ? environ : Envp) < 0) ? -errno : 0;
+				if (Cwd != NULL) {
+					Error = (chdir(Cwd) < 0) ? -errno : 0;
+				}
+
+				if (Error == 0) {
+					extern char **environ;
+					Error = (execve(Argv[0], Argv, (Envp == NULL) ? environ : Envp) < 0) ? -errno : 0;
+				}
 			}
 
 			_exit(Error);
@@ -373,23 +341,23 @@ int BifrostProcInit(char *Argv[], char *Envp[], const char *Cwd, struct BifrostS
 //| will return a negative number that corresponds to the detected error, i.e., -errno.                         |
 //+=============================================================================================================+
 int BifrostProcWait(int Pid) {
-	if (Pid > 0) {
-		int Error = 0;
-
-		while (1) {
-			if (waitpid((pid_t)Pid, &Error, 0) < 0) {
-				return -errno;
-			}
-
-			if (WIFEXITED(Error) == 1) {
-				return (signed char)WEXITSTATUS(Error);
-			}
-
-			if (WIFSIGNALED(Error) == 1) {
-				return 1;
-			}
-		}
+	if (Pid <= 0) {
+		return -EINVAL;
 	}
 
-	return -EINVAL;
+	int Error = 0;
+
+	while (1) {
+		if (waitpid((pid_t)Pid, &Error, 0) < 0) {
+			return -errno;
+		}
+
+		if (WIFEXITED(Error) == 1) {
+			return (signed char)WEXITSTATUS(Error);
+		}
+
+		if (WIFSIGNALED(Error) == 1) {
+			return 1;
+		}
+	}
 }
