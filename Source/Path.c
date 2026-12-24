@@ -476,7 +476,7 @@ int BifrostDirname(struct BifrostHeap *Heap, const char *Path) {
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
 int BifrostExecPath(struct BifrostHeap *Heap) {
-	return BifrostReadlinkat(Heap, AT_FDCWD, "/proc/self/exe");
+	return BifrostReadlink(Heap, AT_FDCWD, "/proc/self/exe");
 }
 
 //+=============================================================================================================+
@@ -653,7 +653,7 @@ int BifrostGetPath(struct BifrostHeap *Heap, int File) {
 		return -errno;
 	}
 
-	return BifrostReadlinkat(Heap, AT_FDCWD, Path);
+	return BifrostReadlink(Heap, AT_FDCWD, Path);
 }
 
 //+=============================================================================================================+
@@ -770,7 +770,7 @@ ExitFunction:
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-int BifrostReadlinkat(struct BifrostHeap *Heap, int DirFd, const char *Path) {
+int BifrostReadlink(struct BifrostHeap *Heap, int DirFd, const char *Path) {
 	if (Heap == NULL || (Heap->Cap != 0 && Heap->Ptr == NULL) || Heap->Cap >= PTRDIFF_MAX || (DirFd != AT_FDCWD && DirFd < 0) || Path == NULL || Path[0] == '\0') {
 		return -EINVAL;
 	}

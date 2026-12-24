@@ -67,7 +67,7 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 		}
 	}
 
-	int Error = BifrostClose(BifrostReadlinkat(&Heap[1], DirFd, Arg.InpPath), 1, DirFd);
+	int Error = BifrostClose(BifrostReadlink(&Heap[1], DirFd, Arg.InpPath), 1, DirFd);
 
 	if (Error != Arg.Error) {
 		(void)BifrostHeapWrite(
@@ -116,7 +116,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		STDERR_FILENO,
 		0,
 		"+===============================================================================================================+\n"
-		"| Running BifrostReadlinkat() tests.                                                                            |\n"
+		"| Running BifrostReadlink() tests.                                                                              |\n"
 		"+===============================================================================================================+\n"
 	);
 

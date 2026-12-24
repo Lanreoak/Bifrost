@@ -751,7 +751,7 @@ int BifrostOpen(struct BifrostHeap *Heap, int DirFd, const char *Path, int OpenF
 //+=============================================================================================================+
 //| Refer to ../Source/Path.c.                                                                                  |
 //+=============================================================================================================+
-int BifrostReadlinkat(struct BifrostHeap *Heap, int DirFd, const char *Path);
+int BifrostReadlink(struct BifrostHeap *Heap, int DirFd, const char *Path);
 
 //+=============================================================================================================+
 //| Executes the specified program as a child process.                                                          |
