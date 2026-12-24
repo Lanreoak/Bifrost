@@ -402,8 +402,8 @@ static struct CakeSource CakeTestBin[] = {
 		.Bin = "Memory",
 	},
 	{
-		.Src = "Test/Source/Openat.c",
-		.Bin = "Openat",
+		.Src = "Test/Source/Open.c",
+		.Bin = "Open",
 	},
 	{
 		.Src = "Test/Source/ParseInt.c",
@@ -422,8 +422,8 @@ static struct CakeSource CakeTestBin[] = {
 		.Bin = "Readline",
 	},
 	{
-		.Src = "Test/Source/Readlinkat.c",
-		.Bin = "Readlinkat",
+		.Src = "Test/Source/Readlink.c",
+		.Bin = "Readlink",
 	},
 	{
 		.Src = "Test/Source/String.c",
@@ -693,7 +693,7 @@ static int CakeCompile__(struct BifrostHeap Stack[], struct CakeArray *Array, in
 
 	// Source files.
 	{
-		int OutFd = BifrostOpenat(&Stack[0], DirFd, Overview, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+		int OutFd = BifrostOpen(&Stack[0], DirFd, Overview, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 
 		if (OutFd < 0) {
 			(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to open '%s' in '%s': %s.\n", CAKE, Overview, Target.Path, strerror(-Error));
@@ -969,7 +969,7 @@ ResumeFunction:
 		return CAKE_EXIT_FAILURE;
 	}
 
-	int DirFd = BifrostOpenat(&Stack[0], AT_FDCWD, Target.Path, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
+	int DirFd = BifrostOpen(&Stack[0], AT_FDCWD, Target.Path, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
 
 	if (DirFd < 0) {
 		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to open build directory '%s': %s.\n", CAKE, Target.Path, strerror(-DirFd));
