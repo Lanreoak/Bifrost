@@ -67,15 +67,16 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 			return -1;
 		}
 
-		Error = BifrostCreateDir(&Heap[0], Heap[1].Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, BIFROST_PATH_CREATEALL);
+		Error = BifrostCreateDir(&Heap[0], AT_FDCWD, Heap[1].Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, BIFROST_PATH_CREATEALL);
 
-		if (Error == 0 || Error == -EEXIST) {
-			Error = BifrostOpen(&Heap[0], AT_FDCWD, Arg.Path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
+		if (Error >= 0) {
+			Error = BifrostClose(BifrostOpen(&Heap[0], AT_FDCWD, Arg.Path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR), 1, Error);
 			(void)BifrostClose(0, 1, Error);
 		}
 	}
 	else {
-		Error = BifrostCreateDir(&Heap[0], Arg.Path, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, BIFROST_PATH_CREATEALL);
+		Error = BifrostCreateDir(&Heap[0], AT_FDCWD, Arg.Path, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, BIFROST_PATH_CREATEALL);
+		(void)BifrostClose(0, 1, Error);
 	}
 
 	if (Error < 0 && Error != -EEXIST) {

@@ -962,17 +962,10 @@ ResumeFunction:
 		return CAKE_EXIT_FAILURE;
 	}
 
-	Error = BifrostCreateDir(&Stack[0], Target.Path, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, BIFROST_PATH_CREATEALL);
-
-	if (Error < 0 && Error != -EEXIST) {
-		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to create build directory '%s': %s.\n", CAKE, Target.Path, strerror(-Error));
-		return CAKE_EXIT_FAILURE;
-	}
-
-	int DirFd = BifrostOpen(&Stack[0], AT_FDCWD, Target.Path, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
+	int DirFd = BifrostCreateDir(&Stack[0], AT_FDCWD, Target.Path, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, BIFROST_PATH_CREATEALL);
 
 	if (DirFd < 0) {
-		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to open build directory '%s': %s.\n", CAKE, Target.Path, strerror(-DirFd));
+		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to create build directory '%s': %s.\n", CAKE, Target.Path, strerror(-DirFd));
 		return CAKE_EXIT_FAILURE;
 	}
 

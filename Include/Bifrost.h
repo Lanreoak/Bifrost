@@ -99,6 +99,11 @@
 	//| Delete the specified directory and all its contents.                                                |
 	//+=====================================================================================================+
 	#define BIFROST_PATH_DELETEALL (1U << 1)
+
+	//+=====================================================================================================+
+	//| Return an error if the specified directory already exists.                                          |
+	//+=====================================================================================================+
+	#define BIFROST_PATH_EXCLUSIVE (1U << 2)
 #endif
 
 //+=============================================================================================================+
@@ -499,6 +504,10 @@ int BifrostClose(int Error, int Count, ... /* int */);
 //|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
 //|   caller.                                                                                                   |
 //|                                                                                                             |
+//| - DirFd:                                                                                                    |
+//|   The file descriptor of the directory to create the new directory in. DirFd must contain a valid open      |
+//|   file descriptor or AT_FDCWD.                                                                              |
+//|                                                                                                             |
 //| - Path:                                                                                                     |
 //|   The filepath of the directory to create. Path must be passed in as a non-NULL pointer to a non-empty,     |
 //|   NUL terminated string.                                                                                    |
@@ -510,17 +519,20 @@ int BifrostClose(int Error, int Count, ... /* int */);
 //| - Flag:                                                                                                     |
 //|   BIFROST_PATH_CREATEALL                                                                                    |
 //|   Create the specified directory and all its missing dirname components.                                    |
+//|                                                                                                             |
+//|   BIFROST_PATH_EXCLUSIVE                                                                                    |
+//|   Return an error if the specified directory already exists.                                                |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error, i.e., -errno.                                                            |
+//| This function will return the file descriptor of the directory on success, and on errors, this function     |
+//| will return a negative number that corresponds to the detected error, i.e., -errno.                         |
 //+=============================================================================================================+
 //| IMPLEMENTATION                                                                                              |
 //+=============================================================================================================+
 //| Refer to ../Source/Path.c.                                                                                  |
 //+=============================================================================================================+
-int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mode, unsigned int Flag);
+int BifrostCreateDir(struct BifrostHeap *Heap, int DirFd, const char *Path, unsigned int Mode, unsigned int Flag);
 
 //+=============================================================================================================+
 //| Deletes the specified file / directory.                                                                     |

@@ -219,6 +219,10 @@ int BifrostClose(int Error, int Count, ... /* int */) {
 //|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
 //|   caller.                                                                                                   |
 //|                                                                                                             |
+//| - DirFd:                                                                                                    |
+//|   The file descriptor of the directory to create the new directory in. DirFd must contain a valid open      |
+//|   file descriptor or AT_FDCWD.                                                                              |
+//|                                                                                                             |
 //| - Path:                                                                                                     |
 //|   The filepath of the directory to create. Path must be passed in as a non-NULL pointer to a non-empty,     |
 //|   NUL terminated string.                                                                                    |
@@ -230,15 +234,22 @@ int BifrostClose(int Error, int Count, ... /* int */) {
 //| - Flag:                                                                                                     |
 //|   BIFROST_PATH_CREATEALL                                                                                    |
 //|   Create the specified directory and all its missing dirname components.                                    |
+//|                                                                                                             |
+//|   BIFROST_PATH_EXCLUSIVE                                                                                    |
+//|   Return an error if the specified directory already exists.                                                |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
-//| This function will return 0 on success, and on errors, this function will return a negative number that     |
-//| corresponds to the detected error, i.e., -errno.                                                            |
+//| This function will return the file descriptor of the directory on success, and on errors, this function     |
+//| will return a negative number that corresponds to the detected error, i.e., -errno.                         |
 //+=============================================================================================================+
-int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mode, unsigned int Flag) {
+int BifrostCreateDir(struct BifrostHeap *Heap, int DirFd, const char *Path, unsigned int Mode, unsigned int Flag) {
+	if (DirFd != AT_FDCWD && DirFd < 0) {
+		return -EINVAL;
+	}
+
 	size_t Prefix = 0;
-	int Error = BifrostFlatten(Heap, Path, &Prefix);
+	int Error = BifrostDirname(Heap, Path, &Prefix);
 
 	if (Error < 0) {
 		return Error;
@@ -251,7 +262,7 @@ int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mo
 		char Tmp = Heap->Ptr[Prefix];
 		Heap->Ptr[Prefix] = '\0';
 
-		NewFd = openat(NewFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
+		NewFd = openat(DirFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 		Heap->Ptr[Prefix] = Tmp;
 
 		if (NewFd < 0) {
@@ -259,12 +270,8 @@ int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mo
 		}
 	}
 
-	if (Heap->Len == Prefix) {
+	if (Heap->Len == Prefix || (Heap->Len == 1 && Heap->Ptr[0] == '.')) {
 		goto ExitFunction;
-	}
-
-	if (Heap->Len > Prefix && Heap->Ptr[Heap->Len - 1] == BIFROST_PATHSEP[0]) {
-		Heap->Len -= 1;
 	}
 
 	for (struct BifrostToken Token = { 0 }; BifrostSplit(&Token, &Heap->Ptr[Prefix], Heap->Len - Prefix, BIFROST_PATHSEP) == 0; /* ( * .*) */) {
@@ -275,7 +282,7 @@ int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mo
 				continue;
 			}
 
-			Error = openat(NewFd, "..", O_RDONLY | O_DIRECTORY | O_NONBLOCK);
+			Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, "..", O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 
 			if (Error < 0) {
 				return BifrostClose(-errno, 1, NewFd);
@@ -287,28 +294,14 @@ int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mo
 		}
 
 		Token.Ptr[Token.Len] = '\0';
-		Error = openat(NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
+		Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 
 		if (Error < 0) {
-			if (errno != ENOENT) {
+			if (errno != ENOENT || (Flag & BIFROST_PATH_CREATEALL) != BIFROST_PATH_CREATEALL || mkdirat((NewFd == AT_FDCWD) ? DirFd : NewFd, Token.Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH) < 0) {
 				return BifrostClose(-errno, 2, OldFd, NewFd);
 			}
 
-			if (Token.Ind >= Heap->Len) {
-				Error = 0;
-
-				if (mkdirat(NewFd, Token.Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH) < 0 || fchmodat(NewFd, Token.Ptr, Mode, AT_SYMLINK_NOFOLLOW) < 0) {
-					Error = -errno;
-				}
-
-				return BifrostClose(Error, 2, OldFd, NewFd);
-			}
-
-			if ((Flag & BIFROST_PATH_CREATEALL) != BIFROST_PATH_CREATEALL || mkdirat(NewFd, Token.Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH) < 0) {
-				return BifrostClose(-errno, 2, OldFd, NewFd);
-			}
-
-			Error = openat(NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
+			Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 
 			if (Error < 0) {
 				return BifrostClose(-errno, 2, OldFd, NewFd);
@@ -320,7 +313,48 @@ int BifrostCreateDir(struct BifrostHeap *Heap, const char *Path, unsigned int Mo
 	}
 
 ExitFunction:
-	return BifrostClose(-EEXIST, 2, OldFd, NewFd);
+	Error = BifrostBasename(Heap, Path, NULL);
+
+	if (Error < 0) {
+		return BifrostClose(Error, 2, OldFd, NewFd);
+	}
+
+	if (Heap->Len == Prefix && Heap->Ptr[0] == BIFROST_PATHSEP[0]) {
+		if ((Flag & BIFROST_PATH_EXCLUSIVE) == BIFROST_PATH_EXCLUSIVE) {
+			return BifrostClose(-EEXIST, 2, OldFd, NewFd);
+		}
+		else {
+			return BifrostClose(NewFd, 1, OldFd);
+		}
+	}
+
+	if (mkdirat((NewFd == AT_FDCWD) ? DirFd : NewFd, Heap->Ptr, Mode) < 0) {
+		if (errno != EEXIST) {
+			return BifrostClose(-errno, 2, OldFd, NewFd);
+		}
+
+		Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
+
+		if (Error < 0) {
+			return BifrostClose(-errno, 2, OldFd, NewFd);
+		}
+
+		if ((Flag & BIFROST_PATH_EXCLUSIVE) == BIFROST_PATH_EXCLUSIVE) {
+			return BifrostClose(-EEXIST, 3, Error, OldFd, NewFd);
+		}
+		else {
+			return BifrostClose(Error, 2, OldFd, NewFd);
+		}
+	}
+	else {
+		Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
+
+		if (Error < 0) {
+			return BifrostClose(-errno, 2, OldFd, NewFd);
+		}
+
+		return BifrostClose(Error, 2, OldFd, NewFd);
+	}
 }
 
 //+=============================================================================================================+
