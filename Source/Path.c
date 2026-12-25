@@ -255,106 +255,85 @@ int BifrostCreateDir(struct BifrostHeap *Heap, int DirFd, const char *Path, unsi
 		return Error;
 	}
 
-	int OldFd = AT_FDCWD;
 	int NewFd = AT_FDCWD;
 
-	if (Prefix != 0) {
-		char Tmp = Heap->Ptr[Prefix];
-		Heap->Ptr[Prefix] = '\0';
-
-		NewFd = openat(DirFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
-		Heap->Ptr[Prefix] = Tmp;
-
-		if (NewFd < 0) {
-			return -errno;
-		}
-	}
-
-	if (Heap->Len == Prefix || (Heap->Len == 1 && Heap->Ptr[0] == '.')) {
+	if (Heap->Len == 1 && Heap->Ptr[0] == '.') {
 		goto ExitFunction;
 	}
 
-	for (struct BifrostToken Token = { 0 }; BifrostSplit(&Token, &Heap->Ptr[Prefix], Heap->Len - Prefix, BIFROST_PATHSEP) == 0; /* ( * .*) */) {
-		if (Token.Len == 2 && Token.Ptr[0] == '.' && Token.Ptr[1] == '.') {
-			if (OldFd != AT_FDCWD) {
-				NewFd = BifrostClose(OldFd, 1, NewFd);
-				OldFd = AT_FDCWD;
-				continue;
+	if ((Flag & BIFROST_PATH_CREATEALL) != BIFROST_PATH_CREATEALL) {
+		struct BifrostToken Token = { 0 };
+
+		for (size_t Cursor = 0, Len = 0; Cursor < Heap->Len; Cursor += Len) {
+			Len = ((Heap->Len - Cursor) > PATH_MAX) ? PATH_MAX : Heap->Len - Cursor;
+
+			if (Len == PATH_MAX) {
+				Token.Ind = 0;
+				(void)BifrostRsplit(&Token, &Heap->Ptr[Cursor], Len, BIFROST_PATHSEP);
+
+				if (Token.Ind < Len) {
+					Len -= Token.Len;
+				}
+
+				Token.Ptr[Token.Len - Token.Ind] = '\0';
 			}
 
-			Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, "..", O_RDONLY | O_DIRECTORY | O_NONBLOCK);
+			NewFd = BifrostClose(openat((NewFd == AT_FDCWD) ? DirFd : NewFd, &Heap->Ptr[Cursor], O_RDONLY | O_DIRECTORY | O_NONBLOCK), 1, NewFd);
 
-			if (Error < 0) {
-				return BifrostClose(-errno, 1, NewFd);
-			}
-			else {
-				NewFd = BifrostClose(Error, 1, NewFd);
-				continue;
-			}
-		}
-
-		Token.Ptr[Token.Len] = '\0';
-		Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
-
-		if (Error < 0) {
-			if (errno != ENOENT || (Flag & BIFROST_PATH_CREATEALL) != BIFROST_PATH_CREATEALL || mkdirat((NewFd == AT_FDCWD) ? DirFd : NewFd, Token.Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH) < 0) {
-				return BifrostClose(-errno, 2, OldFd, NewFd);
-			}
-
-			Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
-
-			if (Error < 0) {
-				return BifrostClose(-errno, 2, OldFd, NewFd);
+			if (NewFd < 0) {
+				return -errno;
 			}
 		}
+	}
+	else {
+		for (struct BifrostToken Token = { 0 }; BifrostSplit(&Token, &Heap->Ptr[Prefix], Heap->Len - Prefix, BIFROST_PATHSEP) == 0; /* ( * .*) */) {
+			Token.Ptr[Token.Len] = '\0';
 
-		OldFd = BifrostClose(NewFd, 1, OldFd);
-		NewFd = Error;
+			if (NewFd == AT_FDCWD) {
+				Token.Ptr = Heap->Ptr;
+			}
+
+			if (mkdirat((NewFd == AT_FDCWD) ? DirFd : NewFd, Token.Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH) < 0) {
+				if (errno != EEXIST) {
+					return BifrostClose(-errno, 1, NewFd);
+				}
+			}
+
+			NewFd = BifrostClose(openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Token.Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK), 1, NewFd);
+
+			if (NewFd < 0) {
+				return -errno;
+			}
+		}
 	}
 
 ExitFunction:
 	Error = BifrostBasename(Heap, Path, NULL);
 
 	if (Error < 0) {
-		return BifrostClose(Error, 2, OldFd, NewFd);
+		return BifrostClose(Error, 1, NewFd);
 	}
 
 	if (Heap->Len == Prefix && Heap->Ptr[0] == BIFROST_PATHSEP[0]) {
-		if ((Flag & BIFROST_PATH_EXCLUSIVE) == BIFROST_PATH_EXCLUSIVE) {
-			return BifrostClose(-EEXIST, 2, OldFd, NewFd);
-		}
-		else {
-			return BifrostClose(NewFd, 1, OldFd);
-		}
+		return ((Flag & BIFROST_PATH_EXCLUSIVE) == BIFROST_PATH_EXCLUSIVE) ? BifrostClose(-EEXIST, 1, NewFd) : NewFd;
 	}
 
 	if (mkdirat((NewFd == AT_FDCWD) ? DirFd : NewFd, Heap->Ptr, Mode) < 0) {
 		if (errno != EEXIST) {
-			return BifrostClose(-errno, 2, OldFd, NewFd);
+			return BifrostClose(-errno, 1, NewFd);
 		}
 
 		Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 
 		if (Error < 0) {
-			return BifrostClose(-errno, 2, OldFd, NewFd);
+			return BifrostClose(-errno, 1, NewFd);
 		}
 
-		if ((Flag & BIFROST_PATH_EXCLUSIVE) == BIFROST_PATH_EXCLUSIVE) {
-			return BifrostClose(-EEXIST, 3, Error, OldFd, NewFd);
-		}
-		else {
-			return BifrostClose(Error, 2, OldFd, NewFd);
-		}
+		return ((Flag & BIFROST_PATH_EXCLUSIVE) == BIFROST_PATH_EXCLUSIVE) ? BifrostClose(-EEXIST, 2, Error, NewFd) : BifrostClose(Error, 1, NewFd);
 	}
-	else {
-		Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
 
-		if (Error < 0) {
-			return BifrostClose(-errno, 2, OldFd, NewFd);
-		}
-
-		return BifrostClose(Error, 2, OldFd, NewFd);
-	}
+	Error = openat((NewFd == AT_FDCWD) ? DirFd : NewFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK);
+	return BifrostClose((Error < 0) ? -errno : Error, 1, NewFd);
 }
 
 //+=============================================================================================================+
