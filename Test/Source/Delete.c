@@ -26,6 +26,7 @@
 #include "Bifrost.h"
 
 #define TEST_HEAP_MAX (sizeof(TestHeap) / sizeof(TestHeap[0]))
+#define TEST_FILE "Test/Utils/LongPath"
 
 struct TestArg {
 	const char *Path;
@@ -35,6 +36,11 @@ struct TestArg {
 };
 
 struct BifrostHeap TestHeap[] = {
+	{
+		.Ptr = NULL,
+		.Len = 0,
+		.Cap = 0,
+	},
 	{
 		.Ptr = NULL,
 		.Len = 0,
@@ -148,6 +154,38 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		"+===============================================================================================================+\n"
 	);
 
+	int Error = BifrostOpen(&Heap[0], AT_FDCWD, TEST_FILE, O_RDONLY, 0);
+
+	if (Error < 0) {
+		(void)BifrostHeapWrite(
+			&Heap[0],
+			STDERR_FILENO,
+			0,
+			"[-] TEST FAILED: Failed to open `%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Result.                                                                                               |\n"
+			"\t+=======================================================================================================+\n"
+			"\tErrNum: `%03d', Description: `%s'\n", TEST_FILE, -Error, strerror(-Error)
+		);
+		return;
+	}
+
+	Error = BifrostClose(BifrostRead(&Heap[2], 0, Error, BIFROST_IO_SIZEHINT), 1, Error);
+
+	if (Error < 0) {
+		(void)BifrostHeapWrite(
+			&Heap[0],
+			STDERR_FILENO,
+			0,
+			"[-] TEST FAILED: Failed to read from `%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Result.                                                                                               |\n"
+			"\t+=======================================================================================================+\n"
+			"\tErrNum: `%03d', Description: `%s'\n", TEST_FILE, -Error, strerror(-Error)
+		);
+		return;
+	}
+
 	struct TestArg Args[] = {
 		{
 			.Path = "Does/Not/Exist",
@@ -201,6 +239,18 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 			.Path = "A",
 			.IsFile = 1,
 			.Flag = 0,
+			.Error = 0,
+		},
+		{
+			.Path = Heap[2].Ptr,
+			.IsFile = 1,
+			.Flag = 0,
+			.Error = 0,
+		},
+		{
+			.Path = "DeleteTestPath",
+			.IsFile = 0,
+			.Flag = BIFROST_PATH_DELETEALL,
 			.Error = 0,
 		},
 	};
