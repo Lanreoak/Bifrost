@@ -23,6 +23,7 @@ struct TestArg {
 	const char *Filepath;
 	const char *Dirname;
 	const char *Basename;
+	size_t Prefix;
 };
 
 struct BifrostHeap TestHeap[] = {
@@ -39,7 +40,8 @@ struct BifrostHeap TestHeap[] = {
 };
 
 static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg Arg) {
-	int Error = BifrostDirname(&Heap[1], Arg.Filepath);
+	size_t Prefix = 0;
+	int Error = BifrostDirname(&Heap[1], Arg.Filepath, &Prefix);
 
 	if (Error < 0) {
 		(void)BifrostHeapWrite(
@@ -57,7 +59,7 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 
 	size_t Len = strlen(Arg.Dirname);
 
-	if (Len != Heap[1].Len || strcmp(Arg.Dirname, Heap[1].Ptr) != 0) {
+	if (Len != Heap[1].Len || strcmp(Arg.Dirname, Heap[1].Ptr) != 0 || Prefix != Arg.Prefix) {
 		(void)BifrostHeapWrite(
 			&Heap[0],
 			STDERR_FILENO,
@@ -66,16 +68,16 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 			"\t+=======================================================================================================+\n"
 			"\t| Expected Result.                                                                                      |\n"
 			"\t+=======================================================================================================+\n"
-			"\tLen: %zu, Path: `%s'\n"
+			"\tLen: %zu, Prefix: %zu, Path: `%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Actual Result.                                                                                        |\n"
 			"\t+=======================================================================================================+\n"
-			"\tLen: %zu, Path: `%s'\n", Arg.Filepath, Len, Arg.Dirname, Heap[1].Len, Heap[1].Ptr
+			"\tLen: %zu, Prefix: %zu, Path: `%s'\n", Arg.Filepath, Len, Arg.Prefix, Arg.Dirname, Heap[1].Len, Prefix, Heap[1].Ptr
 		);
 		return -1;
 	}
 
-	Error = BifrostBasename(&Heap[1], Arg.Filepath);
+	Error = BifrostBasename(&Heap[1], Arg.Filepath, &Prefix);
 
 	if (Error < 0) {
 		(void)BifrostHeapWrite(
@@ -102,11 +104,11 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 			"\t+=======================================================================================================+\n"
 			"\t| Expected Result.                                                                                      |\n"
 			"\t+=======================================================================================================+\n"
-			"\tLen: %zu, Path: `%s'\n"
+			"\tLen: %zu, Prefix: %zu, Path: `%s'\n"
 			"\t+=======================================================================================================+\n"
 			"\t| Actual Result.                                                                                        |\n"
 			"\t+=======================================================================================================+\n"
-			"\tLen: %zu, Path: `%s'\n", Arg.Filepath, Len, Arg.Basename, Heap[1].Len, Heap[1].Ptr
+			"\tLen: %zu, Prefix: %zu, Path: `%s'\n", Arg.Filepath, Len, Arg.Prefix, Arg.Basename, Heap[1].Len, Prefix, Heap[1].Ptr
 		);
 		return -1;
 	}
@@ -130,211 +132,253 @@ static void RunTest__(struct BifrostHeap *Heap) {
 			.Filepath = "/home/user/Untitled",
 			.Dirname  = "/home/user",
 			.Basename = "Untitled",
+			.Prefix = 1,
 		},
 		{
 			.Filepath = "/home/user/Untitled/",
 			.Dirname  = "/home/user",
 			.Basename = "Untitled/",
+			.Prefix = 1,
 		},
 		{
 			.Filepath = "/home/user/Untitled////",
 			.Dirname  = "/home/user",
 			.Basename = "Untitled/",
+			.Prefix = 1,
 		},
 		{
 			.Filepath = "/bin////////////////////////////////////////////////////////////////////////////////",
 			.Dirname  = "/",
 			.Basename = "bin/",
+			.Prefix = 1,
 		},
 		{
 			.Filepath = "bin////////////////////////////////////////////////////////////////////////////////",
 			.Dirname  = ".",
 			.Basename = "bin/",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "/",
 			.Dirname  = "/",
 			.Basename = "/",
+			.Prefix = 1,
 		},
 		{
 			.Filepath = "//",
 			.Dirname  = "//",
 			.Basename = "//",
+			.Prefix = 2,
 		},
 		{
 			.Filepath = "///",
 			.Dirname  = "/",
 			.Basename = "/",
+			.Prefix = 1,
 		},
 		{
 			.Filepath = ".",
 			.Dirname  = ".",
 			.Basename = ".",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "..",
 			.Dirname  = ".",
 			.Basename = "..",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "../..",
 			.Dirname  = "..",
 			.Basename = "..",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "../../..",
 			.Dirname  = "../..",
 			.Basename = "..",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "../",
 			.Dirname  = ".",
 			.Basename = "../",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "../../",
 			.Dirname  = "..",
 			.Basename = "../",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "../../../",
 			.Dirname  = "../..",
 			.Basename = "../",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "./",
 			.Dirname  = ".",
 			.Basename = ".",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "././",
 			.Dirname  = ".",
 			.Basename = ".",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "./././",
 			.Dirname  = ".",
 			.Basename = ".",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = ".",
 			.Dirname  = ".",
 			.Basename = ".",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "./.",
 			.Dirname  = ".",
 			.Basename = ".",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "././.",
 			.Dirname  = ".",
 			.Basename = ".",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "./..",
 			.Dirname  = ".",
 			.Basename = "..",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "./../",
 			.Dirname  = ".",
 			.Basename = "../",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "Test",
 			.Dirname  = ".",
 			.Basename = "Test",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "./Test",
 			.Dirname  = ".",
 			.Basename = "Test",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "././Test",
 			.Dirname  = ".",
 			.Basename = "Test",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "./././Test",
 			.Dirname  = ".",
 			.Basename = "Test",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "//Test",
 			.Dirname  = "//",
 			.Basename = "Test",
+			.Prefix = 2,
 		},
 		{
 			.Filepath = "Documents/Dir//file.txt",
 			.Dirname  = "Documents/Dir",
 			.Basename = "file.txt",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "Documents/file.txt",
 			.Dirname  = "Documents",
 			.Basename = "file.txt",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "/home//user///Documents//file.txt",
 			.Dirname  = "/home/user/Documents",
 			.Basename = "file.txt",
+			.Prefix = 1,
 		},
 		{
 			.Filepath = "//server/share/file",
 			.Dirname  = "//server/share",
 			.Basename = "file",
+			.Prefix = 2,
 		},
 		{
 			.Filepath = "/.bashrc",
 			.Dirname  = "/",
 			.Basename = ".bashrc",
+			.Prefix = 1,
 		},
 		{
 			.Filepath = ".bashrc",
 			.Dirname  = ".",
 			.Basename = ".bashrc",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "/home/user/.config/",
 			.Dirname  = "/home/user",
 			.Basename = ".config/",
+			.Prefix = 1,
 		},
 		{
 			.Filepath = "/home/user/..",
 			.Dirname  = "/home/user",
 			.Basename = "..",
+			.Prefix = 1,
 		},
 		{
 			.Filepath = "/home/user/../",
 			.Dirname  = "/home/user",
 			.Basename = "../",
+			.Prefix = 1,
 		},
 		{
 			.Filepath = "/home/user/Documents/.",
 			.Dirname  = "/home/user",
 			.Basename = "Documents/",
+			.Prefix = 1,
 		},
 		{
 			.Filepath = "/home/user/Documents/./.",
 			.Dirname  = "/home/user",
 			.Basename = "Documents/",
+			.Prefix = 1,
 		},
 		{
 			.Filepath = "/home/user/Saved Files/file 1.txt",
 			.Dirname  = "/home/user/Saved Files",
 			.Basename = "file 1.txt",
+			.Prefix = 1,
 		},
 		{
 			.Filepath = "Testing/Test1/Test2/../..",
 			.Dirname  = "Testing/Test1/Test2/..",
 			.Basename = "..",
+			.Prefix = 0,
 		},
 		{
 			.Filepath = "Does/Not//////////Exist////At////All",
 			.Dirname  = "Does/Not/Exist/At",
 			.Basename = "All",
+			.Prefix = 0,
 		},
 	};
 

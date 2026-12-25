@@ -53,7 +53,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		return;
 	}
 
-	Error = BifrostDirname(&Heap[1], Heap[0].Ptr);
+	Error = BifrostDirname(&Heap[1], Heap[0].Ptr, NULL);
 
 	if (Error < 0) {
 		(void)BifrostHeapWrite(&Heap[1], STDERR_FILENO, 0, "Failed to extract `%s' basename: %s.\n", Heap[0].Ptr, strerror(-Error));

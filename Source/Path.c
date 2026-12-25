@@ -122,13 +122,17 @@ static int BifrostDelete__(int *DirFd, void *DirPtr, size_t DirLen) {
 //| - Path:                                                                                                     |
 //|   The filepath to process. Path must be passed in as a non-NULL pointer to a non-empty, NUL terminated      |
 //|   string.                                                                                                   |
+//|                                                                                                             |
+//| - Prefix:                                                                                                   |
+//|   The variable to store the length of the filepath prefix into. Prefix can be passed in as NULL, if the     |
+//|   information is not needed.                                                                                |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-int BifrostBasename(struct BifrostHeap *Heap, const char *Path) {
+int BifrostBasename(struct BifrostHeap *Heap, const char *Path, size_t *Prefix__) {
 	size_t Prefix = 0;
 	int Error = BifrostFlatten(Heap, Path, &Prefix);
 
@@ -154,6 +158,10 @@ int BifrostBasename(struct BifrostHeap *Heap, const char *Path) {
 
 			(void)memmove(Heap->Ptr, Token.Ptr, Heap->Len);
 			Heap->Ptr[Heap->Len] = '\0';
+		}
+
+		if (Prefix__ != NULL) {
+			*Prefix__ = Prefix;
 		}
 
 		return 0;
@@ -352,7 +360,7 @@ int BifrostDelete(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 		}
 	}
 
-	Error = BifrostDirname(Heap, Path);
+	Error = BifrostDirname(Heap, Path, NULL);
 
 	if (Error < 0) {
 		return Error;
@@ -364,7 +372,7 @@ int BifrostDelete(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 		return OldFd;
 	}
 
-	Error = BifrostBasename(Heap, Path);
+	Error = BifrostBasename(Heap, Path, NULL);
 
 	if (Error < 0) {
 		return BifrostClose(Error, 1, OldFd);
@@ -422,13 +430,17 @@ int BifrostDelete(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 //| - Path:                                                                                                     |
 //|   The filepath to process. Path must be passed in as a non-NULL pointer to a non-empty, NUL terminated      |
 //|   string.                                                                                                   |
+//|                                                                                                             |
+//| - Prefix:                                                                                                   |
+//|   The variable to store the length of the filepath prefix into. Prefix can be passed in as NULL, if the     |
+//|   information is not needed.                                                                                |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-int BifrostDirname(struct BifrostHeap *Heap, const char *Path) {
+int BifrostDirname(struct BifrostHeap *Heap, const char *Path, size_t *Prefix__) {
 	size_t Prefix = 0;
 	int Error = BifrostFlatten(Heap, Path, &Prefix);
 
@@ -450,6 +462,10 @@ int BifrostDirname(struct BifrostHeap *Heap, const char *Path) {
 
 		if (Heap->Len > Prefix && Heap->Ptr[Heap->Len - 1] == BIFROST_PATHSEP[0]) {
 			Heap->Len -= 1;
+		}
+
+		if (Prefix__ != NULL) {
+			*Prefix__ = Prefix;
 		}
 
 		Heap->Ptr[Heap->Len] = '\0';
@@ -496,7 +512,8 @@ int BifrostExecPath(struct BifrostHeap *Heap) {
 //|   string.                                                                                                   |
 //|                                                                                                             |
 //| - Prefix:                                                                                                   |
-//|   The variable to store the length of the filepath prefix into. Prefix can be passed in as NULL.            |
+//|   The variable to store the length of the filepath prefix into. Prefix can be passed in as NULL, if the     |
+//|   information is not needed.                                                                                |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -690,7 +707,8 @@ int BifrostOpen(struct BifrostHeap *Heap, int DirFd, const char *Path, int OpenF
 		return -EINVAL;
 	}
 
-	int Error = BifrostDirname(Heap, Path);
+	size_t Prefix = 0;
+	int Error = BifrostDirname(Heap, Path, &Prefix);
 
 	if (Error < 0) {
 		return Error;
@@ -726,11 +744,9 @@ int BifrostOpen(struct BifrostHeap *Heap, int DirFd, const char *Path, int OpenF
 	}
 
 ExitFunction:
-	Error = BifrostBasename(Heap, Path);
+	Error = BifrostBasename(Heap, Path, NULL);
 
 	if (Error == 0) {
-		size_t Prefix = (Path[0] != BIFROST_PATHSEP[0]) ? 0 : ((Path[0] == Path[1] && Path[0] != Path[2]) ? 2 : 1);
-
 		if (Heap->Len == Prefix && Heap->Ptr[0] == BIFROST_PATHSEP[0]) {
 			Error = NewFd;
 			NewFd = AT_FDCWD;

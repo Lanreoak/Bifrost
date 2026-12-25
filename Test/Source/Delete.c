@@ -51,7 +51,7 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 	int Error = 0;
 
 	if (Arg.IsFile == 1) {
-		Error = BifrostDirname(&Heap[1], Arg.Path);
+		Error = BifrostDirname(&Heap[1], Arg.Path, NULL);
 
 		if (Error < 0) {
 			(void)BifrostHeapWrite(

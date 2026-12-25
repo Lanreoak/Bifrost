@@ -447,6 +447,10 @@ int BifrostParseInt(const char *Inp, void *Out, long long int Min, unsigned long
 //| - Path:                                                                                                     |
 //|   The filepath to process. Path must be passed in as a non-NULL pointer to a non-empty, NUL terminated      |
 //|   string.                                                                                                   |
+//|                                                                                                             |
+//| - Prefix:                                                                                                   |
+//|   The variable to store the length of the filepath prefix into. Prefix can be passed in as NULL, if the     |
+//|   information is not needed.                                                                                |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -457,7 +461,7 @@ int BifrostParseInt(const char *Inp, void *Out, long long int Min, unsigned long
 //+=============================================================================================================+
 //| Refer to ../Source/Path.c.                                                                                  |
 //+=============================================================================================================+
-int BifrostBasename(struct BifrostHeap *Heap, const char *Path);
+int BifrostBasename(struct BifrostHeap *Heap, const char *Path, size_t *Prefix);
 
 //+=============================================================================================================+
 //| Closes all open file descriptors and returns the specified error code.                                      |
@@ -558,6 +562,10 @@ int BifrostDelete(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 //| - Path:                                                                                                     |
 //|   The filepath to process. Path must be passed in as a non-NULL pointer to a non-empty, NUL terminated      |
 //|   string.                                                                                                   |
+//|                                                                                                             |
+//| - Prefix:                                                                                                   |
+//|   The variable to store the length of the filepath prefix into. Prefix can be passed in as NULL, if the     |
+//|   information is not needed.                                                                                |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
@@ -568,7 +576,7 @@ int BifrostDelete(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 //+=============================================================================================================+
 //| Refer to ../Source/Path.c.                                                                                  |
 //+=============================================================================================================+
-int BifrostDirname(struct BifrostHeap *Heap, const char *Path);
+int BifrostDirname(struct BifrostHeap *Heap, const char *Path, size_t *Prefix);
 
 //+=============================================================================================================+
 //| Returns the absolute filepath to the current executable.                                                    |
@@ -608,7 +616,8 @@ int BifrostExecPath(struct BifrostHeap *Heap);
 //|   string.                                                                                                   |
 //|                                                                                                             |
 //| - Prefix:                                                                                                   |
-//|   The variable to store the length of the filepath prefix into. Prefix can be passed in as NULL.            |
+//|   The variable to store the length of the filepath prefix into. Prefix can be passed in as NULL, if the     |
+//|   information is not needed.                                                                                |
 //+=============================================================================================================+
 //| RETURN VALUE                                                                                                |
 //+=============================================================================================================+
