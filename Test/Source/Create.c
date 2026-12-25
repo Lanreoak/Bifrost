@@ -394,6 +394,13 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		},
 		{
 			.Dirname = NULL,
+			.Path = "//",
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = 0,
+			.Error = 0,
+		},
+		{
+			.Dirname = NULL,
 			.Path = ".",
 			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
 			.Flag = BIFROST_PATH_EXCLUSIVE,
@@ -444,6 +451,13 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		{
 			.Dirname = NULL,
 			.Path = "./../",
+			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
+			.Flag = 0,
+			.Error = 0,
+		},
+		{
+			.Dirname = NULL,
+			.Path = "A",
 			.Mode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH,
 			.Flag = 0,
 			.Error = 0,
@@ -454,7 +468,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		(void)Test__(Heap, Args[Index]);
 	}
 
-	const char *ToDelete[] = { "    ", "Does", "Testing", "AnotherTest/" };
+	const char *ToDelete[] = { "    ", "Does", "Testing", "AnotherTest/", "A" };
 	int Error = 0;
 
 	for (size_t Index = 0; Index < sizeof(ToDelete) / sizeof(ToDelete[0]); Index += 1) {
