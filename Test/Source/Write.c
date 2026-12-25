@@ -13,6 +13,10 @@
 //| `https://www.gnu.org/licenses'.                                                                             |
 //+=============================================================================================================+
 
+#if !defined (_POSIX_C_SOURCE)
+	#define _POSIX_C_SOURCE (200809L)
+#endif
+
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
@@ -309,7 +313,7 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 		(void)Test__(Heap, File, Args[Index]);
 	}
 
-	int Error = BifrostClose(BifrostDelete(&Heap[0], TEST_FILE, 0), 1, File);
+	int Error = BifrostClose(BifrostDelete(&Heap[0], AT_FDCWD, TEST_FILE, 0), 1, File);
 
 	if (Error < 0) {
 		(void)BifrostHeapWrite(

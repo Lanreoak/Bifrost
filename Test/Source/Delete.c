@@ -48,6 +48,7 @@ struct BifrostHeap TestHeap[] = {
 };
 
 static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg Arg) {
+	int DirFd = AT_FDCWD;
 	int Error = 0;
 
 	if (Arg.IsFile == 1) {
@@ -70,8 +71,7 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 		Error = BifrostCreateDir(&Heap[0], AT_FDCWD, Heap[1].Ptr, S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH, BIFROST_PATH_CREATEALL);
 
 		if (Error >= 0) {
-			Error = BifrostClose(BifrostOpen(&Heap[0], AT_FDCWD, Arg.Path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR), 1, Error);
-			(void)BifrostClose(0, 1, Error);
+			DirFd = BifrostClose(Error, 1, BifrostOpen(&Heap[0], AT_FDCWD, Arg.Path, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR));
 		}
 	}
 	else {
@@ -90,10 +90,31 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 			"\t+=======================================================================================================+\n"
 			"\tErrNum: `%03d', Description: `%s'\n", Arg.Path, -Error, strerror(-Error)
 		);
-		return -1;
+		return BifrostClose(-1, 1, DirFd);
 	}
 
-	Error = BifrostDelete(&Heap[0], Arg.Path, Arg.Flag);
+	if (DirFd == AT_FDCWD) {
+		Error = BifrostFlatten(&Heap[1], Arg.Path, NULL);
+	}
+	else {
+		Error = BifrostBasename(&Heap[1], Arg.Path, NULL);
+	}
+
+	if (Error < 0) {
+		(void)BifrostHeapWrite(
+			&Heap[0],
+			STDERR_FILENO,
+			0,
+			"[-] TEST FAILED: Failed to resolve `%s'\n"
+			"\t+=======================================================================================================+\n"
+			"\t| Result.                                                                                               |\n"
+			"\t+=======================================================================================================+\n"
+			"\tErrNum: `%03d', Description: `%s'\n", Arg.Path, -Error, strerror(-Error)
+		);
+		return BifrostClose(-1, 1, DirFd);
+	}
+
+	Error = BifrostDelete(&Heap[0], DirFd, Heap[1].Ptr, Arg.Flag);
 
 	if (Error != Arg.Error) {
 		(void)BifrostHeapWrite(

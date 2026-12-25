@@ -955,7 +955,7 @@ ResumeFunction:
 		return CAKE_EXIT_FAILURE;
 	}
 
-	struct CakeTarget Target = Targets[UserOpt.Target.Val]; Error = BifrostDelete(&Stack[0], Target.Path, BIFROST_PATH_DELETEALL);
+	struct CakeTarget Target = Targets[UserOpt.Target.Val]; Error = BifrostDelete(&Stack[0], AT_FDCWD, Target.Path, BIFROST_PATH_DELETEALL);
 
 	if (Error < 0 && Error != -ENOENT) {
 		(void)BifrostHeapWrite(&Stack[0], STDERR_FILENO, 0, "%s: Failed to delete build directory '%s': %s.\n", CAKE, Target.Path, strerror(-Error));

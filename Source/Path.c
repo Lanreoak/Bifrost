@@ -367,6 +367,10 @@ ExitFunction:
 //|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
 //|   caller.                                                                                                   |
 //|                                                                                                             |
+//| - DirFd:                                                                                                    |
+//|   The file descriptor of the directory to delete the specified directory from. DirFd must contain a valid   |
+//|   open file descriptor or AT_FDCWD.                                                                         |
+//|                                                                                                             |
 //| - Path:                                                                                                     |
 //|   The filepath of the file / directory to delete. Path must be passed in as a non-NULL pointer to a         |
 //|   non-empty, NUL terminated string.                                                                         |
@@ -378,8 +382,8 @@ ExitFunction:
 //| This function will return 0 on success, and on errors, this function will return a negative number that     |
 //| corresponds to the detected error, i.e., -errno.                                                            |
 //+=============================================================================================================+
-int BifrostDelete(struct BifrostHeap *Heap, const char *Path, unsigned int Flag) {
-	if (Path == NULL || Path[0] == '\0') {
+int BifrostDelete(struct BifrostHeap *Heap, int DirFd, const char *Path, unsigned int Flag) {
+	if ((DirFd != AT_FDCWD && DirFd < 0) || Path == NULL || Path[0] == '\0') {
 		return -EINVAL;
 	}
 
@@ -400,7 +404,7 @@ int BifrostDelete(struct BifrostHeap *Heap, const char *Path, unsigned int Flag)
 		return Error;
 	}
 
-	int OldFd = BifrostOpen(&(struct BifrostHeap) { .Ptr = &Heap->Ptr[Heap->Len + 1], .Len = 0, .Cap = Heap->Cap - (Heap->Len + 1) }, AT_FDCWD, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
+	int OldFd = BifrostOpen(&(struct BifrostHeap) { .Ptr = &Heap->Ptr[Heap->Len + 1], .Len = 0, .Cap = Heap->Cap - (Heap->Len + 1) }, DirFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
 
 	if (OldFd < 0) {
 		return OldFd;

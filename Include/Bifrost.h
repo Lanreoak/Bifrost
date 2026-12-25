@@ -544,6 +544,10 @@ int BifrostCreateDir(struct BifrostHeap *Heap, int DirFd, const char *Path, unsi
 //|   0 or < PTRDIFF_MAX. Additionally, Heap->Ptr is (re)allocated by this function and must be freed by the    |
 //|   caller.                                                                                                   |
 //|                                                                                                             |
+//| - DirFd:                                                                                                    |
+//|   The file descriptor of the directory to delete the specified directory from. DirFd must contain a valid   |
+//|   open file descriptor or AT_FDCWD.                                                                         |
+//|                                                                                                             |
 //| - Path:                                                                                                     |
 //|   The filepath of the file / directory to delete. Path must be passed in as a non-NULL pointer to a         |
 //|   non-empty, NUL terminated string.                                                                         |
@@ -559,7 +563,7 @@ int BifrostCreateDir(struct BifrostHeap *Heap, int DirFd, const char *Path, unsi
 //+=============================================================================================================+
 //| Refer to ../Source/Path.c.                                                                                  |
 //+=============================================================================================================+
-int BifrostDelete(struct BifrostHeap *Heap, const char *Path, unsigned int Flag);
+int BifrostDelete(struct BifrostHeap *Heap, int DirFd, const char *Path, unsigned int Flag);
 
 //+=============================================================================================================+
 //| Flattens and returns the dirname of the provided filepath without accessing the filesystem.                 |
