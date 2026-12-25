@@ -372,6 +372,22 @@ static void RunTest__(struct BifrostHeap Heap[static TEST_HEAP_MAX]) {
 			.OpenMode = 0,
 			.Error = 0,
 		},
+		{
+			.DirPath = NULL,
+			.InpPath = "/",
+			.OutPath = "/",
+			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
+			.OpenMode = 0,
+			.Error = 0,
+		},
+		{
+			.DirPath = NULL,
+			.InpPath = "//",
+			.OutPath = "/",
+			.OpenFlag = O_DIRECTORY | O_RDONLY | O_NONBLOCK,
+			.OpenMode = 0,
+			.Error = 0,
+		},
 	};
 
 	for (size_t Index = 0; Index < sizeof(Args) / sizeof(Args[0]); Index += 1) {
