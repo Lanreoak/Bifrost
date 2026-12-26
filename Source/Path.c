@@ -271,11 +271,11 @@ int BifrostCreateDir(struct BifrostHeap *Heap, int DirFd, const char *Path, unsi
 				Token.Ind = 0;
 				(void)BifrostRsplit(&Token, &Heap->Ptr[Cursor], Len, BIFROST_PATHSEP);
 
+				Heap->Ptr[Cursor + Len - Token.Len - 1] = '\0';
+
 				if (Token.Ind < Len) {
 					Len -= Token.Len;
 				}
-
-				Token.Ptr[Token.Len - Token.Ind] = '\0';
 			}
 
 			NewFd = BifrostClose(openat((NewFd == AT_FDCWD) ? DirFd : NewFd, &Heap->Ptr[Cursor], O_RDONLY | O_DIRECTORY | O_NONBLOCK), 1, NewFd);
@@ -746,11 +746,11 @@ int BifrostOpen(struct BifrostHeap *Heap, int DirFd, const char *Path, int OpenF
 			Token.Ind = 0;
 			(void)BifrostRsplit(&Token, &Heap->Ptr[Cursor], Len, BIFROST_PATHSEP);
 
+			Heap->Ptr[Cursor + Len - Token.Len - 1] = '\0';
+
 			if (Token.Ind < Len) {
 				Len -= Token.Len;
 			}
-
-			Token.Ptr[Token.Len - Token.Ind] = '\0';
 		}
 
 		NewFd = BifrostClose(openat((NewFd == AT_FDCWD) ? DirFd : NewFd, &Heap->Ptr[Cursor], O_RDONLY | O_DIRECTORY | O_NONBLOCK), 1, NewFd);
