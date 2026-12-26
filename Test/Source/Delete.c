@@ -85,7 +85,7 @@ static int Test__(struct BifrostHeap Heap[static TEST_HEAP_MAX], struct TestArg 
 		(void)BifrostClose(0, 1, Error);
 	}
 
-	if (Error < 0 && Error != -EEXIST) {
+	if (Error < 0) {
 		(void)BifrostHeapWrite(
 			&Heap[0],
 			STDERR_FILENO,
