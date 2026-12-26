@@ -34,7 +34,7 @@
 	#error "Unsupported libApollo version detected."
 #endif
 
-#if (BIFROST_VERSION != 20261214L)
+#if (BIFROST_VERSION != 20261226L)
 	#error "Unsupported libBifrost version detected."
 #endif
 
