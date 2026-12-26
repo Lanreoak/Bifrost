@@ -377,16 +377,21 @@ int BifrostDelete(struct BifrostHeap *Heap, int DirFd, const char *Path, unsigne
 		}
 	}
 
-	Error = BifrostDirname(Heap, Path, NULL);
+	size_t Prefix = 0;
+	Error = BifrostDirname(Heap, Path, &Prefix);
 
 	if (Error < 0) {
 		return Error;
 	}
 
-	int OldFd = BifrostOpen(&(struct BifrostHeap) { .Ptr = &Heap->Ptr[Heap->Len + 1], .Len = 0, .Cap = Heap->Cap - (Heap->Len + 1) }, DirFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
+	int OldFd = AT_FDCWD;
 
-	if (OldFd < 0) {
-		return OldFd;
+	if (Heap->Len != 1 || Heap->Ptr[0] != '.') {
+		OldFd = BifrostOpen(&(struct BifrostHeap) { .Ptr = &Heap->Ptr[Heap->Len + 1], .Len = 0, .Cap = Heap->Cap - Heap->Len - 1 }, DirFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK, 0);
+
+		if (OldFd < 0) {
+			return OldFd;
+		}
 	}
 
 	Error = BifrostBasename(Heap, Path, NULL);
@@ -396,9 +401,7 @@ int BifrostDelete(struct BifrostHeap *Heap, int DirFd, const char *Path, unsigne
 	}
 
 	if (Heap->Ptr[Heap->Len - 1] != BIFROST_PATHSEP[0]) {
-		Error = 0;
-
-		if (unlinkat(OldFd, Heap->Ptr, 0) < 0) {
+		if (unlinkat((OldFd == AT_FDCWD) ? DirFd : OldFd, Heap->Ptr, 0) < 0) {
 			Error = -errno;
 		}
 
@@ -410,14 +413,14 @@ int BifrostDelete(struct BifrostHeap *Heap, int DirFd, const char *Path, unsigne
 	if ((Flag & BIFROST_PATH_DELETEALL) != BIFROST_PATH_DELETEALL) {
 		Error = 0;
 
-		if (unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) {
+		if (unlinkat((OldFd == AT_FDCWD) ? DirFd : OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) {
 			Error = -errno;
 		}
 
 		return BifrostClose(Error, 1, OldFd);
 	}
 
-	int NewFd = openat(OldFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK | O_NOFOLLOW);
+	int NewFd = openat((OldFd == AT_FDCWD) ? DirFd : OldFd, Heap->Ptr, O_RDONLY | O_DIRECTORY | O_NONBLOCK | O_NOFOLLOW);
 
 	if (NewFd < 0) {
 		return BifrostClose(-errno, 1, OldFd);
@@ -426,7 +429,7 @@ int BifrostDelete(struct BifrostHeap *Heap, int DirFd, const char *Path, unsigne
 	Error = BifrostDelete__(&NewFd, BifrostAlignPtr(&Heap->Ptr[Heap->Len + 1], __alignof__(struct BifrostDirent)), Heap->Cap - Heap->Len - 1 - __alignof__(struct BifrostDirent));
 
 	if (Error == 0) {
-		if (unlinkat(OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) {
+		if (unlinkat((OldFd == AT_FDCWD) ? DirFd : OldFd, Heap->Ptr, AT_REMOVEDIR) < 0) {
 			Error = -errno;
 		}
 	}
